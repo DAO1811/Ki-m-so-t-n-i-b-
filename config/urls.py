@@ -8,6 +8,7 @@ from .health import health
 
 urlpatterns = [
     path("", include("passkeys.urls")),
+    path("", include("face_login.urls")),
     path("healthz/", health, name="health"),
     path("", include("device_sessions.urls")),
     path("admin/", admin.site.urls),

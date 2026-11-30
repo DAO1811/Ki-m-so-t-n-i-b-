@@ -125,7 +125,7 @@
           <div class="auth-brand"><span class="auth-brand-symbol">{% icon 'warehouse' %}</span><span>DHD<span class="auth-brand-divider"></span>KSNB</span></div>
         </header>
         <main class="auth-main auth-unlock">
-          {% include 'passkeys/includes/unlock_card.html' with mode='inline' %}
+          {% if face_required %}{% include 'face_login/includes/lock_card.html' %}{% else %}{% include 'passkeys/includes/unlock_card.html' with mode='inline' %}{% endif %}
         </main>
       </div>
       <link rel="stylesheet" href="{% static 'login.css' %}">
@@ -133,6 +133,9 @@
       <script src="{% static 'login.js' %}" defer></script>
       <script src="{% static 'passkeys.js' %}" defer></script>
       <script src="{% static 'app-lock.js' %}" defer></script>
+      {% if face_required %}<link rel="stylesheet" href="{% static 'face/face.css' %}">
+      <div class="face-flash" data-face-flash hidden></div>
+      <script type="module">import { mountAll } from "{% static 'face/scan.js' %}"; mountAll();</script>{% endif %}
     {% endif %}
   </body>
 </html>

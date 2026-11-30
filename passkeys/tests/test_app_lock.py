@@ -257,7 +257,7 @@ class AppLockTests(CeremonyHelpers, TestCase):
         APP_LOCK_AWAY_SECONDS=1, APP_LOCK_IDLE_SECONDS=1, APP_LOCK_SERVER_GAP_SECONDS=1
     )
     def test_lock_times_keep_safe_minimums(self):
-        self.assertEqual(services.lock_timing(), (15, 60, 90))
+        self.assertEqual(services.lock_timing(), (5, 60, 90))
 
     def test_sessions_end_when_the_browser_or_app_closes(self):
         self.assertTrue(settings.SESSION_EXPIRE_AT_BROWSER_CLOSE)

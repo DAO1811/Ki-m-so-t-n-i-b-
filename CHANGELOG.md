@@ -2,6 +2,27 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v125 – 01/12/2026
+
+Theo yêu cầu của chủ phần mềm đêm 30/11/2026: phần mềm tự nhận diện khuôn mặt bằng camera (đăng ký như Apple, đăng nhập bằng khuôn mặt, rời quá 5 giây phải quét lại, không nhận nhầm), làm mới giao diện đẹp và hiện đại hơn mà không đổi cấu trúc, cập nhật thẳng lên bản chính với toàn quyền, không hỏi lại.
+
+### Đăng nhập bằng khuôn mặt (phân hệ mới `face_login`, bảng dữ liệu riêng)
+- Lần đầu: mật khẩu rồi **đăng ký khuôn mặt như thiết lập Face ID** (nhìn thẳng, xoay đầu thành vòng tròn), có ô đồng ý lưu đặc trưng khuôn mặt.
+- Từ lần sau trên máy đã đăng ký: chỉ cần nhìn vào camera. Máy mới: mật khẩu + khuôn mặt.
+- Rời phần mềm quá 5 giây hoặc để yên 5 phút: quét khuôn mặt lại (mật khẩu không mở được khi đang bật quét mặt).
+- Chống nhận nhầm/giả mạo: khóa riêng của từng máy (ký mỗi lần quét), ngưỡng so khớp chặt trên nhiều khung hình, phải giống chính chủ hơn mọi tài khoản khác, mỗi khuôn mặt một tài khoản, quay đầu theo hướng ngẫu nhiên + kiểm tra độ sâu 3D (chặn ảnh), nháy màu ngẫu nhiên (chặn video phát lại), sai 5 lần khóa chờ Admin, nhật ký mọi lần quét.
+- Ảnh/video không rời khỏi máy; máy chủ chỉ nhận dãy số đặc trưng (lưu mã hóa AES-GCM) và tự quyết định.
+- Bộ nhận diện miễn phí: YuNet + SFace (OpenCV, giấy phép MIT/Apache-2.0) chạy bằng onnxruntime-web; đối chiếu với OpenCV trên ảnh mẫu: độ giống ≥ 99,9 %.
+- Admin: mở khóa quét mặt, đặt lại khuôn mặt, tạm cho dùng mật khẩu 24 giờ, thu hồi máy, xem nhật ký. Công tắc khẩn cấp `FACE_LOGIN_ENABLED=0`.
+
+### Giao diện mới
+- Phông chữ Be Vietnam Pro (thiết kế cho tiếng Việt, tự lưu trên máy chủ), chữ trong bảng to và rõ hơn.
+- Thẻ bo tròn, bóng đổ nhẹ, thanh trên cùng trong mờ, menu bên có mục đang chọn phát sáng, nút có hiệu ứng nhấn, ô nhập có vòng sáng, dòng bảng sáng khi rê chuột, trang hiện ra mượt. Không đổi màn hình, menu hay các bước nghiệp vụ.
+
+### Khác
+- Tệp tĩnh được nén gzip (bộ nhận diện tải nhanh gấp ~3 lần).
+- Báo cáo chức năng và hướng dẫn sử dụng tổng thể: [docs/HUONG_DAN_SU_DUNG.md](docs/HUONG_DAN_SU_DUNG.md).
+
 ## v124 – 24/11/2026
 
 Theo yêu cầu của chủ phần mềm ngày 24/11/2026: "thoát ra khỏi phần mềm thì bắt đăng nhập lại, không cho lưu mật khẩu như các ngân hàng", "làm giống ACB". Áp dụng chỉ đạo ngày 23/11/2026 (hoàn thiện đăng nhập Face ID và cập nhật bản chính, toàn quyền, không cần hỏi lại). Mã lên bản chính lúc 16:23 giờ Việt Nam 24/11/2026 (commit `7fc9a44`, sau khi bản thử khởi động không lỗi); nhãn `v124` hiện trên bản chính từ 09:33 ngày 25/11/2026 (trong khoảng giữa, bản chính vẫn ghi `v123` dù đã chạy mã mới). Không có thay đổi database. Nhánh khôi phục Neon: `khoi-phuc-truoc-v124-20261124`. Bản thử từ nay mang nhãn `v125-thu`.

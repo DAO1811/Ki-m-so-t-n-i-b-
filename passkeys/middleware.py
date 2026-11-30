@@ -40,7 +40,7 @@ class AppLockMiddleware:
     page asks again at /unlock/: Face ID where turned on, otherwise the password.
     """
 
-    OPEN_PATHS = ("/static/", "/healthz/", "/unlock/", "/logout/", "/login/")
+    OPEN_PATHS = ("/static/", "/healthz/", "/unlock/", "/logout/", "/login/", "/face/")
 
     def __init__(self, get_response):
         self.get_response = get_response

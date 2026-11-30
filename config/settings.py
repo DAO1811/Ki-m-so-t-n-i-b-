@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "passkeys.apps.PasskeysConfig",
     "login_guard.apps.LoginGuardConfig",
     "device_sessions.apps.DeviceSessionsConfig",
+    "face_login.apps.FaceLoginConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -62,6 +63,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "passkeys.middleware.PasskeySessionMiddleware",
     "passkeys.middleware.AppLockMiddleware",
+    "face_login.middleware.FaceGateMiddleware",
     "device_sessions.middleware.DeviceSessionMiddleware",
     "inventory.permission_middleware.FunctionAccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
@@ -82,6 +84,7 @@ TEMPLATES = [
                 "passkeys.context.passkey_context",
                 "config.context.environment_context",
                 "login_guard.context.lockout_context",
+                "face_login.context.face_context",
             ]
         },
     }
@@ -101,6 +104,12 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Gzip copies of static files at collectstatic (WhiteNoise serves them when the
+# browser accepts gzip): the face sign-in runtime and models load ~3x faster.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 STATICFILES_DIRS = [BASE_DIR / "static"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Development database-file cap; production files are stored on Google Drive.
@@ -148,6 +157,10 @@ APP_LOCK_ENABLED = os.environ.get("APP_LOCK_ENABLED", "1") == "1"
 APP_LOCK_AWAY_SECONDS = int(os.environ.get("APP_LOCK_AWAY_SECONDS", "60"))
 APP_LOCK_IDLE_SECONDS = int(os.environ.get("APP_LOCK_IDLE_SECONDS", "300"))
 APP_LOCK_SERVER_GAP_SECONDS = int(os.environ.get("APP_LOCK_SERVER_GAP_SECONDS", "120"))
+# Face sign-in with the software's own camera recognition (owner request
+# 30/11/2026). FACE_LOGIN_ENABLED=0 switches it off at once (emergency switch).
+FACE_LOGIN_ENABLED = os.environ.get("FACE_LOGIN_ENABLED", "0") == "1"
+FACE_TEMPLATE_KEY = os.environ.get("FACE_TEMPLATE_KEY", "")
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"

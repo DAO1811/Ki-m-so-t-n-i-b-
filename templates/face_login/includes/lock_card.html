@@ -1,0 +1,18 @@
+{% load ui %}{# In-page lock screen when face sign-in is on: only the face continues. #}
+<div class="auth-card bank-card face-card" role="dialog" aria-modal="true" aria-labelledby="app-lock-title">
+  <div class="bank-hello">
+    <div class="bank-avatar" aria-hidden="true">{{ app_lock_initial }}</div>
+    <p class="bank-hello-text">Xin chào,</p>
+    <h1 class="bank-name" id="app-lock-title">{{ app_lock_name }}</h1>
+  </div>
+  <p class="bank-notice" data-lock-reason>Phiên đăng nhập đã hết hạn. Vui lòng quét khuôn mặt để tiếp tục.</p>
+  <p class="bank-keep">Nội dung bạn đang làm dở vẫn được giữ nguyên.</p>
+  {% include 'face_login/includes/scanner.html' with mode='verify' inline=True title='Quét khuôn mặt' hint='Nhìn vào camera' start_label='Quét khuôn mặt' next='' %}
+  <div class="bank-links">
+    <form method="post" action="{% url 'logout' %}" data-bank-other-form>
+      {% csrf_token %}
+      <button type="submit" class="auth-link">Đăng nhập tài khoản khác</button>
+    </form>
+  </div>
+  <p class="auth-help">Không quét được? <span>Liên hệ quản trị viên.</span></p>
+</div>

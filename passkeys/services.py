@@ -455,6 +455,13 @@ def login_finish(request, raw_id, credential):
     return ceremony.payload["next"]
 
 
+def face_scan_required(user):
+    """With the software's face sign-in on, only a face scan unlocks."""
+    from face_login.services import required
+
+    return required(user)
+
+
 def app_lock_applies(request):
     """Every signed-in session uses the bank-style lock (APP_LOCK_ENABLED)."""
     return request.user.is_authenticated and getattr(settings, "APP_LOCK_ENABLED", True)
@@ -462,7 +469,7 @@ def app_lock_applies(request):
 
 def lock_timing():
     """(away, idle, server gap) in seconds, with floors that keep the app usable."""
-    away = max(15, int(getattr(settings, "APP_LOCK_AWAY_SECONDS", APP_LOCK_AWAY)))
+    away = max(5, int(getattr(settings, "APP_LOCK_AWAY_SECONDS", APP_LOCK_AWAY)))
     idle = max(60, int(getattr(settings, "APP_LOCK_IDLE_SECONDS", APP_LOCK_IDLE)))
     gap = max(
         90,
@@ -515,6 +522,8 @@ def unlock_options(request):
 
     if not app_lock_applies(request):
         raise PasskeyError("Phiên này không cần mở khóa.", 409)
+    if face_scan_required(request.user):
+        raise PasskeyError("Hãy quét khuôn mặt để tiếp tục.", 403)
     ceremony = new_ceremony(request, "unlock", user=request.user)
     credentials = list(
         PasskeyCredential.objects.filter(user=request.user, revoked_at__isnull=True)
@@ -543,6 +552,8 @@ def unlock_finish(request, raw_id, credential):
 
     if not app_lock_applies(request):
         raise PasskeyError("Phiên này không cần mở khóa.", 409)
+    if face_scan_required(request.user):
+        raise PasskeyError("Hãy quét khuôn mặt để tiếp tục.", 403)
     ceremony = take_ceremony(request, raw_id, "unlock")
     if ceremony.user_id != request.user.pk:
         raise PasskeyError()
@@ -605,6 +616,8 @@ def unlock_with_password(request, password):
 
     if not app_lock_applies(request):
         raise PasskeyError("Phiên này không cần mở khóa.", 409)
+    if face_scan_required(request.user):
+        raise PasskeyError("Hãy quét khuôn mặt để tiếp tục.", 403)
     username = request.user.get_username()
     ip = login_guard.client_ip(request)
     if login_guard.is_locked(username, ip):

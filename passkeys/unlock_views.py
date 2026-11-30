@@ -25,6 +25,10 @@ def unlock(request):
         return redirect(target)
     # Opening this page locks the session, so "back" cannot skip the sign-in.
     services.lock(request)
+    if services.face_scan_required(request.user):
+        from urllib.parse import quote
+
+        return redirect("/face/?next=" + quote(target, safe="/?=&"))
     name, initial = services.identity(request.user)
     return render(
         request,

@@ -1,6 +1,7 @@
 from .services import (
     app_lock_applies,
     available,
+    face_scan_required,
     has_face_id,
     identity,
     lock_timing,
@@ -18,6 +19,7 @@ def passkey_context(request):
         and hasattr(request, "session")
         and "passkey_credential_id" not in request.session
         and recent_password_login(request)
+        and not face_scan_required(user)
     ):
         # Just signed in with a password: offer to turn on Face ID here.
         data["passkey_offer"] = True

@@ -1,0 +1,108 @@
+# Phần mềm DHD Kiểm soát nội bộ – Báo cáo chức năng và hướng dẫn sử dụng
+
+Phiên bản `v125` (30/11/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
+
+## 1. Tổng quan phần mềm có gì
+
+| Phân hệ | Chức năng chính |
+|---|---|
+| Đăng nhập & bảo mật | Đăng nhập bằng **khuôn mặt** (camera, như thiết lập Face ID); mật khẩu cho lần đầu trên mỗi máy; khóa sau 5 lần sai; rời phần mềm quá 5 giây phải quét mặt lại; đóng app là hết phiên; không lưu mật khẩu; xem và đăng xuất thiết bị đang đăng nhập |
+| Quản lý kho | Tổng quan, danh mục hàng hóa, kho hàng, nhập kho, xuất kho, chuyển kho, mượn & trả, kiểm kê, điều chỉnh tồn, duyệt phiếu, quản lý phiếu, tồn kho khả dụng, báo cáo, thẻ kho, in tem QR, thông tin tự thêm, nơi lưu tệp |
+| Xử lý sai lệch | Ghi nhận sai lệch, phân tích nguyên nhân, phân công xử lý, đánh giá kết quả |
+| Nhắn tin | Trò chuyện 1-1 và nhóm, gửi tệp, gọi thoại và gọi video nội bộ, thông báo tin mới |
+| Trợ lý AI | Tra cứu nội bộ (không cần mạng ngoài) và Trò chuyện AI (Groq Free) tra số liệu theo đúng quyền người hỏi; chỉ đọc |
+| Quản trị | Tài khoản & phân quyền theo chức năng và theo kho, mở khóa đăng nhập, đặt lại khuôn mặt, nhật ký quét khuôn mặt, nhật ký tra cứu AI |
+| Quy trình, Nhân sự | Đang chờ mô tả nghiệp vụ; chỉ Admin thấy |
+
+Nguyên tắc chung: mọi số liệu kho chỉ thay đổi khi phiếu được **người có quyền duyệt**; không cho phép âm tồn; mỗi người chỉ thấy kho và chức năng được cấp.
+
+## 2. Đăng nhập bằng khuôn mặt
+
+### Lần đầu (mỗi tài khoản, giống thiết lập Face ID)
+1. Mở phần mềm, nhập **tên đăng nhập và mật khẩu** do Admin cấp.
+2. Màn hình **Đăng ký khuôn mặt** hiện ra: đọc và tích ô đồng ý (phần mềm chỉ lưu dãy số đặc trưng đã mã hóa, **không lưu ảnh hay video**), bấm **Bắt đầu đăng ký**.
+3. Cho phép dùng camera khi máy hỏi.
+4. **Nhìn thẳng** vào camera cho tới khi hiện bước tiếp.
+5. **Xoay đầu chậm rãi thành vòng tròn** cho tới khi các vạch quanh vòng sáng gần hết (nhớ quay cả sang trái và sang phải).
+6. **Nhìn thẳng lại** – xong. Vòng chuyển xanh và vào phần mềm.
+
+Mỗi khuôn mặt chỉ đăng ký được **một tài khoản**.
+
+### Những lần sau
+- **Máy đã đăng ký:** mở phần mềm là màn hình "Xin chào, <tên>" tự mở camera. Nhìn thẳng → màn hình nháy vài màu (giữ yên) → quay đầu theo mũi tên → nhìn thẳng lại → vào phần mềm. Không cần mật khẩu.
+- **Máy mới** (điện thoại/máy tính khác): nhập mật khẩu, sau đó quét khuôn mặt; máy đó được ghi nhận cho lần sau.
+- **Rời phần mềm quá 5 giây** (chuyển app khác, tắt màn hình) hoặc **để yên 5 phút**: phải quét khuôn mặt lại. Nội dung đang nhập dở vẫn giữ nguyên.
+- **Đóng app/trình duyệt**: hết phiên, mở lại phải quét khuôn mặt.
+
+### Mẹo để quét nhanh
+- Đứng nơi đủ sáng, ánh sáng chiếu vào mặt (không quay lưng vào cửa sổ).
+- Cầm điện thoại ngang mặt, cách 25–40 cm; bỏ khẩu trang, kính râm.
+- Trên iPhone nên **Thêm vào Màn hình chính** (Safari → nút Chia sẻ → Thêm vào MH chính) để mở như app.
+- iPhone hỏi quyền camera mỗi lần: Safari → **aA** cạnh địa chỉ → **Cài đặt trang web** → **Camera: Cho phép**.
+
+### Khi không quét được
+- Thông báo "Khuôn mặt không khớp": quét lại nơi sáng hơn, nhìn thẳng.
+- Sai **5 lần** liên tiếp: tài khoản bị khóa quét mặt → liên hệ Admin (Admin tự mở sau 15 phút với tài khoản Admin).
+- Máy không có camera hoặc camera hỏng: Admin có thể **tạm cho đăng nhập bằng mật khẩu 24 giờ**.
+- Quên mật khẩu: liên hệ quản trị viên.
+
+## 3. Quản lý kho
+
+| Màn hình | Cách dùng |
+|---|---|
+| Tổng quan | Chọn khoảng ngày → **Áp dụng**. Xem số mã hàng, giá trị nhập/xuất trong kỳ, tồn khả dụng, việc cần xử lý (dưới định mức, chờ duyệt, đang chuyển, phiếu chờ xử lý). Nút nhanh **Nhập kho / Xuất kho / Chuyển kho**. |
+| Danh mục hàng hóa | Thêm/sửa mã hàng, đơn vị, định mức, thông tin tự thêm; nhập danh mục từ Excel; in tem QR. |
+| Kho hàng | Danh sách kho; Admin thêm/sửa kho và cấp quyền kho cho nhân viên. |
+| Nhập kho / Xuất kho / Chuyển kho | Bấm mục tương ứng → chọn kho → thêm dòng hàng, số lượng, đơn giá → **Lưu & chờ duyệt**. Có thể lập phiếu nhập/xuất từ tệp Excel. Phiếu chưa duyệt không đổi tồn. |
+| Mượn & trả | Lập lệnh mượn, theo dõi hàng đang mượn, trả hàng theo lệnh mượn. |
+| Kiểm kê kho | Tạo đợt kiểm kê → in phiếu đếm hoặc đếm trên máy → so chênh lệch → điều chỉnh theo quy trình duyệt. |
+| Điều chỉnh tồn | Lập phiếu điều chỉnh có lý do, chờ duyệt. |
+| Duyệt & xử lý phiếu | Danh sách phiếu đang chờ bạn duyệt/nhận; mở phiếu → kiểm tra → **Duyệt** hoặc **Trả về sửa**. |
+| Quản lý phiếu | Tra cứu mọi phiếu theo loại, trạng thái, kho, ngày; xem chi tiết, chứng từ, ảnh đính kèm. |
+| Tồn kho | Tồn khả dụng theo mã hàng và kho; lọc dưới định mức; **Xuất Excel/CSV**; mở **Thẻ kho** từng mã. |
+| Báo cáo, Thẻ kho & lịch sử | Báo cáo nhập–xuất–tồn theo kỳ; lịch sử từng lần tăng/giảm của mã hàng. |
+| In tem QR | Chọn mã hàng → in tem; quét QR bằng điện thoại để mở thông tin hàng. |
+| Thông tin tự thêm, Nơi lưu tệp | Admin thêm trường thông tin riêng; cấu hình lưu tệp đính kèm. |
+
+Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** trên thanh trên cùng.
+
+## 4. Xử lý sai lệch
+1. **Ghi nhận**: Xử lý sai lệch → Tạo mới → mô tả, kho, mã hàng, số lượng chênh, ảnh/tệp.
+2. **Phân tích**: người được giao ghi nguyên nhân.
+3. **Phân công**: giao người/bộ phận xử lý, hạn xử lý.
+4. **Đánh giá**: người có quyền đánh giá kết quả và đóng hồ sơ.
+
+## 5. Nhắn tin và gọi
+- Biểu tượng tin nhắn trên thanh trên cùng hoặc mục **Nhắn tin**: chọn người hoặc tạo nhóm; gửi chữ, ảnh, tệp.
+- Trong hội thoại bấm biểu tượng **điện thoại / camera** để gọi thoại / video. Đang gọi thì phần mềm không tự khóa.
+- Chuông báo có tin mới và cuộc gọi đến.
+
+## 6. Trợ lý AI
+- Nút **Trợ lý AI** (góc trên phải) mở ngay trong trang đang dùng.
+- **Tra cứu nội bộ**: hỏi tồn, phiếu, cách làm – trả lời từ dữ liệu phần mềm, không gửi ra ngoài.
+- **Trò chuyện AI**: hỏi tự nhiên (ví dụ "THU-001 còn bao nhiêu?"); AI tự tra số liệu **theo đúng quyền của bạn**, chỉ đọc, không tạo/duyệt phiếu. Không dán mật khẩu, dữ liệu khách hàng vào ô chat.
+
+## 7. Tài khoản và quản trị (Admin)
+| Việc | Cách làm |
+|---|---|
+| Thêm nhân viên, phân quyền | Quản trị hệ thống → **Tài khoản & phân quyền** → Thêm nhân viên; tích chức năng và kho được dùng. |
+| Nhân viên nghỉ / mất máy | Sửa nhân viên → **Đăng xuất khỏi mọi thiết bị**; bỏ kích hoạt tài khoản nếu nghỉ. |
+| Mở khóa đăng nhập sai mật khẩu | Biểu tượng ổ khóa đỏ cạnh tên Admin, hoặc Quản trị → Khóa đăng nhập → **Mở khóa các dòng đã chọn**. |
+| Mở khóa quét mặt / đặt lại khuôn mặt / tạm cho dùng mật khẩu 24 giờ | Quản trị (`/admin/`) → **Khuôn mặt đã đăng ký** → chọn người → chọn thao tác. |
+| Thu hồi một máy đã đăng ký khuôn mặt | Quản trị → **Thiết bị quét khuôn mặt** → Thu hồi. |
+| Xem nhật ký quét khuôn mặt | Quản trị → **Nhật ký quét khuôn mặt** (ai, lúc nào, máy nào, độ giống, lý do từ chối). |
+| Thiết bị của chính mình | Quản trị hệ thống → **Thiết bị đang đăng nhập** → đăng xuất từ xa. |
+
+### Công tắc khẩn cấp (chỉ người có quyền Render)
+Render → dịch vụ `kiemsoatnoibolemon` → Environment:
+- `FACE_LOGIN_ENABLED=0`: tắt bắt buộc quét mặt ngay (đăng nhập bằng mật khẩu như trước).
+- `APP_LOCK_AWAY_SECONDS` (mặc định 5 giây), `APP_LOCK_IDLE_SECONDS` (300 giây): đổi thời gian khóa.
+- `APP_LOCK_ENABLED=0`: tắt hẳn việc khóa phiên.
+Lưu → Render tự chạy lại sau vài phút.
+
+## 8. Bảo mật đã có
+- Khuôn mặt: thiết bị có khóa riêng không chép ra được; so khớp chặt trên nhiều khung hình; phải giống chính chủ hơn mọi tài khoản khác; quay đầu theo hướng ngẫu nhiên và kiểm tra độ sâu 3D (chặn ảnh); nháy màu ngẫu nhiên (chặn video phát lại); mẫu khuôn mặt mã hóa; nhật ký mọi lần quét.
+- Mật khẩu: không cho trình duyệt tự điền; sai 5 lần khóa chờ Admin.
+- Phiên: đóng app là hết; rời 5 giây phải quét lại; tối đa 12 giờ.
+- Quyền: theo chức năng và theo kho; AI chỉ đọc trong phạm vi quyền.
+- Giới hạn: camera thường không đo được chiều sâu thật như Face ID của iPhone; mặt nạ 3D tinh xảo hoặc người sinh đôi giống hệt có thể chưa phân biệt được.
