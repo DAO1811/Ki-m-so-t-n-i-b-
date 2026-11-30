@@ -6,10 +6,12 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
-| Bản chính https://kiemsoatnoibolemon.onrender.com | `v123` (commit `37d9b0a`, 23/11/2026) | Đăng nhập Face ID kiểu app ngân hàng, khóa ứng dụng, Trợ lý AI v2, thiết bị đang đăng nhập, ẩn Quy trình/Nhân sự với nhân viên |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v124-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
+| Bản chính https://kiemsoatnoibolemon.onrender.com | `v124` (commit `7fc9a44`, 24/11/2026) | Đăng nhập giống app ACB cho mọi tài khoản: đóng app là hết phiên, rời phần mềm 1 phút hoặc để yên 5 phút phải đăng nhập lại (Face ID hoặc mật khẩu), không tự điền mật khẩu. Cùng các phần của v123 (Trợ lý AI v2, thiết bị đang đăng nhập…) |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v125-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
 
-Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123` (xóa khi bản chính chạy ổn lâu dài).
+Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124` (xóa khi bản chính chạy ổn lâu dài).
+
+**Chỉnh thời gian khóa không cần sửa mã:** Render → `kiemsoatnoibolemon` → Environment: `APP_LOCK_AWAY_SECONDS` (mặc định 60 giây rời phần mềm), `APP_LOCK_IDLE_SECONDS` (mặc định 300 giây để yên); tắt khẩn cấp: `APP_LOCK_ENABLED=0`. Lưu xong Render tự chạy lại trong vài phút.
 
 ## Việc cần chủ phần mềm làm
 
@@ -45,7 +47,9 @@ https://github.com/DAO1811/Ki-m-so-t-n-i-b-/releases → Draft a new release →
 |---|---|---|
 | `v120` | `7eb1e8d` | bỏ chọn "Set as the latest release" |
 | `v121` | `2de2acb` | bỏ chọn "Set as the latest release" |
-| `v122` | `ddf4b76` | để chọn "Set as the latest release" |
+| `v122` | `ddf4b76` | bỏ chọn "Set as the latest release" |
+| `v123` | `37d9b0a` | bỏ chọn "Set as the latest release" |
+| `v124` | `7fc9a44` | để chọn "Set as the latest release" |
 
 ### 6. Mô tả nghiệp vụ Nhân sự (4.1) và Quy trình (4.2)
 **Nhân sự:** thông tin cần lưu; có danh sách phòng ban/chức vụ không; nghỉ phép; chấm công; ai được xem/sửa; thông tin nào chỉ Admin xem (lương, CCCD…).

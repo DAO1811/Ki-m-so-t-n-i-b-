@@ -4,7 +4,7 @@ Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng 
 
 ## v124 – 24/11/2026
 
-Theo yêu cầu của chủ phần mềm ngày 24/11/2026: "thoát ra khỏi phần mềm thì bắt đăng nhập lại, không cho lưu mật khẩu như các ngân hàng", "làm giống ACB". Áp dụng chỉ đạo ngày 23/11/2026 (hoàn thiện đăng nhập Face ID và cập nhật bản chính, toàn quyền, không cần hỏi lại).
+Theo yêu cầu của chủ phần mềm ngày 24/11/2026: "thoát ra khỏi phần mềm thì bắt đăng nhập lại, không cho lưu mật khẩu như các ngân hàng", "làm giống ACB". Áp dụng chỉ đạo ngày 23/11/2026 (hoàn thiện đăng nhập Face ID và cập nhật bản chính, toàn quyền, không cần hỏi lại). Mã lên bản chính lúc 16:23 giờ Việt Nam 24/11/2026 (commit `7fc9a44`, sau khi bản thử khởi động không lỗi); nhãn `v124` hiện trên bản chính từ 09:33 ngày 25/11/2026 (trong khoảng giữa, bản chính vẫn ghi `v123` dù đã chạy mã mới). Không có thay đổi database. Nhánh khôi phục Neon: `khoi-phuc-truoc-v124-20261124`. Bản thử từ nay mang nhãn `v125-thu`.
 
 ### Đăng nhập và phiên làm việc kiểu app ngân hàng (giống ACB)
 - Màn hình đăng nhập mới: thiết bị đã dùng hiện "Xin chào, <họ tên>", chỉ hỏi mật khẩu; nút Face ID nằm cạnh nút Đăng nhập và tự hiện Face ID nếu thiết bị đã bật; có "Đăng nhập tài khoản khác" và "Quên mật khẩu? Liên hệ quản trị viên." Thiết bị chỉ nhớ tên tài khoản, không nhớ mật khẩu.
