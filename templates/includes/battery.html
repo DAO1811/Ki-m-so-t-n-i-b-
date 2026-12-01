@@ -1,0 +1,9 @@
+{# Battery gauge (owner request 01/12/2026). gauge = storage_audit.battery(); label, limit_label. #}
+<div class="storage-battery level-{{ gauge.level }}">
+  <div class="battery" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ gauge.value }}" aria-label="{{ label }} {{ gauge.percent }}%">
+    <div class="battery-body"><div class="battery-level" style="width: {{ gauge.width }}%"></div><span class="battery-text">{{ gauge.percent }}%</span></div>
+    <div class="battery-cap" aria-hidden="true"></div>
+  </div>
+  <p class="battery-caption">{{ label }}: <strong>{{ gauge.used_bytes|filesizeformat }}</strong> / {{ limit_label }} · còn trống <strong>{{ gauge.remaining_bytes|filesizeformat }}</strong></p>
+  {% if gauge.level == 'high' %}<p class="notice warning">Sắp đầy hạn mức. Cần dọn bản chụp/nhánh cũ hoặc nâng gói trước khi nhập thêm dữ liệu.</p>{% elif gauge.level == 'warn' %}<p class="notice warning">Đã dùng trên 70% hạn mức.</p>{% endif %}
+</div>

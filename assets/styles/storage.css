@@ -13,3 +13,19 @@
 .storage-card details > summary { cursor: pointer; padding: 12px 0; }
 @media (max-width: 900px) { .storage-grid { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 600px) { .storage-card { padding: 17px; } .storage-card .panel-title { flex-wrap: wrap; gap: 8px; } .storage-metrics > div { display: block; } .storage-metrics dd { text-align: left; margin-top: 4px; } }
+/* Battery gauge of the storage quota (owner request 01/12/2026). */
+.storage-battery { margin: 4px 0 18px; }
+.battery { display: flex; align-items: center; gap: 4px; max-width: 420px; }
+.battery-body { position: relative; flex: 1; height: 38px; padding: 4px; border: 2px solid color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 10px; background: var(--surface-alt); overflow: hidden; }
+.battery-level { height: 100%; border-radius: 6px; background: linear-gradient(90deg, #2fbf71, #5ad89a); box-shadow: inset 0 1px 0 #ffffff55; transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+.level-warn .battery-level { background: linear-gradient(90deg, #e3a21a, #f2c14e); }
+.level-high .battery-level { background: linear-gradient(90deg, #d93a4f, #f06a7b); }
+.battery-text { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; font-size: 14px; color: var(--ink); text-shadow: 0 1px 0 var(--surface); }
+.battery-cap { width: 7px; height: 16px; border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.battery-caption { margin: 10px 0 0; }
+.storage-neon .neon-projects td:nth-child(n+2), .storage-neon .neon-projects th:nth-child(n+2) { text-align: right; white-space: nowrap; }
+.storage-neon .neon-projects tr.is-current td { font-weight: 700; }
+.storage-neon .neon-projects tfoot th { border-top: 2px solid var(--line); }
+.storage-neon .storage-metrics { margin-top: 14px; }
+.storage-neon .neon-projects td:first-child { min-width: 10em; }
+.storage-neon .neon-projects td .count-chip { display: inline-block; white-space: nowrap; margin: 2px 0 0 4px; }

@@ -6,10 +6,12 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
-| Bản chính https://kiemsoatnoibolemon.onrender.com | `v126` (01/12/2026) | Đăng nhập bằng khuôn mặt của phần mềm, chỉ một lần nhìn thẳng (rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v127-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
+| Bản chính https://kiemsoatnoibolemon.onrender.com | `v127` (01/12/2026) | Trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v128-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
 
-Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201` (xóa khi bản chính chạy ổn lâu dài).
+Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201` (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **6/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
+
+**Dung lượng Neon ngày 01/12/2026 (gói Free: 1 GB mỗi dự án, 20 GB tổng mọi dự án):** Phần mềm KSNB 42,8 MB (4,2 %); ksnb-thu (bản thử) 35,7 MB; catte-royal-online 31,2 MB; hai dự án trống chưa dùng `hidden-sunset-55164938`, `lively-frog-05444091` (tạo 16/10/2026, máy chủ Mỹ, đang ngủ) mỗi dự án 30,2 MB; tổng 170,2 MB (0,8 % của 20 GB). Hai dự án trống có thể xóa trên Neon Console nếu không cần (chủ phần mềm quyết định).
 
 **Công tắc khẩn cấp quét mặt:** Render → `kiemsoatnoibolemon` → Environment → `FACE_LOGIN_ENABLED=0` (đăng nhập bằng mật khẩu như v124). Máy nhân viên không có camera hoặc chưa đăng ký: Admin vào `/admin/` → **Miễn quét khuôn mặt tạm thời** → Thêm (mặc định 24 giờ).
 
@@ -52,12 +54,22 @@ https://github.com/DAO1811/Ki-m-so-t-n-i-b-/releases → Draft a new release →
 | `v122` | `ddf4b76` | bỏ chọn "Set as the latest release" |
 | `v123` | `37d9b0a` | bỏ chọn "Set as the latest release" |
 | `v124` | `7fc9a44` | bỏ chọn "Set as the latest release" |
-| `v125` | `eb447e3` | để chọn "Set as the latest release" |
+| `v125` | `eb447e3` | bỏ chọn "Set as the latest release" |
+| `v126` | `60e68bf` | bỏ chọn "Set as the latest release" |
+| `v127` | commit "feat: storage page battery…" trên `main` | để chọn "Set as the latest release" |
 
 ### 6. Mô tả nghiệp vụ Nhân sự (4.1) và Quy trình (4.2)
 **Nhân sự:** thông tin cần lưu; có danh sách phòng ban/chức vụ không; nghỉ phép; chấm công; ai được xem/sửa; thông tin nào chỉ Admin xem (lương, CCCD…).
 
 **Quy trình** (mỗi quy trình): tên; ai lập; các bước duyệt theo thứ tự; các ô thông tin và tệp đính kèm; duyệt xong thì lưu hay báo cho ai. Có mẫu giấy Word/Excel thì chụp gửi.
+
+### 8. (Tùy chọn) Cho trang Dung lượng tự hiện mọi dự án Neon
+Không làm thì trang vẫn có thanh pin của dự án phần mềm (phần mềm tự đo); tổng mọi dự án xem trên Neon Console → Projects.
+1. https://console.neon.tech → Organization settings → **API keys** → Create.
+   - Khóa **cấp tổ chức**: trang hiện được mọi dự án (gồm catte-royal-online) nhưng khóa này quản trị được mọi dự án (kể cả xóa), nên chỉ tạo khi chấp nhận rủi ro đó.
+   - Khóa **theo dự án** (chọn dự án "Phần mềm KSNB"): chỉ thấy dự án này (số nhánh, nhánh khôi phục), an toàn hơn.
+2. Render → `kiemsoatnoibolemon` → Environment → thêm `NEON_API_KEY` = khóa vừa tạo (`NEON_PROJECT_ID` đã có sẵn) → Save. Chỉ dán khóa vào Render, không dán vào chat.
+3. Phần mềm → Dung lượng & báo cáo → **Kiểm tra dung lượng**. Thu hồi khóa trên Neon bất cứ lúc nào nếu không dùng nữa.
 
 ### 7. Thử và duyệt `v123-thu`
 Thử theo [nghiem-thu/v123-thu.md](nghiem-thu/v123-thu.md) (phần AI cần làm việc 1 trước). Mọi dòng đạt thì báo "Đạt v123-thu, phát hành".

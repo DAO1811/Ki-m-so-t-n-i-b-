@@ -2,6 +2,17 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v127 – 01/12/2026
+
+Theo yêu cầu của chủ phần mềm chiều 01/12/2026: kiểm tra lại báo cáo dung lượng, thêm thanh kiểu pin thể hiện dung lượng đang dùng, báo cáo tổng dung lượng toàn Neon và tổng Neon cho dùng, tính cả dự án catte. Không có thay đổi database; chỉ trang **Quản trị hệ thống → Dung lượng & báo cáo** (chỉ Admin) thay đổi. Bản thử từ nay mang nhãn `v128-thu`.
+
+### Trang Dung lượng & báo cáo lưu trữ
+- **Thanh pin**: phần trăm đã dùng trên hạn mức 1 GB của dự án Neon, kèm "còn trống"; xanh dưới 70 %, vàng từ 70 %, đỏ từ 90 % (có cảnh báo).
+- **Sửa số sai**: "Bản chụp nâng cấp" trước chỉ tính bản chụp của phân hệ kho (1,0 MB); nay tính đủ bản chụp của mọi phân hệ (6 bản, khoảng 3,9 MB trên bản chính).
+- Tính cả các database hệ thống của Neon (postgres, template0, template1, khoảng 23 MB) vì Neon cũng tính phần này: số phần mềm tự đo nay lệch số của Neon khoảng 1 % (44,29 MB so với 44,90 MB ngày 01/12/2026).
+- Hạn mức tính đúng 1.024 MB như Neon đặt cho dự án (trước dùng 1.000.000.000 byte nên "còn trống" bị thấp hơn thực tế khoảng 70 MB). Bản thử cũng hiện thanh pin (dự án `ksnb-thu`, 1 GB).
+- Mục mới **Tổng dung lượng Neon (mọi dự án)**: khi nối khóa Neon (tùy chọn, `NEON_API_KEY` + `NEON_PROJECT_ID`), hiện từng dự án trong tài khoản Neon – kể cả phần mềm khác như catte-royal-online – tổng so với 20 GB, số nhánh/10. Phần mềm chỉ đọc (GET), giữ số 10 phút, không hiện khóa. Chưa nối khóa thì hiện cách nối. Tệp "Tải báo cáo dung lượng" kèm số của Neon khi có.
+
 ## v126 – 01/12/2026
 
 Theo yêu cầu của chủ phần mềm chiều 01/12/2026: "quét 1 lần, không quét bên trái bên phải, chỉ quét trực diện nhưng phải chính xác".

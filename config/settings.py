@@ -174,6 +174,10 @@ if not DEBUG:
 
 # Optional, confirmed per-database budget in MiB. Leave unset if the cloud quota
 # covers multiple databases/branches; provider usage remains the source of truth.
+# Neon API (free, read only) for the whole-project / whole-account storage on
+# the storage page (owner request 01/12/2026). Both empty: the page says how.
+NEON_API_KEY = os.environ.get("NEON_API_KEY", "")
+NEON_PROJECT_ID = os.environ.get("NEON_PROJECT_ID", "")
 DATABASE_STORAGE_LIMIT_MB = os.environ.get("DATABASE_STORAGE_LIMIT_MB") or None
 if DATABASE_STORAGE_LIMIT_MB is not None:
     if (

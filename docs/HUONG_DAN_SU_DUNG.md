@@ -1,6 +1,6 @@
 # Phần mềm DHD Kiểm soát nội bộ – Báo cáo chức năng và hướng dẫn sử dụng
 
-Phiên bản `v126` (01/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
+Phiên bản `v127` (01/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
 
 ## 1. Tổng quan phần mềm có gì
 
@@ -93,6 +93,7 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 | Thu hồi một máy đã đăng ký khuôn mặt | Quản trị → **Thiết bị quét khuôn mặt** → Thu hồi. |
 | Xem nhật ký quét khuôn mặt | Quản trị → **Nhật ký quét khuôn mặt** (ai, lúc nào, máy nào, độ giống, lý do từ chối). |
 | Thiết bị của chính mình | Quản trị hệ thống → **Thiết bị đang đăng nhập** → đăng xuất từ xa. |
+| Xem dung lượng database / Neon | Quản trị hệ thống → **Dung lượng & báo cáo** → **Kiểm tra dung lượng**. Thanh pin cho biết dự án đã dùng bao nhiêu trong 1 GB (xanh < 70 %, vàng ≥ 70 %, đỏ ≥ 90 %). Mục **Tổng dung lượng Neon** liệt kê mọi dự án trong tài khoản so với 20 GB (cần nối khóa Neon, xem tài liệu việc chờ chủ phần mềm). Không xóa dữ liệu nào. |
 
 ### Công tắc khẩn cấp (chỉ người có quyền Render)
 Render → dịch vụ `kiemsoatnoibolemon` → Environment:
