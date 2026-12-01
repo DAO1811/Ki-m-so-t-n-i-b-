@@ -117,3 +117,25 @@ class FaceAttempt(models.Model):
         verbose_name_plural = "Nhật ký quét khuôn mặt"
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["user", "created_at"])]
+
+
+class FaceExemption(models.Model):
+    """Admin lets one account sign in with the password only, for a while
+    (no camera on that computer, broken camera, not registered yet)."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="face_exemption",
+        verbose_name="Tài khoản",
+    )
+    until = models.DateTimeField("Cho đăng nhập bằng mật khẩu đến")
+    reason = models.CharField("Lý do", max_length=200, blank=True)
+    created_at = models.DateTimeField("Tạo lúc", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Miễn quét khuôn mặt tạm thời"
+        verbose_name_plural = "Miễn quét khuôn mặt tạm thời"
+
+    def __str__(self):
+        return f"{self.user} đến {self.until:%d/%m/%Y %H:%M}"

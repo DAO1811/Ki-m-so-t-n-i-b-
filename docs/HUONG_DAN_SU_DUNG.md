@@ -43,7 +43,7 @@ Mỗi khuôn mặt chỉ đăng ký được **một tài khoản**.
 ### Khi không quét được
 - Thông báo "Khuôn mặt không khớp": quét lại nơi sáng hơn, nhìn thẳng.
 - Sai **5 lần** liên tiếp: tài khoản bị khóa quét mặt → liên hệ Admin (Admin tự mở sau 15 phút với tài khoản Admin).
-- Máy không có camera hoặc camera hỏng: Admin có thể **tạm cho đăng nhập bằng mật khẩu 24 giờ**.
+- Máy không có camera, camera hỏng hoặc chưa kịp đăng ký: Admin cho **miễn quét khuôn mặt tạm thời** (mặc định 24 giờ) – người đó đăng nhập bằng mật khẩu trong thời gian này.
 - Quên mật khẩu: liên hệ quản trị viên.
 
 ## 3. Quản lý kho
@@ -89,6 +89,7 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 | Nhân viên nghỉ / mất máy | Sửa nhân viên → **Đăng xuất khỏi mọi thiết bị**; bỏ kích hoạt tài khoản nếu nghỉ. |
 | Mở khóa đăng nhập sai mật khẩu | Biểu tượng ổ khóa đỏ cạnh tên Admin, hoặc Quản trị → Khóa đăng nhập → **Mở khóa các dòng đã chọn**. |
 | Mở khóa quét mặt / đặt lại khuôn mặt / tạm cho dùng mật khẩu 24 giờ | Quản trị (`/admin/`) → **Khuôn mặt đã đăng ký** → chọn người → chọn thao tác. |
+| Cho người chưa đăng ký hoặc máy không có camera dùng mật khẩu tạm | Quản trị (`/admin/`) → **Miễn quét khuôn mặt tạm thời** → Thêm → chọn tài khoản, hạn (mặc định 24 giờ), lý do. |
 | Thu hồi một máy đã đăng ký khuôn mặt | Quản trị → **Thiết bị quét khuôn mặt** → Thu hồi. |
 | Xem nhật ký quét khuôn mặt | Quản trị → **Nhật ký quét khuôn mặt** (ai, lúc nào, máy nào, độ giống, lý do từ chối). |
 | Thiết bị của chính mình | Quản trị hệ thống → **Thiết bị đang đăng nhập** → đăng xuất từ xa. |

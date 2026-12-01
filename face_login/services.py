@@ -21,7 +21,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import checks, crypto
-from .models import FaceAttempt, FaceChallenge, FaceDevice, FaceProfile
+from .models import FaceAttempt, FaceChallenge, FaceDevice, FaceExemption, FaceProfile
 
 CHALLENGE_TTL = 120
 MAX_FRAMES = 40
@@ -68,10 +68,11 @@ def profile_of(user):
 
 
 def exempt(user):
+    now = timezone.now()
     profile = profile_of(user)
-    return bool(
-        profile and profile.exempt_until and profile.exempt_until > timezone.now()
-    )
+    if profile and profile.exempt_until and profile.exempt_until > now:
+        return True
+    return FaceExemption.objects.filter(user=user, until__gt=now).exists()
 
 
 def required(user):

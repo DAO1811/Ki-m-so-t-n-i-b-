@@ -4,7 +4,7 @@ Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng 
 
 ## v125 – 01/12/2026
 
-Theo yêu cầu của chủ phần mềm đêm 30/11/2026: phần mềm tự nhận diện khuôn mặt bằng camera (đăng ký như Apple, đăng nhập bằng khuôn mặt, rời quá 5 giây phải quét lại, không nhận nhầm), làm mới giao diện đẹp và hiện đại hơn mà không đổi cấu trúc, cập nhật thẳng lên bản chính với toàn quyền, không hỏi lại.
+Theo yêu cầu của chủ phần mềm đêm 30/11/2026: phần mềm tự nhận diện khuôn mặt bằng camera (đăng ký như Apple, đăng nhập bằng khuôn mặt, rời quá 5 giây phải quét lại, không nhận nhầm), làm mới giao diện đẹp và hiện đại hơn mà không đổi cấu trúc, cập nhật thẳng lên bản chính với toàn quyền, không hỏi lại. Phát hành sáng 01/12/2026 (commit `eb447e3`) sau khi bản thử build và chạy không lỗi; bật quét mặt bằng `FACE_LOGIN_ENABLED=1`, `APP_LOCK_AWAY_SECONDS=5`. Nhánh khôi phục Neon: `khoi-phuc-truoc-v125-20261201`. Bản thử từ nay mang nhãn `v126-thu`.
 
 ### Đăng nhập bằng khuôn mặt (phân hệ mới `face_login`, bảng dữ liệu riêng)
 - Lần đầu: mật khẩu rồi **đăng ký khuôn mặt như thiết lập Face ID** (nhìn thẳng, xoay đầu thành vòng tròn), có ô đồng ý lưu đặc trưng khuôn mặt.

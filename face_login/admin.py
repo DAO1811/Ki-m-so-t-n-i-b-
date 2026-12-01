@@ -3,7 +3,7 @@ from datetime import timedelta
 from django.contrib import admin, messages
 from django.utils import timezone
 
-from .models import FaceAttempt, FaceDevice, FaceProfile
+from .models import FaceAttempt, FaceDevice, FaceExemption, FaceProfile
 
 
 @admin.register(FaceProfile)
@@ -116,3 +116,15 @@ class FaceAttemptAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(FaceExemption)
+class FaceExemptionAdmin(admin.ModelAdmin):
+    """For accounts on a computer without a camera, or not registered yet."""
+
+    list_display = ("user", "until", "reason", "created_at")
+    search_fields = ("user__username", "user__first_name", "reason")
+    fields = ("user", "until", "reason")
+
+    def get_changeform_initial_data(self, request):
+        return {"until": timezone.now() + timedelta(hours=24)}

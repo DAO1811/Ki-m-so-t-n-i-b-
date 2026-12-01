@@ -336,6 +336,25 @@ class FaceLoginTests(TestCase):
         )
         self.assertEqual(client.get("/account/password/", **HOST).status_code, 200)
 
+    def test_admin_can_let_an_unregistered_account_in_without_camera(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        from face_login.models import FaceExemption
+
+        FaceExemption.objects.create(
+            user=self.bob,
+            until=timezone.now() + timedelta(hours=24),
+            reason="Máy không có camera",
+        )
+        laptop = self.password_login(self.bob)
+        self.assertEqual(laptop.get("/account/password/", **HOST).status_code, 200)
+        FaceExemption.objects.filter(user=self.bob).update(
+            until=timezone.now() - timedelta(minutes=1)
+        )
+        self.assertEqual(laptop.get("/account/password/", **HOST).status_code, 302)
+
     def test_admin_can_allow_password_for_a_day(self):
         from datetime import timedelta
 

@@ -37,7 +37,7 @@ Ngưỡng đổi được qua `FACE_THRESHOLDS` trong settings. Trên 40 ảnh m
 | `APP_LOCK_AWAY_SECONDS` | Rời phần mềm bao lâu thì quét lại (tối thiểu 5) |
 | `FACE_TEMPLATE_KEY` | Khóa mã hóa mẫu (tùy chọn) |
 
-Admin (`/admin/`): **Khuôn mặt đã đăng ký** (mở khóa, đặt lại, tạm cho dùng mật khẩu 24 giờ), **Thiết bị quét khuôn mặt** (thu hồi), **Nhật ký quét khuôn mặt**.
+Admin (`/admin/`): **Khuôn mặt đã đăng ký** (mở khóa, đặt lại, tạm cho dùng mật khẩu 24 giờ), **Miễn quét khuôn mặt tạm thời** (cho cả người chưa đăng ký / máy không có camera), **Thiết bị quét khuôn mặt** (thu hồi), **Nhật ký quét khuôn mặt**.
 
 ## Giới hạn (nói rõ với chủ phần mềm)
 Camera thường không đo chiều sâu hồng ngoại như Face ID của iPhone; mặt nạ 3D tinh xảo, giả mạo trực tiếp bằng công cụ chuyên nghiệp, hoặc người sinh đôi giống hệt có thể chưa phân biệt được. Máy bị chiếm quyền (sửa mã trong trình duyệt) có thể gửi số liệu giả; vì vậy máy mới luôn cần mật khẩu và mọi lần quét đều được ghi nhật ký.
