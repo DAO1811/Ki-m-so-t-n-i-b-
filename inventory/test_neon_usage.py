@@ -9,8 +9,10 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.contrib.messages import get_messages
 from django.core.cache import caches
-from django.test import TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+
+from config.tests import settings_in_subprocess
 
 from . import neon_usage
 from .storage_audit import cache_key
@@ -178,3 +180,16 @@ class NeonUsageTests(TestCase):
                 page = self.client.get(reverse("storage_settings"))
                 self.assertContains(page, "Tổng dung lượng Neon (mọi dự án)")
                 self.assertContains(page, "NEON_API_KEY")
+
+
+class NeonKeyIsolationTests(SimpleTestCase):
+    def test_staging_discards_a_neon_key_set_by_mistake(self):
+        env = {"DEBUG": "1", "NEON_API_KEY": KEY, "NEON_PROJECT_ID": PID}
+        staging = settings_in_subprocess(
+            {**env, "APP_ENVIRONMENT": "staging"}, "repr(s.NEON_API_KEY)"
+        )
+        self.assertEqual(staging.returncode, 0, staging.stderr)
+        self.assertEqual(staging.stdout.strip(), "''")
+        production = settings_in_subprocess(env, "s.NEON_API_KEY == " + repr(KEY))
+        self.assertEqual(production.returncode, 0, production.stderr)
+        self.assertEqual(production.stdout.strip(), "True")

@@ -178,6 +178,8 @@ if not DEBUG:
 # the storage page (owner request 01/12/2026). Both empty: the page says how.
 NEON_API_KEY = os.environ.get("NEON_API_KEY", "")
 NEON_PROJECT_ID = os.environ.get("NEON_PROJECT_ID", "")
+if APP_ENVIRONMENT == STAGING:
+    NEON_API_KEY = ""  # staging never reads the company's Neon account
 DATABASE_STORAGE_LIMIT_MB = os.environ.get("DATABASE_STORAGE_LIMIT_MB") or None
 if DATABASE_STORAGE_LIMIT_MB is not None:
     if (
