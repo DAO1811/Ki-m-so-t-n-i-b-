@@ -12,7 +12,6 @@ lockout after repeated failures, audit of every attempt.
 
 import json
 import math
-import secrets
 from datetime import timedelta
 
 from django.conf import settings
@@ -31,11 +30,13 @@ SUPERUSER_LOCK = timedelta(minutes=15)
 # Match thresholds (cosine of SFace signatures). Different people on public test
 # photos scored at most 0.31; the same person in good light scores 0.6-0.9.
 THRESHOLDS = {
-    "match_median": 0.50,
-    "match_floor": 0.42,
+    # Straight-on scans match straight-on templates closely (the owner's real
+    # scan scored 0.74), so the bar is high and well above other people.
+    "match_median": 0.55,
+    "match_floor": 0.48,
     "turn_floor": 0.33,
     "other_max": 0.40,
-    "margin": 0.10,
+    "margin": 0.15,
     "enroll_front": 0.55,
     "enroll_turn": 0.35,
     "enroll_unique": 0.45,
@@ -128,10 +129,9 @@ def new_challenge(request, purpose, username=""):
         raise FaceError("Yêu cầu không hợp lệ.")
     _limit(request)
     FaceChallenge.objects.filter(expires_at__lt=timezone.now()).delete()
-    turns = ["left", "right"]
-    secrets.SystemRandom().shuffle(turns)
-    flashes = ["r", "g", "b"]
-    secrets.SystemRandom().shuffle(flashes)
+    # Owner request 01/12/2026: one straight-on scan, no head turns and no
+    # screen flashes (the flash check rejected the owner in real light).
+    turns, flashes = [], []
     challenge = FaceChallenge.objects.create(
         purpose=purpose,
         session_hash=session_binding(request),
@@ -232,9 +232,9 @@ def parse_payload(text):
 
 
 def liveness(frames, challenge, *, require_flash=True, ordered=True):
-    """Real, present person: frontal views, the random turns in order with 3D
-    nose parallax, and (when the screen light is strong enough) the face
-    following the random screen colours. Returns (ok, reason, details)."""
+    """Live camera, straight-on views; plus (only when a challenge asks for
+    them, as before 01/12/2026) head turns with 3D nose parallax and screen
+    colours. Returns (ok, reason, details)."""
     fronts = [f for f in frames if f["kind"] == "front"]
     turns = [f for f in frames if f["kind"] == "turn"]
     details = {}
@@ -244,8 +244,10 @@ def liveness(frames, challenge, *, require_flash=True, ordered=True):
     front_ok = [
         f for f in fronts if abs(checks.pose(f["p"])["yaw"]) <= checks.FRONT_YAW_MAX
     ]
-    if len(front_ok) < 3:
+    if len(front_ok) < 4:
         return False, "Chưa đủ ảnh nhìn thẳng", details
+    if checks.frozen([f["p"] for f in front_ok]):
+        return False, "Ảnh tĩnh, không phải camera trực tiếp", details
     last_time = -1.0
     parallaxes = []
     for direction in challenge.turns:
@@ -273,17 +275,19 @@ def liveness(frames, challenge, *, require_flash=True, ordered=True):
             except ValueError:
                 continue
         parallaxes.append(round(best_parallax, 4))
-    details["parallax"] = parallaxes
-    if min(parallaxes) < checks.PARALLAX_MIN:
-        return False, "Không phải khuôn mặt thật (ảnh phẳng)", details
+    if parallaxes:
+        details["parallax"] = parallaxes
+        if min(parallaxes) < checks.PARALLAX_MIN:
+            return False, "Không phải khuôn mặt thật (ảnh phẳng)", details
+    if not (require_flash and challenge.flashes):
+        return True, "", details
     flash_frames = [f for f in frames if f["kind"] == "flash"]
-    if require_flash:
-        shown = [c for c in checks.flash_sequence(flash_frames) if c != "w"]
-        if shown != list(challenge.flashes):
-            return False, "Không phải khuôn mặt thật (màu màn hình)", details
+    shown = [c for c in checks.flash_sequence(flash_frames) if c != "w"]
+    if shown != list(challenge.flashes):
+        return False, "Không phải khuôn mặt thật (màu màn hình)", details
     amplitude, matched, total = checks.flash_response(flash_frames, challenge.flashes)
     details["flash"] = [round(amplitude, 4), matched, total]
-    if require_flash and amplitude >= threshold("flash_amplitude") and matched < 2:
+    if amplitude >= threshold("flash_amplitude") and matched < 2:
         return False, "Không phải khuôn mặt thật (màu màn hình)", details
     return True, "", details
 
@@ -475,7 +479,7 @@ def enroll(request, data):
     if not ok:
         _audit(request, user, username, "enroll", False, reason, details=details)
         raise FaceError(reason + ". Vui lòng quét lại.")
-    fronts = [f["e"] for f in payload["frames"] if f["kind"] == "front"][:6]
+    fronts = [f["e"] for f in payload["frames"] if f["kind"] == "front"][:8]
     turns = [f["e"] for f in payload["frames"] if f["kind"] == "turn"][:6]
     pair = min(
         checks.cosine(a, b) for i, a in enumerate(fronts) for b in fronts[i + 1 :]

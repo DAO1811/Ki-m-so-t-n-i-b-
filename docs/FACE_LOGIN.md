@@ -5,7 +5,7 @@ Yêu cầu của chủ phần mềm (30/11/2026): phần mềm tự nhận diệ
 ## Luồng
 | Tình huống | Bước |
 |---|---|
-| Tài khoản chưa có khuôn mặt | Mật khẩu → `/face/` (đăng ký: đồng ý → nhìn thẳng → vòng tròn) → mọi trang mở |
+| Tài khoản chưa có khuôn mặt | Mật khẩu → `/face/` (đăng ký: đồng ý → nhìn thẳng ~2 giây, 8 khung) → mọi trang mở |
 | Máy đã đăng ký | Trang đăng nhập tự quét → `/face/api/login/` → vào thẳng, không mật khẩu |
 | Máy mới | Mật khẩu → `/face/` (xác minh) → máy được ghi nhận |
 | Phiên bị khóa (rời 5 giây, để yên 5 phút, mất kết nối 2 phút) | Màn hình khóa trong trang quét lại; `/unlock/` chuyển tới `/face/`; mở bằng mật khẩu/Face ID của Apple bị chặn (403) |
@@ -14,10 +14,10 @@ Yêu cầu của chủ phần mềm (30/11/2026): phần mềm tự nhận diệ
 
 ## Các lớp an toàn (máy chủ quyết định – `face_login/services.py`)
 1. **Khóa thiết bị**: mỗi trình duyệt tạo khóa ECDSA P-256 không xuất được (WebCrypto, IndexedDB); mỗi lần quét ký toàn bộ dữ liệu gửi lên. Đăng nhập không mật khẩu chỉ với máy đã đăng ký; máy mới phải có phiên mật khẩu.
-2. **Thử thách một lần**: mã thử thách gắn phiên, hết hạn 2 phút, dùng một lần (chống phát lại), gồm thứ tự quay đầu và thứ tự 3 màu ngẫu nhiên.
-3. **Người thật**: ≥ 3 khung nhìn thẳng; quay đầu đúng hướng, đúng thứ tự; **thị sai 3D** – mũi lệch khỏi vị trí mà mắt và khóe miệng dự đoán cho một mặt phẳng ≥ 0,05 khoảng cách hai mắt (ảnh phẳng ≈ 0); **nháy màu**: thứ tự màu đúng thử thách, khi ánh sáng màn hình đủ mạnh thì màu da phải theo đúng màu (≥ 2/3).
-4. **So khớp** (cosine của đặc trưng SFace 128 số): trung vị các khung nhìn thẳng ≥ 0,50, thấp nhất ≥ 0,42, khung quay đầu ≥ 0,33; giống tài khoản khác nhất < 0,40 và kém chính chủ ≥ 0,10.
-5. **Đăng ký**: các khung nhìn thẳng giống nhau ≥ 0,55, khung quay đầu ≥ 0,35, không giống tài khoản khác ≥ 0,45 (một khuôn mặt một tài khoản); phải đồng ý lưu dữ liệu.
+2. **Thử thách một lần**: mã thử thách gắn phiên, hết hạn 2 phút, dùng một lần (chống phát lại).
+3. **Một lần quét nhìn thẳng** (chủ phần mềm chốt 01/12/2026, thay bước quay đầu và nháy màu): ≥ 4 khung nhìn thẳng (đăng nhập 5 khung, đăng ký 8 khung); khung hình phải dịch chuyển tự nhiên (ảnh tĩnh đưa vào như camera bị chặn). Bước quay đầu (thị sai 3D) và nháy màu vẫn còn trong mã, chỉ chạy nếu thử thách yêu cầu; dữ liệu thật ngày 01/12 cho thấy nháy màu từ chối oan chủ phần mềm nên đã tắt.
+4. **So khớp** (cosine của đặc trưng SFace 128 số): trung vị các khung ≥ 0,55, thấp nhất ≥ 0,48; giống tài khoản khác nhất < 0,40 và kém chính chủ ≥ 0,15. Lần quét thật của chủ phần mềm đạt 0,74.
+5. **Đăng ký**: các khung nhìn thẳng giống nhau ≥ 0,55, không giống tài khoản khác ≥ 0,45 (một khuôn mặt một tài khoản); phải đồng ý lưu dữ liệu.
 6. **Khóa**: 5 lần quét sai trong 15 phút → nhân viên chờ Admin mở; Admin tự mở sau 15 phút. Giới hạn tần suất theo IP và tài khoản.
 7. **Lưu trữ**: chỉ lưu đặc trưng (≤ 12 mẫu/tài khoản) mã hóa AES-GCM, gắn với mã tài khoản; khóa lấy từ `FACE_TEMPLATE_KEY` (base64 32 byte) hoặc suy ra từ `SECRET_KEY` (đổi `SECRET_KEY` thì mọi người đăng ký lại). Không lưu ảnh/video.
 8. **Nhật ký** `FaceAttempt`: tài khoản, mục đích, kết quả, lý do, độ giống, giống người khác nhất, số đo người thật, thiết bị, IP.
@@ -26,7 +26,7 @@ Ngưỡng đổi được qua `FACE_THRESHOLDS` trong settings. Trên 40 ảnh m
 
 ## Bộ nhận diện trong trình duyệt (`static/face/`)
 - `engine.js`: YuNet (2023mar, MIT) tìm mặt + 5 điểm; căn mặt 112×112 giống OpenCV `alignCrop`; SFace (2021dec, int8 theo khối, Apache-2.0) → 128 số. Chạy bằng onnxruntime-web 1.31.1 (WebAssembly). Đã đối chiếu với OpenCV: điểm mốc trùng khớp, độ giống đặc trưng ≥ 0,999.
-- `scan.js`: camera, hướng dẫn trực tiếp, vòng tròn kiểu Apple, nháy màu, ký và gửi. `login-page.js`: trang đăng nhập.
+- `scan.js`: camera, hướng dẫn trực tiếp, vòng tròn kiểu Apple sáng dần theo số khung đã quét, ký và gửi. `login-page.js`: trang đăng nhập.
 - Tệp mô hình/runtime **không nằm trong git**: `scripts/fetch_face_assets.py` tải (kiểm sha256) và chỉnh đồ thị khi build Docker (giai đoạn `face-assets`, thiếu tệp thì build thất bại). Chạy tay khi phát triển: `pip install onnx==1.23.2 && python scripts/fetch_face_assets.py`.
 - Lần đầu tải khoảng 12 MB (đã nén gzip), sau đó trình duyệt giữ lại.
 

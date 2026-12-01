@@ -6,8 +6,8 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
-| Bản chính https://kiemsoatnoibolemon.onrender.com | `v125` (commit `eb447e3`, 01/12/2026) | Đăng nhập bằng khuôn mặt của phần mềm (đăng ký như Apple, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v126-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
+| Bản chính https://kiemsoatnoibolemon.onrender.com | `v126` (01/12/2026) | Đăng nhập bằng khuôn mặt của phần mềm, chỉ một lần nhìn thẳng (rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v127-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
 
 Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201` (xóa khi bản chính chạy ổn lâu dài).
 

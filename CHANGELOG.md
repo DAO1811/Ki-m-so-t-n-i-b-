@@ -2,6 +2,14 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v126 – 01/12/2026
+
+Theo yêu cầu của chủ phần mềm chiều 01/12/2026: "quét 1 lần, không quét bên trái bên phải, chỉ quét trực diện nhưng phải chính xác".
+- Đăng ký và đăng nhập chỉ cần **nhìn thẳng vào camera 1–2 giây** (đăng ký 8 khung, đăng nhập 5 khung). Bỏ bước xoay đầu/quay trái phải và bước nháy màu (dữ liệu thật: nháy màu từ chối oan chủ phần mềm lúc 12:02).
+- So khớp chặt hơn: trung vị ≥ 0,55, thấp nhất ≥ 0,48, phải hơn mọi tài khoản khác ≥ 0,15 (lần quét thật của chủ phần mềm đạt 0,74; người khác trên ảnh thử ≤ 0,31).
+- Chặn ảnh tĩnh đưa vào thay camera. Khóa thiết bị, mật khẩu cho máy mới, khóa sau 5 lần sai, nhật ký giữ nguyên.
+- Khuôn mặt đã đăng ký trước đó dùng tiếp, không phải đăng ký lại.
+
 ## v125 – 01/12/2026
 
 Theo yêu cầu của chủ phần mềm đêm 30/11/2026: phần mềm tự nhận diện khuôn mặt bằng camera (đăng ký như Apple, đăng nhập bằng khuôn mặt, rời quá 5 giây phải quét lại, không nhận nhầm), làm mới giao diện đẹp và hiện đại hơn mà không đổi cấu trúc, cập nhật thẳng lên bản chính với toàn quyền, không hỏi lại. Phát hành sáng 01/12/2026 (commit `eb447e3`) sau khi bản thử build và chạy không lỗi; bật quét mặt bằng `FACE_LOGIN_ENABLED=1`, `APP_LOCK_AWAY_SECONDS=5`. Nhánh khôi phục Neon: `khoi-phuc-truoc-v125-20261201`. Bản thử từ nay mang nhãn `v126-thu`.

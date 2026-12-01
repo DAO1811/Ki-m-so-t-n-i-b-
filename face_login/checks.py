@@ -35,6 +35,18 @@ def pose(points):
     return {"yaw": n[0] / iod, "pitch": n[1] / mouth[1] if mouth[1] else 0.0}
 
 
+def frozen(point_sets):
+    """A still picture fed as video gives exactly the same landmarks in every
+    frame; a live camera always moves them a little."""
+    first = point_sets[0]
+    moved = max(
+        _dist(p, q)
+        for points in point_sets[1:]
+        for p, q in zip(points, first, strict=True)
+    )
+    return moved < 0.05
+
+
 def _solve(a, b):
     """Gaussian elimination with partial pivoting (8x8)."""
     n = len(b)

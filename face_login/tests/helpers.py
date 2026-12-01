@@ -90,16 +90,18 @@ def scan(
     colours=None,
     reflected=None,
     strong_light=True,
+    frozen=False,
 ):
     """Frames like static/face/scan.js sends them."""
     order = turns or challenge["turns"]
     frames, t = [], 0
     for i in range(4):
+        yaw = 0.0 if frozen else 1.5 * (i % 2)
         frames.append(
             {
                 "kind": "front",
                 "t": t,
-                "p": points(1.5 * (i % 2), flat),
+                "p": points(yaw, flat),
                 "e": variant(face, seed * 100 + i),
             }
         )

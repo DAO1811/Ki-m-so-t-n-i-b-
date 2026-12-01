@@ -371,6 +371,28 @@ export class FaceScanner {
     return frames;
   }
 
+  /* Owner request 01/12/2026: one straight-on scan only (no head turns, no
+     screen flashes). Several frames are matched strictly on the server. */
+  async frontScan(count, title, hint) {
+    const front = (p) => Math.abs(p.yaw) <= 0.09;
+    const frames = [];
+    while (frames.length < count) {
+      const view = await this.until(front, title, hint);
+      try {
+        frames.push(await this.capture(view, "front"));
+      } catch (error) {
+        if (!error.retry) throw error;
+        this.say(title, error.message);
+        await wait(400);
+        continue;
+      }
+      const lit = Math.round((frames.length / count) * this.ticks.length);
+      this.ticks.forEach((tick, i) => tick.classList.toggle("is-lit", i < lit));
+      await wait(STEP_GAP);
+    }
+    return frames;
+  }
+
   async verify() {
     const username = this.mode === "login" ? this.username() : this.root.dataset.faceAccount;
     const device = this.mode === "login" ? await deviceFor(username) : await ensureDevice(username);
@@ -383,13 +405,7 @@ export class FaceScanner {
       ? await post("/face/api/login/challenge/", { username })
       : await post("/face/api/challenge/", { purpose: "verify" });
     this.t0 = performance.now();
-    const front = (p) => Math.abs(p.yaw) <= 0.07;
-    const frames = [
-      ...(await this.collect("front", 4, front, TEXT.front, "")),
-      ...(await this.flashes(challenge.flashes)),
-    ];
-    for (const direction of challenge.turns) frames.push(...(await this.turn(direction)));
-    frames.push(...(await this.collect("front", 2, front, TEXT.again, "")));
+    const frames = await this.frontScan(5, TEXT.front, "Giữ yên một chút");
     return this.send(challenge, this.mode === "login" ? "login" : "verify", device, frames, username);
   }
 
@@ -402,48 +418,8 @@ export class FaceScanner {
     const device = await ensureDevice(username);
     const challenge = await post("/face/api/challenge/", { purpose: "enroll" });
     this.t0 = performance.now();
-    const front = (p) => Math.abs(p.yaw) <= 0.07;
-    const frames = await this.collect("front", 5, front, TEXT.front, "Như khi thiết lập Face ID");
-    const base = frames.map((f) => pose(f.p).pitch).sort((a, b) => a - b)[2];
-    const lit = new Set();
-    const turns = { left: [], right: [] };
-    this.say(TEXT.circle, "Các vạch quanh vòng sẽ sáng dần");
-    const started = performance.now();
-    while (lit.size < this.ticks.length * 0.8 || turns.left.length < 2 || turns.right.length < 2) {
-      if (performance.now() - started > 60000) throw new Error("Hết thời gian. Vui lòng đăng ký lại nơi đủ sáng.");
-      const view = await this.look();
-      if (!view || view.problem) {
-        this.say(TEXT.circle, view?.problem || TEXT.noFace);
-        await wait(40);
-        continue;
-      }
-      this.say(TEXT.circle, turns.left.length < 2 ? "Nhớ quay sang trái" : turns.right.length < 2 ? "Nhớ quay sang phải" : "Tiếp tục vòng tròn");
-      const x = -view.pose.yaw; // mirrored preview: the person's left is on screen left
-      const y = (view.pose.pitch - base) * 2.2;
-      if (Math.hypot(x, y) > 0.12) {
-        const angle = (Math.atan2(y, x) + 2 * Math.PI) % (2 * Math.PI);
-        const index = Math.round((angle / (2 * Math.PI)) * this.ticks.length) % this.ticks.length;
-        for (const k of [-1, 0, 1]) {
-          const at = (index + k + this.ticks.length) % this.ticks.length;
-          lit.add(at);
-          this.ticks[at].classList.add("is-lit");
-        }
-      }
-      for (const direction of ["left", "right"]) {
-        const sign = direction === "left" ? 1 : -1;
-        if (turns[direction].length < 2 && sign * view.pose.yaw >= 0.2) {
-          try {
-            turns[direction].push(await this.capture(view, "turn"));
-          } catch (error) {
-            if (!error.retry) throw error;
-          }
-        }
-      }
-      await wait(40);
-    }
-    const all = [...frames, ...turns.left, ...turns.right].sort((a, b) => a.t - b.t);
-    all.push(...(await this.collect("front", 2, front, TEXT.again, "Sắp xong")));
-    return this.send(challenge, "enroll", device, all, username, true);
+    const frames = await this.frontScan(8, TEXT.front, "Giữ yên khoảng 2 giây");
+    return this.send(challenge, "enroll", device, frames, username, true);
   }
 
   async send(challenge, purpose, device, frames, username, isNew = false) {

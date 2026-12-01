@@ -167,12 +167,17 @@ class FaceLoginTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertFalse(FaceProfile.objects.exists())
 
-    def test_flat_photo_cannot_register(self):
-        # A flat picture cannot show the nose moving sideways when tilted.
-        _client, _device, response = self.enroll(self.alice, self.face_a, flat=True)
+    def test_still_picture_fed_as_video_cannot_register(self):
+        _client, _device, response = self.enroll(self.alice, self.face_a, frozen=True)
         self.assertEqual(response.status_code, 400)
-        self.assertRegex(response.json()["error"], "quay đầu|ảnh phẳng")
+        self.assertIn("Ảnh tĩnh", response.json()["error"])
         self.assertFalse(FaceProfile.objects.exists())
+
+    def test_scan_is_one_straight_on_look(self):
+        # Owner request 01/12/2026: no head turns, no screen flashes.
+        client = self.password_login(self.alice)
+        challenge = self.challenge(client, "enroll")
+        self.assertEqual((challenge["turns"], challenge["flashes"]), ([], []))
 
     def test_one_face_cannot_register_two_accounts(self):
         self.assertEqual(self.enroll(self.alice, self.face_a)[2].status_code, 200)
@@ -269,51 +274,6 @@ class FaceLoginTests(TestCase):
         response = self.verify(laptop, lookalike, Device(), seed=30)
         self.assertEqual(response.status_code, 400)
         self.assertIn("tài khoản khác", response.json()["error"])
-
-    def test_wrong_turn_order_or_screen_colours_are_refused(self):
-        self.enroll(self.alice, self.face_a)
-        laptop = self.password_login(self.alice)
-        ch = self.challenge(laptop, "verify")
-        device = Device()
-        payload, signature = scan(
-            ch,
-            "verify",
-            device,
-            self.face_a,
-            turns=list(reversed(ch["turns"])),
-            seed=40,
-        )
-        response = post(
-            laptop,
-            "/face/api/verify/",
-            {
-                "challenge": ch["challenge"],
-                "payload": payload,
-                "signature": signature,
-                "device": {"id": device.id, "key": device.jwk},
-            },
-        )
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("thứ tự", response.json()["error"])
-        wrong = {"r": "g", "g": "b", "b": "r"}
-        for key in ("colours", "reflected"):  # wrong order shown / replayed video
-            ch = self.challenge(laptop, "verify")
-            swapped = [wrong[c] for c in ch["flashes"]]
-            payload, signature = scan(
-                ch, "verify", device, self.face_a, seed=41, **{key: swapped}
-            )
-            response = post(
-                laptop,
-                "/face/api/verify/",
-                {
-                    "challenge": ch["challenge"],
-                    "payload": payload,
-                    "signature": signature,
-                    "device": {"id": device.id, "key": device.jwk},
-                },
-            )
-            self.assertEqual(response.status_code, 400, key)
-            self.assertIn("màu màn hình", response.json()["error"])
 
     def test_weak_screen_light_still_works(self):
         _client, device, _ = self.enroll(self.alice, self.face_a)

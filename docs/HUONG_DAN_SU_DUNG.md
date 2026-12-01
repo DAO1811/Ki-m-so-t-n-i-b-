@@ -1,6 +1,6 @@
 # Phần mềm DHD Kiểm soát nội bộ – Báo cáo chức năng và hướng dẫn sử dụng
 
-Phiên bản `v125` (30/11/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
+Phiên bản `v126` (01/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
 
 ## 1. Tổng quan phần mềm có gì
 
@@ -22,14 +22,14 @@ Nguyên tắc chung: mọi số liệu kho chỉ thay đổi khi phiếu đượ
 1. Mở phần mềm, nhập **tên đăng nhập và mật khẩu** do Admin cấp.
 2. Màn hình **Đăng ký khuôn mặt** hiện ra: đọc và tích ô đồng ý (phần mềm chỉ lưu dãy số đặc trưng đã mã hóa, **không lưu ảnh hay video**), bấm **Bắt đầu đăng ký**.
 3. Cho phép dùng camera khi máy hỏi.
-4. **Nhìn thẳng** vào camera cho tới khi hiện bước tiếp.
-5. **Xoay đầu chậm rãi thành vòng tròn** cho tới khi các vạch quanh vòng sáng gần hết (nhớ quay cả sang trái và sang phải).
-6. **Nhìn thẳng lại** – xong. Vòng chuyển xanh và vào phần mềm.
+4. Đưa khuôn mặt vào giữa vòng tròn.
+5. **Nhìn thẳng và giữ yên khoảng 2 giây** cho tới khi các vạch quanh vòng sáng đủ. Không cần quay đầu.
+6. Xong: vòng chuyển xanh và vào phần mềm.
 
 Mỗi khuôn mặt chỉ đăng ký được **một tài khoản**.
 
 ### Những lần sau
-- **Máy đã đăng ký:** mở phần mềm là màn hình "Xin chào, <tên>" tự mở camera. Nhìn thẳng → màn hình nháy vài màu (giữ yên) → quay đầu theo mũi tên → nhìn thẳng lại → vào phần mềm. Không cần mật khẩu.
+- **Máy đã đăng ký:** mở phần mềm là màn hình "Xin chào, <tên>" tự mở camera. **Chỉ cần nhìn thẳng vào camera khoảng 1–2 giây** là vào phần mềm. Không quay đầu, không cần mật khẩu.
 - **Máy mới** (điện thoại/máy tính khác): nhập mật khẩu, sau đó quét khuôn mặt; máy đó được ghi nhận cho lần sau.
 - **Rời phần mềm quá 5 giây** (chuyển app khác, tắt màn hình) hoặc **để yên 5 phút**: phải quét khuôn mặt lại. Nội dung đang nhập dở vẫn giữ nguyên.
 - **Đóng app/trình duyệt**: hết phiên, mở lại phải quét khuôn mặt.
@@ -102,8 +102,8 @@ Render → dịch vụ `kiemsoatnoibolemon` → Environment:
 Lưu → Render tự chạy lại sau vài phút.
 
 ## 8. Bảo mật đã có
-- Khuôn mặt: thiết bị có khóa riêng không chép ra được; so khớp chặt trên nhiều khung hình; phải giống chính chủ hơn mọi tài khoản khác; quay đầu theo hướng ngẫu nhiên và kiểm tra độ sâu 3D (chặn ảnh); nháy màu ngẫu nhiên (chặn video phát lại); mẫu khuôn mặt mã hóa; nhật ký mọi lần quét.
+- Khuôn mặt: thiết bị có khóa riêng không chép ra được; so khớp chặt trên nhiều khung hình; phải giống chính chủ hơn mọi tài khoản khác; chặn ảnh tĩnh đưa vào thay camera; máy mới phải có mật khẩu; mẫu khuôn mặt mã hóa; nhật ký mọi lần quét.
 - Mật khẩu: không cho trình duyệt tự điền; sai 5 lần khóa chờ Admin.
 - Phiên: đóng app là hết; rời 5 giây phải quét lại; tối đa 12 giờ.
 - Quyền: theo chức năng và theo kho; AI chỉ đọc trong phạm vi quyền.
-- Giới hạn: camera thường không đo được chiều sâu thật như Face ID của iPhone; mặt nạ 3D tinh xảo hoặc người sinh đôi giống hệt có thể chưa phân biệt được.
+- Giới hạn: quét một lần nhìn thẳng (theo yêu cầu 01/12/2026) nhanh hơn nhưng không còn bước quay đầu chống ảnh in; người cầm được máy đã đăng ký của bạn và có ảnh chân dung rõ của bạn có thể thử lừa. Camera thường không đo chiều sâu như Face ID của iPhone; người sinh đôi giống hệt có thể chưa phân biệt được.
