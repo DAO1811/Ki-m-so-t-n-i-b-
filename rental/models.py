@@ -48,9 +48,14 @@ class Settings(models.Model):
         validators=[MaxValueValidator(100)],
     )
     prepare_days = models.PositiveSmallIntegerField(
-        "Số ngày chuẩn bị/giặt sau khi trả",
+        "Số ngày giặt/ủi sau ngày trả (0 = hôm sau cho thuê lại được)",
         default=1,
         validators=[MaxValueValidator(30)],
+    )
+    late_fee_percent = models.PositiveSmallIntegerField(
+        "Phí trễ hạn gợi ý mỗi ngày (% tiền thuê của đơn, 0 = không gợi ý)",
+        default=50,
+        validators=[MaxValueValidator(500)],
     )
     policy = models.TextField(
         "Điều khoản hiện cho khách", default=DEFAULT_POLICY, blank=True
@@ -110,7 +115,9 @@ class Item(models.Model):
     color = models.CharField("Màu", max_length=40, blank=True)
     rental_price = models.PositiveIntegerField("Giá thuê mặc định (đ/bộ)")
     security_deposit = models.PositiveIntegerField("Tiền thế chân mặc định (đ/bộ)")
-    quantity = models.PositiveSmallIntegerField("Số bộ hiện có", default=1)
+    # Changed only through StockMove (nhập thêm, mất, hỏng, sửa xong, thanh lý).
+    quantity = models.PositiveSmallIntegerField("Tổng số bộ đang sở hữu", default=1)
+    damaged = models.PositiveSmallIntegerField("Đang hỏng / đem sửa", default=0)
     active = models.BooleanField("Đang cho thuê", default=True)
     note = models.CharField("Ghi chú", max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -123,6 +130,11 @@ class Item(models.Model):
     def __str__(self):
         extra = " · ".join(v for v in (self.size, self.color) if v)
         return f"{self.code} · {self.name}" + (f" ({extra})" if extra else "")
+
+    @property
+    def usable(self):
+        """Sets that can be rented at all (not broken)."""
+        return max(self.quantity - self.damaged, 0)
 
 
 class Booking(models.Model):
@@ -149,6 +161,8 @@ class Booking(models.Model):
     rental_total = models.PositiveIntegerField("Tổng tiền thuê", default=0)
     security_total = models.PositiveIntegerField("Tổng tiền thế chân", default=0)
     deposit_required = models.PositiveIntegerField("Tiền cọc giữ đồ", default=0)
+    # True: the deposit follows the % in Settings whenever the lines change.
+    deposit_auto = models.BooleanField(default=True)
     note = models.CharField("Ghi chú", max_length=300, blank=True)
     public_token = models.CharField(max_length=32, unique=True, default=new_token)
     customer_reported_paid_at = models.DateTimeField(null=True, blank=True)
@@ -190,6 +204,12 @@ class BookingLine(models.Model):
     unit_price = models.PositiveIntegerField("Giá thuê (đ/bộ)")
     unit_security = models.PositiveIntegerField("Thế chân (đ/bộ)")
     note = models.CharField("Ghi chú", max_length=200, blank=True)
+    # Filled when the items come back (null until then).
+    returned_ok = models.PositiveSmallIntegerField("Trả tốt", null=True, blank=True)
+    returned_damaged = models.PositiveSmallIntegerField(
+        "Trả hỏng", null=True, blank=True
+    )
+    lost = models.PositiveSmallIntegerField("Mất", null=True, blank=True)
 
     class Meta:
         ordering = ["id"]
@@ -273,5 +293,40 @@ class Payment(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(amount__gt=0), name="rental_payment_positive"
+            )
+        ]
+
+
+class StockMove(models.Model):
+    """Why the number of sets changed: the stock card of an item."""
+
+    KINDS = [
+        ("add", "Nhập thêm bộ mới"),
+        ("damage", "Hỏng – đem sửa"),
+        ("repaired", "Sửa xong – cho thuê lại"),
+        ("lost", "Mất"),
+        ("scrap", "Thanh lý bộ hỏng"),
+    ]
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="moves")
+    kind = models.CharField("Loại", max_length=10, choices=KINDS)
+    quantity = models.PositiveSmallIntegerField("Số bộ")
+    booking = models.ForeignKey(
+        Booking, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    note = models.CharField("Ghi chú", max_length=200, blank=True)
+    created_at = models.DateTimeField("Thời điểm", auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    total_after = models.PositiveSmallIntegerField("Tổng bộ sau")
+    damaged_after = models.PositiveSmallIntegerField("Hỏng sau")
+
+    class Meta:
+        verbose_name = "Thẻ kho đồ cho thuê"
+        verbose_name_plural = "Thẻ kho đồ cho thuê"
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gt=0), name="rental_stockmove_positive"
             )
         ]

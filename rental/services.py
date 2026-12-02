@@ -10,7 +10,16 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import availability, money
-from .models import Booking, BookingLine, Charge, Customer, Payment, Settings
+from .models import (
+    Booking,
+    BookingLine,
+    Charge,
+    Customer,
+    Item,
+    Payment,
+    Settings,
+    StockMove,
+)
 
 EDITABLE = ("pending", "reserved")
 MAX_AMOUNT = 1_000_000_000
@@ -120,6 +129,8 @@ def save_booking(
     """
     if return_date < pickup_date:
         raise ValidationError("Ngày trả đồ phải sau hoặc bằng ngày lấy đồ.")
+    if booking is None and pickup_date < timezone.localdate():
+        raise ValidationError("Ngày lấy đồ không được trước hôm nay.")
     if not lines:
         raise ValidationError("Chọn ít nhất một bộ đồ cho thuê.")
     for line in lines:
@@ -137,9 +148,12 @@ def save_booking(
     security_total = sum(line["quantity"] * line["unit_security"] for line in lines)
     if max(rental_total, security_total) > MAX_AMOUNT:
         raise ValidationError("Tổng tiền quá lớn.")
+    # Left empty, the deposit follows the % in Settings (and is recomputed
+    # whenever the lines change); typed in, it is kept as agreed.
     deposit = (
         default_deposit(rental_total) if deposit_required is None else deposit_required
     )
+    booking.deposit_auto = deposit_required is None
     if deposit > rental_total:
         raise ValidationError("Tiền cọc giữ đồ không được lớn hơn tổng tiền thuê.")
     booking.customer = customer
@@ -201,56 +215,91 @@ def record_deposit(pk, user, *, amount, method, reference="", revision=None):
     return booking
 
 
+def late_days(booking, today=None):
+    today = today or timezone.localdate()
+    return max((today - booking.return_date).days, 0)
+
+
+def suggested_late_fee(booking, today=None):
+    """Days late × % of the rent per day (Settings), rounded up to 1.000 đ."""
+    days = late_days(booking, today)
+    percent = Settings.load().late_fee_percent
+    if not days or not percent:
+        return 0
+    return round_up_thousand(booking.rental_total * percent * days / 100)
+
+
 @transaction.atomic
-def pickup(
-    pk,
-    user,
-    *,
-    rent_amount,
-    rent_method,
-    security_amount,
-    security_method,
-    reference="",
-    revision=None,
-):
-    """Hand the items over: the rest of the rent and the whole security deposit."""
+def pickup(pk, user, *, rent_method, security_method, reference="", revision=None):
+    """Hand the items over. The amounts are not typed: the rest of the rent
+    and the whole security deposit are collected, exactly."""
     booking = locked(pk, revision)
     if booking.status not in EDITABLE:
         raise ValidationError("Đơn này không ở bước giao đồ.")
-    position = money.position(booking)
-    if rent_amount != position.rent_due:
-        raise ValidationError(
-            f"Khi lấy đồ khách trả đủ tiền thuê còn lại: {money.vnd(position.rent_due)}."
-        )
-    if security_amount != position.security_due:
-        raise ValidationError(
-            f"Tiền thế chân phải đặt: {money.vnd(position.security_due)} "
-            f"({money.vnd(booking.security_total)} cho cả đơn)."
-        )
     today = timezone.localdate()
     if today < booking.pickup_date:
         booking.pickup_date = today  # early pickup: the earlier days must be free
-    if booking.status == "pending" or booking.pickup_date == today:
-        ensure_free(booking)
-    pay(booking, user, "rent", rent_amount, rent_method, reference)
-    pay(booking, user, "security", security_amount, security_method, reference)
+    ensure_free(booking)
+    position = money.position(booking)
+    pay(booking, user, "rent", position.rent_due, rent_method, reference)
+    pay(booking, user, "security", position.security_due, security_method, reference)
     bump(booking, status="out", picked_up_at=timezone.now())
     return booking
 
 
-def _settle_money(
-    booking,
-    user,
-    *,
-    use_security,
-    collect_amount,
-    collect_method,
-    refund_amount,
-    refund_method,
-    reference,
-):
+def _move(item, user, kind, quantity, *, booking=None, note=""):
+    """Change the stock of an item (row locked) and write its stock card."""
+    item = Item.objects.select_for_update().get(pk=item.pk)
+    if kind == "add":
+        item.quantity += quantity
+    elif kind == "damage":
+        if quantity > item.quantity - item.damaged:
+            raise ValidationError(f"{item.code}: không đủ bộ lành để báo hỏng.")
+        item.damaged += quantity
+    elif kind == "repaired":
+        if quantity > item.damaged:
+            raise ValidationError(f"{item.code}: chỉ có {item.damaged} bộ đang hỏng.")
+        item.damaged -= quantity
+    elif kind == "lost":
+        if quantity > item.quantity - item.damaged:
+            raise ValidationError(f"{item.code}: số bộ mất lớn hơn số bộ đang có.")
+        item.quantity -= quantity
+    elif kind == "scrap":
+        if quantity > item.damaged:
+            raise ValidationError(f"{item.code}: chỉ thanh lý được bộ đang hỏng.")
+        item.quantity -= quantity
+        item.damaged -= quantity
+    else:
+        raise ValidationError("Loại điều chỉnh kho không hợp lệ.")
+    item.save(update_fields=["quantity", "damaged"])
+    return StockMove.objects.create(
+        item=item,
+        kind=kind,
+        quantity=quantity,
+        booking=booking,
+        note=(note or "")[:200],
+        created_by=user,
+        total_after=item.quantity,
+        damaged_after=item.damaged,
+    )
+
+
+@transaction.atomic
+def adjust_stock(item_pk, user, *, kind, quantity, note=""):
+    """Manager: sets bought, broken, repaired, lost in the shop, scrapped."""
+    if quantity < 1:
+        raise ValidationError("Số bộ phải từ 1 trở lên.")
+    if kind in ("damage", "lost", "scrap") and not (note or "").strip():
+        raise ValidationError("Ghi lý do (ví dụ: rách tay áo, mất khi giặt).")
+    return _move(Item.objects.get(pk=item_pk), user, kind, quantity, note=note)
+
+
+def _collect_and_refund(booking, user, *, method, owe, reference):
+    """Fees come out of the security deposit first; the customer pays what is
+    still missing (unless the shop lets them owe it); the rest of the
+    security deposit goes back. Returns the new money position."""
     position = money.position(booking)
-    if use_security and position.charges_due and position.security_held:
+    if position.charges_due and position.security_held:
         pay(
             booking,
             user,
@@ -260,25 +309,12 @@ def _settle_money(
             note="Trừ phụ thu vào tiền thế chân",
         )
         position = money.position(booking)
-    owed = position.rent_due + position.charges_due
-    if collect_amount > owed:
-        raise ValidationError(f"Khách chỉ còn thiếu {money.vnd(owed)}.")
-    # Money collected now settles any unpaid rent first, then the extra fees.
-    rent_part = min(collect_amount, position.rent_due)
-    pay(booking, user, "rent", rent_part, collect_method, reference)
-    pay(
-        booking,
-        user,
-        "charge_paid",
-        collect_amount - rent_part,
-        collect_method,
-        reference,
-    )
-    if refund_amount > position.security_held:
-        raise ValidationError(
-            f"Chỉ còn giữ {money.vnd(position.security_held)} tiền thế chân để hoàn."
-        )
-    pay(booking, user, "security_refund", refund_amount, refund_method, reference)
+    if not owe:
+        pay(booking, user, "rent", position.rent_due, method, reference)
+        pay(booking, user, "charge_paid", position.charges_due, method, reference)
+        position = money.position(booking)
+    if position.rent_due == 0 and position.charges_due == 0:
+        pay(booking, user, "security_refund", position.security_held, method, reference)
     return money.position(booking)
 
 
@@ -287,19 +323,42 @@ def return_items(
     pk,
     user,
     *,
+    outcomes,
     charges,
-    use_security=True,
-    collect_amount=0,
-    collect_method="cash",
-    refund_amount=0,
-    refund_method="cash",
+    method="cash",
+    owe=False,
     reference="",
     revision=None,
 ):
-    """Items come back. charges: [(reason, amount, note)] with amount > 0."""
+    """The customer brings the sets back.
+
+    outcomes: {line_id: (ok, damaged, lost)} — must add up to the sets rented.
+    charges: [(reason, amount, note)]; zero amounts are ignored.
+    Broken sets go to repair, lost sets leave the stock (stock card lines).
+    """
     booking = locked(pk, revision)
     if booking.status != "out":
         raise ValidationError("Đơn này không ở bước nhận lại đồ.")
+    lines = list(booking.lines.select_related("item"))
+    for line in lines:
+        ok, damaged, lost = outcomes.get(line.pk, (line.quantity, 0, 0))
+        if min(ok, damaged, lost) < 0 or ok + damaged + lost != line.quantity:
+            raise ValidationError(
+                f"{line.item.code}: số bộ trả tốt + hỏng + mất phải bằng {line.quantity}."
+            )
+        line.returned_ok, line.returned_damaged, line.lost = ok, damaged, lost
+        line.save(update_fields=["returned_ok", "returned_damaged", "lost"])
+        if damaged:
+            _move(
+                line.item,
+                user,
+                "damage",
+                damaged,
+                booking=booking,
+                note="Khách trả hỏng",
+            )
+        if lost:
+            _move(line.item, user, "lost", lost, booking=booking, note="Khách làm mất")
     for reason, amount, note in charges:
         if amount > 0:
             if reason not in dict(Charge.REASONS) or amount > MAX_AMOUNT:
@@ -308,18 +367,11 @@ def return_items(
                 booking=booking,
                 reason=reason,
                 amount=amount,
-                note=note[:200],
+                note=(note or "")[:200],
                 created_by=user,
             )
-    position = _settle_money(
-        booking,
-        user,
-        use_security=use_security,
-        collect_amount=collect_amount,
-        collect_method=collect_method,
-        refund_amount=refund_amount,
-        refund_method=refund_method,
-        reference=reference,
+    position = _collect_and_refund(
+        booking, user, method=method, owe=owe, reference=reference
     )
     now = timezone.now()
     fields = {"returned_at": now, "status": "returned"}
@@ -330,31 +382,14 @@ def return_items(
 
 
 @transaction.atomic
-def settle(
-    pk,
-    user,
-    *,
-    use_security=True,
-    collect_amount=0,
-    collect_method="cash",
-    refund_amount=0,
-    refund_method="cash",
-    reference="",
-    revision=None,
-):
-    """Finish a returned booking: collect what is owed, hand back the deposit."""
+def settle(pk, user, *, method="cash", reference="", revision=None):
+    """A returned booking where the customer still owed money: collect it,
+    hand back what is left of the security deposit, close."""
     booking = locked(pk, revision)
     if booking.status != "returned":
         raise ValidationError("Đơn này không ở bước tất toán.")
-    position = _settle_money(
-        booking,
-        user,
-        use_security=use_security,
-        collect_amount=collect_amount,
-        collect_method=collect_method,
-        refund_amount=refund_amount,
-        refund_method=refund_method,
-        reference=reference,
+    position = _collect_and_refund(
+        booking, user, method=method, owe=False, reference=reference
     )
     if position.settled:
         bump(booking, status="closed", closed_at=timezone.now())

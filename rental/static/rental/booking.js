@@ -44,6 +44,36 @@
     form.querySelector('[data-total-security]').textContent = vnd(security);
     form.querySelector('[data-total-deposit]').textContent = vnd(deposit);
   };
+  // Free sets for the chosen dates (washing days included), per line.
+  let free = {};
+  let asked = '';
+  const showFree = () => {
+    body.querySelectorAll('[data-line]').forEach((row) => {
+      const cell = row.querySelector('[data-free]');
+      const info = free[field(row, 'item').value];
+      const qty = parseInt(field(row, 'quantity').value || '1', 10) || 1;
+      if (!cell) return;
+      if (!info) { cell.textContent = '–'; cell.className = 'rental-free'; return; }
+      cell.textContent = `${info.free}/${info.usable} bộ`;
+      cell.className = `rental-free ${qty > info.free ? 'is-bad' : 'is-good'}`;
+      cell.title = qty > info.free ? 'Không đủ bộ trống những ngày này' : 'Đủ bộ';
+    });
+  };
+  const loadFree = () => {
+    const from = form.querySelector('[name=pickup_date]').value;
+    const to = form.querySelector('[name=return_date]').value;
+    const key = `${from}|${to}`;
+    if (!from || !to || key === asked) { showFree(); return; }
+    asked = key;
+    const url = `${form.dataset.freeUrl}?from=${from}&to=${to}&exclude=${form.dataset.exclude || ''}`;
+    fetch(url, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : { items: {} }))
+      .then((data) => { free = data.items || {}; showFree(); })
+      .catch(() => {});
+  };
+  form.addEventListener('change', loadFree);
+  form.addEventListener('input', showFree);
+  loadFree();
   form.querySelector('[data-add-line]').addEventListener('click', () => {
     const index = Number(total.value);
     const html = template.innerHTML.replace(/__prefix__/g, String(index));

@@ -8,6 +8,13 @@ def describe(pk):
     return f"{booking.code} · {booking.customer.name}" if booking else ""
 
 
+def describe_item(pk):
+    from .models import Item
+
+    item = Item.objects.filter(pk=pk).first()
+    return f"{item.code} · {item.name}" if item else ""
+
+
 ACTIVITY = {
     "prefix": "rental_",
     "category": "rental",
@@ -21,7 +28,8 @@ ACTIVITY = {
         "rental_cancel": "Hủy đơn thuê",
         "rental_void_payment": "Hủy dòng tiền ghi nhầm",
         "rental_item_new": "Thêm đồ cho thuê",
-        "rental_item_edit": "Sửa đồ cho thuê",
+        "rental_item_edit": "Sửa thông tin đồ cho thuê",
+        "rental_stock_adjust": "Điều chỉnh kho đồ (thẻ kho)",
         "rental_settings": "Sửa cài đặt cho thuê",
     },
     "downloads": {
@@ -40,7 +48,11 @@ ACTIVITY = {
             "rental_settle",
             "rental_cancel",
         )
+    }
+    | {
+        name: ("rental_item", "pk")
+        for name in ("rental_item_detail", "rental_item_edit", "rental_stock_adjust")
     },
-    "links": {"rental": "rental_booking_detail"},
-    "describers": {"rental": describe},
+    "links": {"rental": "rental_booking_detail", "rental_item": "rental_item_detail"},
+    "describers": {"rental": describe, "rental_item": describe_item},
 }

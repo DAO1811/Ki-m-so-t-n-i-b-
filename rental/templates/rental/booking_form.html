@@ -10,7 +10,7 @@
   </div>
 </div>
 {% if not has_items %}<p class="notice warning">Chưa có đồ cho thuê nào. {% if perms.rental.manage_rental or user.is_superuser %}<a href="{% url 'rental_item_new' %}">Thêm đồ cho thuê</a> trước.{% else %}Nhờ quản lý thêm đồ vào danh mục.{% endif %}</p>{% endif %}
-<form method="post" id="rental-booking-form">
+<form method="post" id="rental-booking-form" data-free-url="{{ free_url }}" data-exclude="{{ booking.pk|default:'' }}">
   {% csrf_token %}{{ form.revision }}
   {% if form.non_field_errors %}<div class="notice error">{{ form.non_field_errors }}</div>{% endif %}
   <section class="panel form-panel">
@@ -31,10 +31,11 @@
     <div class="panel-title"><h2>Đồ thuê</h2><button type="button" class="button secondary small" data-add-line>{% icon 'plus' %}Thêm dòng</button></div>
     {{ lines.management_form }}{{ lines.non_form_errors }}
     <div class="table-scroll"><table class="rental-lines">
-      <thead><tr><th>Đồ cho thuê</th><th>Số bộ</th><th>Giá thuê / bộ</th><th>Thế chân / bộ</th><th>Ghi chú</th></tr></thead>
+      <thead><tr><th>Đồ cho thuê</th><th>Còn trống</th><th>Số bộ</th><th>Giá thuê / bộ</th><th>Thế chân / bộ</th><th>Ghi chú</th></tr></thead>
       <tbody data-lines>
         {% for line in lines %}<tr data-line>
           <td>{{ line.item }}{{ line.item.errors }}</td>
+          <td data-free class="rental-free">–</td>
           <td>{{ line.quantity }}{{ line.quantity.errors }}</td>
           <td>{{ line.unit_price }}{{ line.unit_price.errors }}</td>
           <td>{{ line.unit_security }}{{ line.unit_security.errors }}</td>
@@ -42,10 +43,10 @@
         </tr>{% endfor %}
       </tbody>
       <template data-empty-line><tr data-line>
-        <td>{{ lines.empty_form.item }}</td><td>{{ lines.empty_form.quantity }}</td><td>{{ lines.empty_form.unit_price }}</td><td>{{ lines.empty_form.unit_security }}</td><td>{{ lines.empty_form.note }}</td>
+        <td>{{ lines.empty_form.item }}</td><td data-free class="rental-free">–</td><td>{{ lines.empty_form.quantity }}</td><td>{{ lines.empty_form.unit_price }}</td><td>{{ lines.empty_form.unit_security }}</td><td>{{ lines.empty_form.note }}</td>
       </tr></template>
     </table></div>
-    <p class="hint">Gõ tiền kiểu 200000, 200.000 hay 200k đều được. Để trống giá thì dùng giá trong danh mục.</p>
+    <p class="hint">"Còn trống" tính cho đúng các ngày thuê, gồm {{ washing_days }} ngày giặt sau khi trả; đơn chỉ giữ đồ khi nhận cọc. Gõ tiền kiểu 200000, 200.000 hay 200k. Để trống giá thì dùng giá trong kho đồ.</p>
     <div class="rental-totals" data-totals>
       <div><span>Tổng tiền thuê</span><strong data-total-rent>0 đ</strong></div>
       <div><span>Tổng tiền thế chân (đặt khi lấy đồ)</span><strong data-total-security>0 đ</strong></div>

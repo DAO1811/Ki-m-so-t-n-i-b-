@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import stock_views, views
 
 urlpatterns = [
     path("rental/", views.dashboard, name="rental_dashboard"),
@@ -43,9 +43,16 @@ urlpatterns = [
         views.customer_edit,
         name="rental_customer_edit",
     ),
-    path("rental/items/", views.items, name="rental_items"),
-    path("rental/items/new/", views.item_form, name="rental_item_new"),
-    path("rental/items/<int:pk>/edit/", views.item_form, name="rental_item_edit"),
+    path("rental/items/", stock_views.inventory, name="rental_items"),
+    path("rental/items/<int:pk>/", stock_views.item_detail, name="rental_item_detail"),
+    path(
+        "rental/items/<int:pk>/stock/",
+        stock_views.stock_adjust,
+        name="rental_stock_adjust",
+    ),
+    path("rental/api/free/", stock_views.free_api, name="rental_free"),
+    path("rental/items/new/", stock_views.item_form, name="rental_item_new"),
+    path("rental/items/<int:pk>/edit/", stock_views.item_form, name="rental_item_edit"),
     path("rental/cashbook/", views.cashbook, name="rental_cashbook"),
     path("rental/reports/", views.report, name="rental_reports"),
     path("rental/settings/", views.settings_page, name="rental_settings"),

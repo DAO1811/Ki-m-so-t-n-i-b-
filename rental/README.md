@@ -19,6 +19,15 @@ Tách ra phần mềm riêng: chép thư mục `rental/`, thêm `rental` vào `I
 `include("rental.urls")`, một `base.html` có `{% block content %}` và `{% block scripts %}`,
 rồi `python manage.py migrate`.
 
+## Kho đồ (xem `availability.py`)
+
+- Mỗi `Item` là một mẫu/size; `quantity` = số bộ đang sở hữu, `damaged` = đang hỏng/sửa.
+  Hai số này chỉ đổi qua `StockMove` (thẻ kho: nhập thêm, hỏng, sửa xong, mất, thanh lý).
+- Một bộ "bận" khi: đã cọc (ngày lấy → ngày trả + ngày giặt), khách đang thuê (tới
+  khi trả, trễ thì tới hôm nay, + ngày giặt), vừa trả (ngày trả thật + ngày giặt).
+  Đơn chờ cọc không giữ đồ: ai cọc trước được trước.
+- Đơn mới vừa khi **ngày bận nhất** trong khoảng thuê (gồm ngày giặt) còn đủ bộ.
+
 ## Luật tiền (xem `money.py`)
 
 | Khoản | Bản chất |

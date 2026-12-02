@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 {% include 'rental/_css.html' %}
-<div class="page-heading"><div><a class="back-link" href="{{ back }}">← Quay lại</a><h1>{% icon 'edit' %}{{ title }}</h1></div></div>
+<div class="page-heading"><div><a class="back-link" href="{{ back }}">← Quay lại</a><h1>{% icon 'edit' %}{{ title }}</h1>{% if hint %}<p>{{ hint }}</p>{% endif %}</div></div>
 <form method="post">{% csrf_token %}
   {% if form.non_field_errors %}<div class="notice error">{{ form.non_field_errors }}</div>{% endif %}
   <section class="panel form-panel"><div class="form-grid">

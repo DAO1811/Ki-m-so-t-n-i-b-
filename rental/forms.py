@@ -5,7 +5,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 
 from .banks import BANKS
-from .models import Charge, Customer, Item, Payment, Settings
+from .models import Charge, Customer, Item, Payment, Settings, StockMove
 
 PAY_METHODS = [m for m in Payment.METHODS if m[0] != "offset"]
 
@@ -131,35 +131,37 @@ class DepositForm(RevisionForm):
 
 
 class PickupForm(RevisionForm):
-    rent_amount = MoneyField(label="Tiền thuê còn lại thu lúc lấy đồ", required=False)
-    rent_method = forms.ChoiceField(label="Hình thức", choices=PAY_METHODS)
-    security_amount = MoneyField(label="Tiền thế chân", required=False)
-    security_method = forms.ChoiceField(label="Hình thức", choices=PAY_METHODS)
+    """Amounts are not typed: the system collects exactly what is due."""
+
+    rent_method = forms.ChoiceField(label="Tiền thuê thu bằng", choices=PAY_METHODS)
+    security_method = forms.ChoiceField(
+        label="Tiền thế chân thu bằng", choices=PAY_METHODS
+    )
     reference = forms.CharField(
-        label="Mã giao dịch (nếu có)", max_length=60, required=False
+        label="Mã giao dịch (nếu chuyển khoản)", max_length=60, required=False
     )
 
 
 class SettleForm(RevisionForm):
-    use_security = forms.BooleanField(
-        label="Trừ phụ thu vào tiền thế chân", required=False, initial=True
-    )
-    collect_amount = MoneyField(label="Khách trả thêm", required=False)
-    collect_method = forms.ChoiceField(label="Hình thức", choices=PAY_METHODS)
-    refund_amount = MoneyField(label="Hoàn tiền thế chân cho khách", required=False)
-    refund_method = forms.ChoiceField(label="Hình thức", choices=PAY_METHODS)
+    method = forms.ChoiceField(label="Thu / hoàn tiền bằng", choices=PAY_METHODS)
     reference = forms.CharField(
-        label="Mã giao dịch (nếu có)", max_length=60, required=False
+        label="Mã giao dịch (nếu chuyển khoản)", max_length=60, required=False
     )
 
 
 class ReturnForm(SettleForm):
+    """Fees only; how many sets came back OK / broken / lost is read per line
+    (fields ok_<line>, damaged_<line>, lost_<line>) by the view."""
+
     late_amount = MoneyField(label="Phí trễ hạn", required=False)
     damage_amount = MoneyField(label="Phí hư hỏng / bẩn", required=False)
     lost_amount = MoneyField(label="Đền bù mất đồ", required=False)
     other_amount = MoneyField(label="Phụ thu khác", required=False)
     charge_note = forms.CharField(
         label="Ghi chú phụ thu", max_length=200, required=False
+    )
+    owe = forms.BooleanField(
+        label="Khách chưa trả phần phụ thu vượt tiền thế chân (ghi nợ)", required=False
     )
 
     @staticmethod
@@ -169,6 +171,12 @@ class ReturnForm(SettleForm):
             (reason, data.get(f"{reason}_amount") or 0, note)
             for reason in ("late", "damage", "lost", "other")
         ]
+
+
+class StockForm(forms.Form):
+    kind = forms.ChoiceField(label="Việc", choices=StockMove.KINDS)
+    quantity = forms.IntegerField(label="Số bộ", min_value=1, max_value=500, initial=1)
+    note = forms.CharField(label="Lý do / ghi chú", max_length=200, required=False)
 
 
 class CancelForm(RevisionForm):
@@ -182,8 +190,18 @@ class VoidForm(forms.Form):
 
 
 class ItemForm(forms.ModelForm):
+    """The number of sets is set once here; later changes go through the
+    stock card (nhập thêm, hỏng, sửa xong, mất, thanh lý)."""
+
     rental_price = MoneyField(label="Giá thuê mặc định (đ/bộ)")
     security_deposit = MoneyField(label="Tiền thế chân mặc định (đ/bộ)")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.fields.pop("quantity")
+        else:
+            self.fields["quantity"].label = "Số bộ ban đầu"
 
     class Meta:
         model = Item
@@ -227,6 +245,7 @@ class SettingsForm(forms.ModelForm):
             "account_name",
             "deposit_percent",
             "prepare_days",
+            "late_fee_percent",
             "policy",
         ]
         widgets = {"policy": forms.Textarea(attrs={"rows": 4})}

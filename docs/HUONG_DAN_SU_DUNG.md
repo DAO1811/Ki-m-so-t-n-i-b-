@@ -1,6 +1,6 @@
 # Phần mềm DHD Kiểm soát nội bộ – Báo cáo chức năng và hướng dẫn sử dụng
 
-Phiên bản `v128` (02/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
+Phiên bản `v129` (03/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
 
 ## 1. Tổng quan phần mềm có gì
 
@@ -86,22 +86,23 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 ## 6b. Cho thuê đồ (menu **Cho thuê đồ**)
 
 **Chuẩn bị (quản lý, làm một lần):**
-1. **Cài đặt**: tên cửa hàng, số điện thoại; chọn ngân hàng, số tài khoản, tên chủ tài khoản (không dấu) để nhận cọc online. Lưu xong **quét thử mã QR** hiện ở trang đó bằng app ngân hàng: app phải hiện đúng tên chủ tài khoản (không cần chuyển). Chỉnh % cọc mặc định (50 %) và số ngày giặt/chuẩn bị sau khi trả (1 ngày).
-2. **Đồ cho thuê** → Thêm đồ: mã, tên, size, màu, giá thuê/bộ, tiền thế chân/bộ, số bộ đang có.
+1. **Cài đặt**: tên cửa hàng, số điện thoại; ngân hàng, số tài khoản, tên chủ tài khoản (không dấu) để nhận cọc online → Lưu → **quét thử mã QR** trên trang bằng app ngân hàng (không cần chuyển). Chỉnh % cọc mặc định (50 %), số ngày giặt/ủi sau ngày trả (1), phí trễ hạn gợi ý (% tiền thuê mỗi ngày, 50 %).
+2. **Kho đồ → Thêm đồ**: mã, tên, size, màu, giá thuê/bộ, tiền thế chân/bộ, số bộ ban đầu.
 
-**Mỗi lần cho thuê:**
+**Kho đồ** cho biết mỗi mẫu: tổng bộ, **sẵn sàng**, **khách đang thuê**, **chờ giặt**, **đang hỏng**, **đã giữ cho đơn tới**; chọn khoảng ngày để xem còn bao nhiêu bộ trống. Bấm tên đồ để xem lịch thuê và **thẻ kho**. Mua thêm bộ, phát hiện hỏng, sửa xong, mất tại cửa hàng, thanh lý: quản lý ghi ở **Điều chỉnh kho** (số bộ không sửa tay).
+
+**Mỗi đơn đi qua 5 bước** (trang đơn chỉ hiện việc cần làm tiếp theo):
 | Bước | Làm gì | Tiền |
 |---|---|---|
-| 1. Tạo đơn | Tạo đơn thuê → tên + số điện thoại khách, ngày lấy, ngày trả, chọn đồ và số bộ (giá/thế chân điền sẵn, sửa được) | Phần mềm tính tổng tiền thuê, cọc giữ đồ (mặc định 50 %), tổng thế chân |
-| 2. Nhận cọc | Gửi khách link (Zalo/SMS) hoặc cho khách quét QR ngay tại đơn. Khách bấm "Tôi đã chuyển khoản" → đơn hiện ở Tổng quan; kiểm tra ngân hàng rồi bấm **Xác nhận đã nhận cọc**. Thu tiền mặt cũng ghi ở đây | Đơn chuyển **Đã cọc · giữ đồ**; bộ đồ bị giữ, không ai đặt trùng ngày được |
-| 3. Giao đồ | Ngày lấy đồ: bấm **Đã thu tiền · giao đồ** | Thu nốt tiền thuê + tiền thế chân (ví dụ áo 200k, đã cọc 100k: thu 100k + 500k thế chân/bộ) |
-| 4. Nhận lại đồ | Nhập phụ thu nếu có (trễ hạn, hư hỏng, mất đồ) → **Đã nhận lại đồ** | Phụ thu trừ vào thế chân, hoàn phần còn lại; phụ thu lớn hơn thế chân thì khách trả thêm. Xong là **Hoàn tất** |
-| Hủy | Quản lý bấm Hủy đơn, ghi lý do, nhập số tiền hoàn (0 nếu giữ cọc) | Phần không hoàn tính vào doanh thu |
+| 1. Tạo đơn | Đơn thuê → Tạo đơn: khách (tên, số điện thoại), ngày lấy, ngày trả, chọn đồ (cột "Còn trống" cho biết đủ bộ không), số bộ; giá/thế chân điền sẵn, sửa được | Tự tính tiền thuê, cọc giữ đồ (50 %), tiền thế chân = thế chân/bộ × số bộ |
+| 2. Nhận cọc | Gửi link/QR cho khách (mục "Cho khách chuyển khoản online"); khách bấm "Tôi đã chuyển khoản" → kiểm tra ngân hàng → **Xác nhận đã nhận cọc** (tiền mặt cũng ghi ở đây) | Đơn được giữ đồ, không ai đặt trùng được |
+| 3. Giao đồ | Chọn thu tiền mặt hay chuyển khoản → **Đã thu đủ tiền · giao đồ** | Phần mềm tự thu: tiền thuê còn lại + tiền thế chân (ví dụ áo 200k, đã cọc 100k: 100k + 500k) |
+| 4. Nhận lại đồ | Ghi mỗi dòng: số bộ trả tốt / hỏng / mất; phí trễ hạn được gợi ý sẵn, đền bù mất đồ tự điền = thế chân của bộ mất; xem ngay "Hoàn lại cho khách" hoặc "Khách trả thêm" → **Xác nhận** | Phụ thu trừ vào thế chân, hoàn phần còn lại; bộ hỏng chuyển "đang sửa", bộ mất trừ khỏi kho |
+| 5. Hoàn tất | Tự hoàn tất khi hết tiền phải thu/trả. Khách nợ phần vượt thế chân thì đơn ở "Đã trả đồ" → thu xong bấm **Tất toán** | |
+| Hủy | Thao tác khác → Hủy đơn (quản lý): ghi lý do, số tiền hoàn (0 = giữ cọc) | Phần không hoàn tính vào doanh thu |
 
-- **In phiếu thuê** (nút trên đơn) để khách ký.
-- **Sổ quỹ** (quản lý): mọi khoản tiền vào/ra, lọc theo ngày/hình thức; ghi nhầm thì bấm **Hủy dòng** kèm lý do (không xóa được).
-- **Báo cáo** (quản lý): doanh thu, tiền thực thu/chi (tiền mặt, chuyển khoản), tiền đang giữ hộ khách (cọc, thế chân), khách còn nợ, đồ cho thuê nhiều nhất; xuất CSV.
-- **Cấp quyền cho nhân viên**: Quản trị (`/admin/`) → Người dùng → chọn người → Nhóm: **Cho thuê đồ – nhân viên** hoặc **Cho thuê đồ – quản lý** → Lưu.
+- **In phiếu thuê** để khách ký. **Sổ quỹ**, **Báo cáo**: như trước (doanh thu, thu/chi, tiền giữ hộ khách).
+- **Cấp quyền**: `/admin/` → Người dùng → chọn người → nhóm **Cho thuê đồ – nhân viên** hoặc **Cho thuê đồ – quản lý**.
 
 ## 7. Tài khoản và quản trị (Admin)
 | Việc | Cách làm |

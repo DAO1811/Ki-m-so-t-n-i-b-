@@ -24,7 +24,6 @@ from .forms import (
     CancelForm,
     CustomerForm,
     DepositForm,
-    ItemForm,
     LineFormSet,
     PickupForm,
     ReturnForm,
@@ -117,6 +116,11 @@ def dashboard(request):
     month = None
     if can_manage(request.user):
         month = reports.period(today.replace(day=1), today)
+    stock_rows = [r for r in availability.stock() if r["item"].active]
+    stock = {
+        key: sum(r[key] for r in stock_rows)
+        for key in ("total", "ready", "out", "washing", "broken", "promised")
+    }
     return render(
         request,
         "rental/dashboard.html",
@@ -125,6 +129,8 @@ def dashboard(request):
             "agenda": agenda,
             "counts": counts,
             "month": month,
+            "stock": stock,
+            "shortages": [r for r in stock_rows if r["shortage"]],
             "today": today,
             "settings_row": Settings.load(),
         },
@@ -263,7 +269,9 @@ def booking_form_page(request, booking=None):
                 "customer_address": booking.customer.address,
                 "pickup_date": booking.pickup_date,
                 "return_date": booking.return_date,
-                "deposit_required": f"{booking.deposit_required}",
+                "deposit_required": ""
+                if booking.deposit_auto
+                else f"{booking.deposit_required}",
                 "note": booking.note,
                 "revision": booking.revision,
             }
@@ -292,6 +300,8 @@ def booking_form_page(request, booking=None):
             "booking": booking,
             "item_defaults": item_defaults(),
             "deposit_percent": settings_row.deposit_percent,
+            "free_url": reverse("rental_free"),
+            "washing_days": settings_row.prepare_days,
             "has_items": Item.objects.filter(active=True).exists(),
         },
     )
@@ -325,25 +335,47 @@ def booking_detail(request, pk):
     late_days = (
         max((today - booking.return_date).days, 0) if booking.status == "out" else 0
     )
-    refundable_after_fees = max(position.security_held - position.charges_due, 0)
     revision = {"revision": booking.revision}
+    lines = list(booking.lines.select_related("item"))
+    steps = [
+        ("pending", "Tạo đơn · chờ cọc"),
+        ("reserved", "Đã cọc · giữ đồ"),
+        ("out", "Khách đang thuê"),
+        ("returned", "Đã trả đồ"),
+        ("closed", "Hoàn tất"),
+    ]
+    order = [key for key, _ in steps]
+    current = order.index(booking.status) if booking.status in order else -1
+    late_fee = services.suggested_late_fee(booking) if booking.status == "out" else 0
+    lost_fee = sum(line.unit_security for line in lines)  # per set lost, shown in JS
+    problems = (
+        availability.conflicts(booking) if booking.status in services.EDITABLE else []
+    )
     return render(
         request,
         "rental/booking_detail.html",
         {
             "booking": booking,
-            "lines": booking.lines.select_related("item"),
+            "lines": lines,
             "payments": payments,
             "charges": charges,
             "p": position,
             "late_days": late_days,
+            "late_fee": late_fee,
+            "late_percent": settings_row.late_fee_percent,
+            "lost_fee": lost_fee,
+            "steps": [
+                {"label": label, "done": i < current, "now": i == current}
+                for i, (_key, label) in enumerate(steps)
+            ],
+            "problems": availability.describe(problems) if problems else "",
             "can_manage": can_manage(request.user),
             "settings_row": settings_row,
             "public_url": request.build_absolute_uri(
                 reverse("rental_public_pay", args=[booking.public_token])
             ),
             "qr": qr_for(booking, settings_row, position.deposit_due)
-            if booking.status in services.EDITABLE
+            if booking.status == "pending"
             else "",
             "deposit_form": DepositForm(
                 initial={
@@ -352,35 +384,12 @@ def booking_detail(request, pk):
                     "method": "transfer",
                 }
             ),
-            "pickup_form": PickupForm(
-                initial={
-                    **revision,
-                    "rent_amount": position.rent_due,
-                    "security_amount": position.security_due,
-                }
-            ),
+            "pickup_form": PickupForm(initial=revision),
             "return_form": ReturnForm(
-                initial={
-                    **revision,
-                    "use_security": True,
-                    "refund_amount": refundable_after_fees,
-                }
+                initial={**revision, "late_amount": late_fee or ""}
             ),
-            "settle_form": SettleForm(
-                initial={
-                    **revision,
-                    "use_security": True,
-                    "collect_amount": max(
-                        position.rent_due
-                        + position.charges_due
-                        - position.security_held,
-                        0,
-                    ),
-                    "refund_amount": refundable_after_fees,
-                }
-            ),
+            "settle_form": SettleForm(initial=revision),
             "cancel_form": CancelForm(initial={**revision, "refund_amount": 0}),
-            "void_form": VoidForm(),
         },
     )
 
@@ -426,46 +435,68 @@ def _deposit(request, pk, data):
 
 
 def _pickup(request, pk, data):
-    services.pickup(
+    booking = services.pickup(
         pk,
         request.user,
-        rent_amount=data.get("rent_amount") or 0,
         rent_method=data["rent_method"],
-        security_amount=data.get("security_amount") or 0,
         security_method=data["security_method"],
         reference=data.get("reference", ""),
         revision=data["revision"],
     )
-    return "Đã giao đồ: thu đủ tiền thuê và tiền thế chân."
+    paid = [p for p in booking.payments.all() if p.kind in ("rent", "security")]
+    total = sum(p.amount for p in paid if p.created_by_id == request.user.pk)
+    return f"Đã giao đồ. Đã thu {money.vnd(total)} (tiền thuê còn lại + tiền thế chân)."
+
+
+def outcomes_from(request, booking_pk):
+    """{line_id: (ok, damaged, lost)} typed on the return form."""
+
+    def number(name):
+        raw = request.POST.get(name, "0").strip() or "0"
+        if not raw.isdigit() or len(raw) > 4:
+            raise ValidationError("Số bộ trả phải là số từ 0 trở lên.")
+        return int(raw)
+
+    return {
+        line.pk: (
+            number(f"ok_{line.pk}"),
+            number(f"damaged_{line.pk}"),
+            number(f"lost_{line.pk}"),
+        )
+        for line in Booking.objects.get(pk=booking_pk).lines.all()
+    }
 
 
 def _return(request, pk, data):
     booking = services.return_items(
         pk,
         request.user,
+        outcomes=outcomes_from(request, pk),
         charges=ReturnForm.charges_from(data),
-        use_security=data.get("use_security", False),
-        collect_amount=data.get("collect_amount") or 0,
-        collect_method=data["collect_method"],
-        refund_amount=data.get("refund_amount") or 0,
-        refund_method=data["refund_method"],
+        method=data["method"],
+        owe=data.get("owe", False),
         reference=data.get("reference", ""),
         revision=data["revision"],
     )
+    position = money.position(booking)
+    refunded = sum(
+        p.amount
+        for p in booking.payments.all()
+        if p.kind == "security_refund" and p.voided_at is None
+    )
     if booking.status == "closed":
-        return "Đã nhận lại đồ và tất toán xong."
-    return "Đã nhận lại đồ. Đơn còn tiền chưa tất toán (xem phần tiền)."
+        return f"Đã nhận lại đồ và tất toán. Hoàn cho khách {money.vnd(refunded)}."
+    return (
+        f"Đã nhận lại đồ. Khách còn nợ {money.vnd(position.rent_due + position.charges_due)}; "
+        "thu xong bấm Tất toán."
+    )
 
 
 def _settle(request, pk, data):
     booking = services.settle(
         pk,
         request.user,
-        use_security=data.get("use_security", False),
-        collect_amount=data.get("collect_amount") or 0,
-        collect_method=data["collect_method"],
-        refund_amount=data.get("refund_amount") or 0,
-        refund_method=data["refund_method"],
+        method=data["method"],
         reference=data.get("reference", ""),
         revision=data["revision"],
     )
@@ -564,45 +595,6 @@ def customer_edit(request, pk):
             "form": form,
             "title": "Sửa thông tin khách",
             "back": reverse("rental_customers"),
-        },
-    )
-
-
-@use_required
-@require_GET
-def items(request):
-    rows = Item.objects.order_by("-active", "code")
-    if q := request.GET.get("q", "").strip()[:60]:
-        rows = rows.filter(
-            Q(code__icontains=q) | Q(name__icontains=q) | Q(category__icontains=q)
-        )
-    return render(
-        request,
-        "rental/items.html",
-        {
-            "page_obj": Paginator(rows, 40).get_page(request.GET.get("page")),
-            "can_manage": can_manage(request.user),
-        },
-    )
-
-
-@manage_required
-def item_form(request, pk=None):
-    item = get_object_or_404(Item, pk=pk) if pk else None
-    form = ItemForm(request.POST or None, instance=item)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(
-            request, "Đã lưu đồ cho thuê. Giá và thế chân vẫn sửa được trong từng đơn."
-        )
-        return redirect("rental_items")
-    return render(
-        request,
-        "rental/simple_form.html",
-        {
-            "form": form,
-            "title": "Sửa đồ cho thuê" if item else "Thêm đồ cho thuê",
-            "back": reverse("rental_items"),
         },
     )
 

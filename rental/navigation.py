@@ -11,9 +11,10 @@ LABELS = {
     "rental_booking_detail": "Chi tiết đơn thuê",
     "rental_booking_edit": "Sửa đơn thuê",
     "rental_customers": "Khách thuê",
-    "rental_items": "Đồ cho thuê",
+    "rental_items": "Kho đồ cho thuê",
+    "rental_item_detail": "Thẻ kho đồ",
     "rental_item_new": "Thêm đồ cho thuê",
-    "rental_item_edit": "Sửa đồ cho thuê",
+    "rental_item_edit": "Sửa thông tin đồ",
     "rental_cashbook": "Sổ quỹ cho thuê",
     "rental_reports": "Báo cáo cho thuê",
     "rental_settings": "Cài đặt cho thuê",
@@ -21,10 +22,16 @@ LABELS = {
 GROUPS = {
     "rental_bookings": {
         "rental_bookings",
+        "rental_booking_new",
         "rental_booking_detail",
         "rental_booking_edit",
     },
-    "rental_items": {"rental_items", "rental_item_new", "rental_item_edit"},
+    "rental_items": {
+        "rental_items",
+        "rental_item_detail",
+        "rental_item_new",
+        "rental_item_edit",
+    },
 }
 
 
@@ -45,11 +52,10 @@ def modules(user, route):
         {
             "label": "CHO THUÊ ĐỒ",
             "items": [
-                link("rental_dashboard", "Tổng quan", "chart"),
+                link("rental_dashboard", "Hôm nay", "chart"),
                 link("rental_bookings", "Đơn thuê", "file"),
-                link("rental_booking_new", "Tạo đơn thuê", "plus"),
+                link("rental_items", "Kho đồ", "box"),
                 link("rental_customers", "Khách thuê", "users"),
-                link("rental_items", "Đồ cho thuê", "box"),
             ],
         }
     ]

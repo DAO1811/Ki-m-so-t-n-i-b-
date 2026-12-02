@@ -2,6 +2,27 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v129 – 03/12/2026
+
+Theo yêu cầu của chủ phần mềm: "kiểm tra tính logic và tồn kho quần áo đâu? nhiều chức năng phần này chưa hợp lý và nhìn vô rối". Chỉ thay đổi phân hệ Cho thuê đồ (bảng `rental_*` thêm cột và bảng thẻ kho; chưa có dữ liệu thật). Bản thử từ nay mang nhãn `v130-thu`.
+
+### Sửa logic
+- **Tính bộ trống theo ngày bận nhất**: trước đây cộng dồn mọi đơn trong khoảng ngày nên có lúc báo hết đồ dù vẫn còn bộ (ví dụ 2 bộ, đơn A dùng ngày 10–11, đơn B ngày 14–15: đơn C thuê 10–15 trước bị từ chối, nay nhận được).
+- **Ngày giặt tính từ ngày trả thật**: trước đây trả xong là bộ đồ "trống" ngay; nay bộ trả về nằm ở "chờ giặt" đủ số ngày cài đặt mới cho thuê tiếp. Bộ trả trễ vẫn bị tính đang cho thuê tới khi trả.
+- **Bộ hỏng, bộ mất trừ khỏi kho**: khi nhận lại đồ ghi từng dòng số bộ trả tốt / hỏng / mất; bộ hỏng chuyển "đang sửa" (không cho thuê), bộ mất bị trừ khỏi tổng số bộ, đều ghi thẻ kho. Bộ mất sau khi đã có khách cọc thì cảnh báo "thiếu bộ" và không cho giao đồ thiếu.
+- **Tiền do phần mềm tính**: giao đồ chỉ chọn hình thức thu (tiền thuê còn lại + tiền thế chân tự tính); nhận lại đồ tự trừ phụ thu vào thế chân, tự hoàn phần còn lại hoặc báo khách trả thêm (có thể ghi nợ rồi tất toán sau).
+- **Phí trễ hạn gợi ý**: số ngày trễ × % tiền thuê mỗi ngày (Cài đặt, mặc định 50 %); đền bù mất đồ tự điền bằng tiền thế chân của bộ mất; đều sửa được.
+- Không tạo đơn với ngày lấy đồ trước hôm nay; tiền cọc để trống thì tự tính lại theo % khi sửa đơn đổi đồ/giá.
+
+### Tồn kho quần áo (menu Kho đồ)
+- Mỗi mẫu đồ: tổng bộ, sẵn sàng trong cửa hàng, khách đang thuê, chờ giặt, đang hỏng/sửa, đã giữ cho đơn tới; xem số bộ trống cho khoảng ngày bất kỳ; cảnh báo thiếu bộ.
+- Thẻ kho từng mẫu: lịch sử nhập thêm, hỏng, sửa xong, mất, thanh lý (ai làm, lúc nào, sau đó còn bao nhiêu); lịch thuê từ hôm nay. Số bộ chỉ đổi qua thẻ kho (quản lý), không sửa tay.
+- Form tạo đơn hiện "Còn trống x/y bộ" cho đúng ngày thuê (đỏ khi không đủ).
+
+### Giao diện gọn hơn
+- Trang đơn thuê theo 5 bước (chờ cọc → đã cọc → đang thuê → đã trả → hoàn tất); mỗi lúc chỉ một khung "Việc tiếp theo"; tiền của đơn và khách ở cột bên; sửa/hủy/gửi link gom vào "Thao tác khác".
+- Menu: Hôm nay, Đơn thuê, Kho đồ, Khách thuê (+ Sổ quỹ, Báo cáo, Cài đặt cho quản lý). Trang Hôm nay có thêm tình trạng kho.
+
 ## v128 – 02/12/2026
 
 Theo yêu cầu của chủ phần mềm ngày 02/12/2026: (1) "làm 1 cái nhật ký để ghi lại người dùng đã làm gì trong phần mềm"; (2) chức năng cho thuê quần áo: khách cọc giữ đồ (có thể online), ngày lấy đồ trả đủ tiền thuê và đặt tiền thế chân theo số bộ, giá thuê/thế chân không cố định, quản lý tiền rõ ràng, có báo cáo, mã nguồn làm riêng để sau này tách thành phần mềm riêng. Có thay đổi database: thêm bảng mới (`activity_log_*`, `rental_*`), không sửa bảng cũ. Nhánh khôi phục Neon: `khoi-phuc-truoc-v128-20261202`. Bản thử từ nay mang nhãn `v129-thu`.
