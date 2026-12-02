@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Neon__run_sql",
+      "mcp__Neon__list_projects",
+      "mcp__Neon__list_branches",
+      "mcp__Neon__describe_project",
+      "mcp__Neon__create_branch",
+      "mcp__Render__list_services",
+      "mcp__Render__list_deploys",
+      "mcp__Render__get_deploy",
+      "mcp__Render__list_logs",
+      "mcp__Render__update_environment_variables"
+    ]
+  }
+}
