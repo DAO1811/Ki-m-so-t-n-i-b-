@@ -165,12 +165,13 @@ def navigation(request, access):
             ),
             item("admin", "Lưu trữ Google Drive", "file", "drive_settings"),
             item("admin", "Dung lượng & báo cáo", "grid", "storage_settings"),
+            item("admin", "Nhật ký hoạt động", "history", "activity_log"),
         ],
     )
     return sections
 
 
-def module_navigation(sections, route, access=None):
+def module_navigation(sections, route, access=None, extra=()):
     """Group existing, permission-filtered links without granting new access."""
     warehouse = [s for s in sections if s["label"] != "QUẢN TRỊ HỆ THỐNG"]
     administration = [s for s in sections if s["label"] == "QUẢN TRỊ HỆ THỐNG"]
@@ -201,6 +202,8 @@ def module_navigation(sections, route, access=None):
             if (access or {}).get("chat_use")
             else [],
         ),
+        # Separate modules that bring their own menu (e.g. rental).
+        *extra,
         ("processes", "Quy trình", "file", []),
         ("human_resources", "Quản lý nhân sự", "users", []),
         ("administration", "Quản trị hệ thống", "settings", administration),

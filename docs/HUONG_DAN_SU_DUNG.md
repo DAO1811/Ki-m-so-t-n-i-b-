@@ -1,6 +1,6 @@
 # Phần mềm DHD Kiểm soát nội bộ – Báo cáo chức năng và hướng dẫn sử dụng
 
-Phiên bản `v127` (01/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
+Phiên bản `v128` (02/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onrender.com · Bản thử: https://kiemsoatnoibo-thu.onrender.com (dải đỏ "BẢN THỬ", không nhập dữ liệu thật).
 
 ## 1. Tổng quan phần mềm có gì
 
@@ -11,7 +11,8 @@ Phiên bản `v127` (01/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onren
 | Xử lý sai lệch | Ghi nhận sai lệch, phân tích nguyên nhân, phân công xử lý, đánh giá kết quả |
 | Nhắn tin | Trò chuyện 1-1 và nhóm, gửi tệp, gọi thoại và gọi video nội bộ, thông báo tin mới |
 | Trợ lý AI | Tra cứu nội bộ (không cần mạng ngoài) và Trò chuyện AI (Groq Free) tra số liệu theo đúng quyền người hỏi; chỉ đọc |
-| Quản trị | Tài khoản & phân quyền theo chức năng và theo kho, mở khóa đăng nhập, đặt lại khuôn mặt, nhật ký quét khuôn mặt, nhật ký tra cứu AI |
+| Cho thuê đồ | Danh mục đồ cho thuê, đơn thuê, cọc giữ đồ (có mã QR chuyển khoản online), giao/nhận đồ, tiền thế chân, phụ thu, sổ quỹ, báo cáo, in phiếu thuê |
+| Quản trị | Tài khoản & phân quyền theo chức năng và theo kho, mở khóa đăng nhập, đặt lại khuôn mặt, **nhật ký hoạt động** (ai làm gì, lúc nào), nhật ký quét khuôn mặt, nhật ký tra cứu AI |
 | Quy trình, Nhân sự | Đang chờ mô tả nghiệp vụ; chỉ Admin thấy |
 
 Nguyên tắc chung: mọi số liệu kho chỉ thay đổi khi phiếu được **người có quyền duyệt**; không cho phép âm tồn; mỗi người chỉ thấy kho và chức năng được cấp.
@@ -82,6 +83,26 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 - **Tra cứu nội bộ**: hỏi tồn, phiếu, cách làm – trả lời từ dữ liệu phần mềm, không gửi ra ngoài.
 - **Trò chuyện AI**: hỏi tự nhiên (ví dụ "THU-001 còn bao nhiêu?"); AI tự tra số liệu **theo đúng quyền của bạn**, chỉ đọc, không tạo/duyệt phiếu. Không dán mật khẩu, dữ liệu khách hàng vào ô chat.
 
+## 6b. Cho thuê đồ (menu **Cho thuê đồ**)
+
+**Chuẩn bị (quản lý, làm một lần):**
+1. **Cài đặt**: tên cửa hàng, số điện thoại; chọn ngân hàng, số tài khoản, tên chủ tài khoản (không dấu) để nhận cọc online. Lưu xong **quét thử mã QR** hiện ở trang đó bằng app ngân hàng: app phải hiện đúng tên chủ tài khoản (không cần chuyển). Chỉnh % cọc mặc định (50 %) và số ngày giặt/chuẩn bị sau khi trả (1 ngày).
+2. **Đồ cho thuê** → Thêm đồ: mã, tên, size, màu, giá thuê/bộ, tiền thế chân/bộ, số bộ đang có.
+
+**Mỗi lần cho thuê:**
+| Bước | Làm gì | Tiền |
+|---|---|---|
+| 1. Tạo đơn | Tạo đơn thuê → tên + số điện thoại khách, ngày lấy, ngày trả, chọn đồ và số bộ (giá/thế chân điền sẵn, sửa được) | Phần mềm tính tổng tiền thuê, cọc giữ đồ (mặc định 50 %), tổng thế chân |
+| 2. Nhận cọc | Gửi khách link (Zalo/SMS) hoặc cho khách quét QR ngay tại đơn. Khách bấm "Tôi đã chuyển khoản" → đơn hiện ở Tổng quan; kiểm tra ngân hàng rồi bấm **Xác nhận đã nhận cọc**. Thu tiền mặt cũng ghi ở đây | Đơn chuyển **Đã cọc · giữ đồ**; bộ đồ bị giữ, không ai đặt trùng ngày được |
+| 3. Giao đồ | Ngày lấy đồ: bấm **Đã thu tiền · giao đồ** | Thu nốt tiền thuê + tiền thế chân (ví dụ áo 200k, đã cọc 100k: thu 100k + 500k thế chân/bộ) |
+| 4. Nhận lại đồ | Nhập phụ thu nếu có (trễ hạn, hư hỏng, mất đồ) → **Đã nhận lại đồ** | Phụ thu trừ vào thế chân, hoàn phần còn lại; phụ thu lớn hơn thế chân thì khách trả thêm. Xong là **Hoàn tất** |
+| Hủy | Quản lý bấm Hủy đơn, ghi lý do, nhập số tiền hoàn (0 nếu giữ cọc) | Phần không hoàn tính vào doanh thu |
+
+- **In phiếu thuê** (nút trên đơn) để khách ký.
+- **Sổ quỹ** (quản lý): mọi khoản tiền vào/ra, lọc theo ngày/hình thức; ghi nhầm thì bấm **Hủy dòng** kèm lý do (không xóa được).
+- **Báo cáo** (quản lý): doanh thu, tiền thực thu/chi (tiền mặt, chuyển khoản), tiền đang giữ hộ khách (cọc, thế chân), khách còn nợ, đồ cho thuê nhiều nhất; xuất CSV.
+- **Cấp quyền cho nhân viên**: Quản trị (`/admin/`) → Người dùng → chọn người → Nhóm: **Cho thuê đồ – nhân viên** hoặc **Cho thuê đồ – quản lý** → Lưu.
+
 ## 7. Tài khoản và quản trị (Admin)
 | Việc | Cách làm |
 |---|---|
@@ -93,6 +114,7 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 | Thu hồi một máy đã đăng ký khuôn mặt | Quản trị → **Thiết bị quét khuôn mặt** → Thu hồi. |
 | Xem nhật ký quét khuôn mặt | Quản trị → **Nhật ký quét khuôn mặt** (ai, lúc nào, máy nào, độ giống, lý do từ chối). |
 | Thiết bị của chính mình | Quản trị hệ thống → **Thiết bị đang đăng nhập** → đăng xuất từ xa. |
+| Xem ai đã làm gì trong phần mềm | Quản trị hệ thống → **Nhật ký hoạt động**: lọc theo người, nhóm thao tác, kết quả, ngày; bấm vào mã phiếu/đơn để mở; **Xuất CSV**. Ghi đăng nhập, đăng nhập sai, mọi thao tác thêm/sửa/duyệt/hủy, tải/xuất dữ liệu; không ghi mật khẩu, nội dung tin nhắn. Không ai sửa hay xóa được nhật ký. |
 | Xem dung lượng database / Neon | Quản trị hệ thống → **Dung lượng & báo cáo** → **Kiểm tra dung lượng**. Thanh pin cho biết dự án đã dùng bao nhiêu trong 1 GB (xanh < 70 %, vàng ≥ 70 %, đỏ ≥ 90 %). Mục **Tổng dung lượng Neon** liệt kê mọi dự án trong tài khoản so với 20 GB (cần nối khóa Neon, xem tài liệu việc chờ chủ phần mềm). Không xóa dữ liệu nào. |
 
 ### Công tắc khẩn cấp (chỉ người có quyền Render)

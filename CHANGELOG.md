@@ -2,6 +2,25 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v128 – 02/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 02/12/2026: (1) "làm 1 cái nhật ký để ghi lại người dùng đã làm gì trong phần mềm"; (2) chức năng cho thuê quần áo: khách cọc giữ đồ (có thể online), ngày lấy đồ trả đủ tiền thuê và đặt tiền thế chân theo số bộ, giá thuê/thế chân không cố định, quản lý tiền rõ ràng, có báo cáo, mã nguồn làm riêng để sau này tách thành phần mềm riêng. Có thay đổi database: thêm bảng mới (`activity_log_*`, `rental_*`), không sửa bảng cũ. Nhánh khôi phục Neon: `khoi-phuc-truoc-v128-20261202`. Bản thử từ nay mang nhãn `v129-thu`.
+
+### Nhật ký hoạt động (Quản trị hệ thống → Nhật ký hoạt động, chỉ Admin)
+- Tự ghi: đăng nhập (mật khẩu / khuôn mặt / Face ID), đăng xuất, đăng nhập sai, mọi thao tác thêm/sửa/duyệt/hủy/xóa, tải tệp và xuất dữ liệu; kèm người làm, thời gian, đối tượng (mã phiếu, mã hàng, hồ sơ sai lệch, đơn thuê… bấm mở được), kết quả (thành công / chưa lưu / không thành công / bị chặn vì không có quyền), thiết bị và địa chỉ IP, thông báo phần mềm đã hiện cho người dùng.
+- Không ghi mật khẩu (kể cả gõ nhầm mật khẩu vào ô tên đăng nhập), nội dung tin nhắn, câu hỏi AI, nội dung tệp; không ghi việc chỉ mở trang xem.
+- Nhật ký chỉ được ghi thêm: phần mềm và cả database (trigger) chặn sửa/xóa. Xóa tài khoản nhân viên vẫn giữ lịch sử.
+- Lọc theo người, nhóm thao tác, kết quả, khoảng ngày, tìm chữ; xuất CSV (tối đa 20.000 dòng). Ghi nhật ký lỗi cũng không làm hỏng thao tác của người dùng.
+
+### Cho thuê đồ (phân hệ mới, thư mục riêng `rental/`)
+- Danh mục đồ cho thuê (giá thuê và tiền thế chân gợi ý theo từng bộ, số bộ hiện có); khách thuê tự tạo theo số điện thoại.
+- Đơn thuê: chọn nhiều bộ, sửa giá/thế chân theo thỏa thuận; cọc giữ đồ mặc định 50 % tiền thuê (đổi được); tiền thế chân = thế chân/bộ × số bộ.
+- Cọc online miễn phí: trang riêng cho khách (link gửi qua Zalo/SMS) có mã VietQR tự điền số tiền và nội dung chuyển khoản; khách bấm "Tôi đã chuyển khoản", nhân viên kiểm tra ngân hàng rồi xác nhận. Không dùng cổng thanh toán trả phí.
+- Quy trình: Chờ cọc → Đã cọc (giữ đồ, chống trùng lịch kể cả ngày giặt/chuẩn bị) → Giao đồ (thu đủ tiền thuê còn lại + tiền thế chân) → Nhận lại đồ (phụ thu trễ hạn/hư hỏng/mất đồ trừ vào thế chân, hoàn phần còn lại) → Hoàn tất; hủy đơn trước khi giao (cửa hàng quyết định hoàn bao nhiêu cọc).
+- Sổ quỹ: mọi khoản tiền vào/ra ghi người thu/chi, thời điểm, tiền mặt hay chuyển khoản; không sửa/xóa, ghi nhầm thì quản lý "hủy dòng" kèm lý do (vẫn hiện, gạch ngang); chống bấm 2 lần.
+- Báo cáo tách 3 con số: doanh thu (tiền thuê khi giao đồ + phụ thu + cọc giữ lại khi hủy), tiền thực thu/chi theo hình thức và theo ngày, tiền đang giữ hộ khách (cọc chưa lấy đồ, thế chân phải hoàn, khách còn nợ); đồ cho thuê nhiều nhất; xuất CSV; in phiếu thuê có chữ ký.
+- Quyền: Admin dùng được ngay; nhân viên cần nhóm "Cho thuê đồ – nhân viên" (đơn, thu tiền, giao/nhận đồ) hoặc "Cho thuê đồ – quản lý" (thêm: danh mục đồ, hủy/hoàn tiền, sổ quỹ, báo cáo, cài đặt).
+
 ## v127 – 01/12/2026
 
 Theo yêu cầu của chủ phần mềm chiều 01/12/2026: kiểm tra lại báo cáo dung lượng, thêm thanh kiểu pin thể hiện dung lượng đang dùng, báo cáo tổng dung lượng toàn Neon và tổng Neon cho dùng, tính cả dự án catte. Không có thay đổi database; chỉ trang **Quản trị hệ thống → Dung lượng & báo cáo** (chỉ Admin) thay đổi. Bản thử từ nay mang nhãn `v128-thu`.

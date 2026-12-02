@@ -1,0 +1,67 @@
+{% extends 'base.html' %}
+{% load ui static %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div>
+    <a class="back-link" href="{% if booking %}{% url 'rental_booking_detail' booking.pk %}{% else %}{% url 'rental_bookings' %}{% endif %}">← {% if booking %}{{ booking.code }}{% else %}Đơn thuê{% endif %}</a>
+    <h1>{% icon 'plus' %}{% if booking %}Sửa đơn {{ booking.code }}{% else %}Tạo đơn thuê{% endif %}</h1>
+    <p>Giá thuê và tiền thế chân điền sẵn theo danh mục, sửa được theo thỏa thuận với khách. Đơn chỉ giữ đồ khi nhận đủ tiền cọc.</p>
+  </div>
+</div>
+{% if not has_items %}<p class="notice warning">Chưa có đồ cho thuê nào. {% if perms.rental.manage_rental or user.is_superuser %}<a href="{% url 'rental_item_new' %}">Thêm đồ cho thuê</a> trước.{% else %}Nhờ quản lý thêm đồ vào danh mục.{% endif %}</p>{% endif %}
+<form method="post" id="rental-booking-form">
+  {% csrf_token %}{{ form.revision }}
+  {% if form.non_field_errors %}<div class="notice error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Khách thuê</h2></div>
+    <div class="form-grid">
+      {% for field in form %}{% if field.name in 'customer_name customer_phone customer_id_number customer_address' %}<div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endif %}{% endfor %}
+    </div>
+    <p class="hint">Khách cũ: nhập đúng số điện thoại, phần mềm tự dùng lại hồ sơ khách.</p>
+  </section>
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Ngày thuê</h2></div>
+    <div class="form-grid">
+      <div class="field">{{ form.pickup_date.label_tag }}{{ form.pickup_date }}{{ form.pickup_date.errors }}</div>
+      <div class="field">{{ form.return_date.label_tag }}{{ form.return_date }}{{ form.return_date.errors }}</div>
+    </div>
+  </section>
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Đồ thuê</h2><button type="button" class="button secondary small" data-add-line>{% icon 'plus' %}Thêm dòng</button></div>
+    {{ lines.management_form }}{{ lines.non_form_errors }}
+    <div class="table-scroll"><table class="rental-lines">
+      <thead><tr><th>Đồ cho thuê</th><th>Số bộ</th><th>Giá thuê / bộ</th><th>Thế chân / bộ</th><th>Ghi chú</th></tr></thead>
+      <tbody data-lines>
+        {% for line in lines %}<tr data-line>
+          <td>{{ line.item }}{{ line.item.errors }}</td>
+          <td>{{ line.quantity }}{{ line.quantity.errors }}</td>
+          <td>{{ line.unit_price }}{{ line.unit_price.errors }}</td>
+          <td>{{ line.unit_security }}{{ line.unit_security.errors }}</td>
+          <td>{{ line.note }}</td>
+        </tr>{% endfor %}
+      </tbody>
+      <template data-empty-line><tr data-line>
+        <td>{{ lines.empty_form.item }}</td><td>{{ lines.empty_form.quantity }}</td><td>{{ lines.empty_form.unit_price }}</td><td>{{ lines.empty_form.unit_security }}</td><td>{{ lines.empty_form.note }}</td>
+      </tr></template>
+    </table></div>
+    <p class="hint">Gõ tiền kiểu 200000, 200.000 hay 200k đều được. Để trống giá thì dùng giá trong danh mục.</p>
+    <div class="rental-totals" data-totals>
+      <div><span>Tổng tiền thuê</span><strong data-total-rent>0 đ</strong></div>
+      <div><span>Tổng tiền thế chân (đặt khi lấy đồ)</span><strong data-total-security>0 đ</strong></div>
+      <div><span>Cọc giữ đồ mặc định ({{ deposit_percent }}%)</span><strong data-total-deposit>0 đ</strong></div>
+    </div>
+  </section>
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Tiền cọc & ghi chú</h2></div>
+    <div class="form-grid">
+      <div class="field">{{ form.deposit_required.label_tag }}{{ form.deposit_required }}{{ form.deposit_required.errors }}</div>
+      <div class="field full-width">{{ form.note.label_tag }}{{ form.note }}</div>
+    </div>
+  </section>
+  <div class="form-actions sticky-actions"><button class="button">{% if booking %}Lưu thay đổi{% else %}Tạo đơn thuê{% endif %}</button></div>
+</form>
+<script type="application/json" id="rental-item-defaults">{{ item_defaults|safe }}</script>
+<script>window.RENTAL_DEPOSIT_PERCENT = {{ deposit_percent|default:0 }};</script>
+<script src="{% static 'rental/booking.js' %}" defer></script>
+{% endblock %}

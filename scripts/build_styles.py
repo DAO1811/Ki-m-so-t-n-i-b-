@@ -21,6 +21,7 @@ SOURCES = (
     "deviations.css",
     "chat.css",
     "assistant.css",
+    "activity.css",
     "refresh.css",
 )
 HEADER = (

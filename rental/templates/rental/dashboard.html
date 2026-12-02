@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div><h1>{% icon 'money' %}Cho thuê đồ</h1><p>Việc cần làm hôm nay và tiền đang giữ hộ khách.</p></div>
+  <div class="heading-actions"><a class="button" href="{% url 'rental_booking_new' %}">{% icon 'plus' %}Tạo đơn thuê</a></div>
+</div>
+{% if not settings_row.online_ready and user.is_superuser %}<p class="notice warning">Chưa cài tài khoản ngân hàng nhận cọc online. <a href="{% url 'rental_settings' %}">Cài đặt ngay</a> để khách quét mã QR chuyển khoản.</p>{% endif %}
+<div class="rental-kpis">
+  <a href="{% url 'rental_bookings' %}?status=pending"><strong>{{ counts.pending }}</strong><span>Chờ cọc</span></a>
+  <a href="{% url 'rental_bookings' %}?status=reserved"><strong>{{ counts.reserved }}</strong><span>Đã cọc · giữ đồ</span></a>
+  <a href="{% url 'rental_bookings' %}?status=out"><strong>{{ counts.out }}</strong><span>Khách đang thuê</span></a>
+  <a href="{% url 'rental_bookings' %}?status=returned"><strong>{{ counts.returned }}</strong><span>Chờ tất toán</span></a>
+</div>
+<div class="rental-money">
+  <div><span>Tiền cọc đang giữ (đơn chưa lấy đồ)</span><strong>{{ held.deposits|vnd }}</strong></div>
+  <div><span>Tiền thế chân đang giữ (phải hoàn khi khách trả đồ)</span><strong>{{ held.security|vnd }}</strong></div>
+  <div><span>Khách còn nợ</span><strong>{{ held.receivable|vnd }}</strong></div>
+  {% if month %}<div class="is-revenue"><span>Doanh thu tháng này</span><strong>{{ month.revenue.total|vnd }}</strong></div>{% endif %}
+</div>
+{% if agenda.reported %}<section class="panel rental-agenda is-alert"><div class="panel-title"><h2>Khách báo đã chuyển khoản – kiểm tra tài khoản rồi xác nhận</h2></div>{% include 'rental/_agenda.html' with rows=agenda.reported %}</section>{% endif %}
+{% if agenda.overdue %}<section class="panel rental-agenda is-alert"><div class="panel-title"><h2>Quá hạn trả đồ</h2></div>{% include 'rental/_agenda.html' with rows=agenda.overdue show='return' %}</section>{% endif %}
+<section class="panel rental-agenda"><div class="panel-title"><h2>Lấy đồ hôm nay và ngày mai</h2></div>{% include 'rental/_agenda.html' with rows=agenda.pickups show='pickup' %}</section>
+<section class="panel rental-agenda"><div class="panel-title"><h2>Trả đồ hôm nay</h2></div>{% include 'rental/_agenda.html' with rows=agenda.returns show='return' %}</section>
+{% if agenda.settle %}<section class="panel rental-agenda"><div class="panel-title"><h2>Đã trả đồ, còn tiền chưa tất toán</h2></div>{% include 'rental/_agenda.html' with rows=agenda.settle %}</section>{% endif %}
+{% endblock %}

@@ -6,10 +6,10 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
-| Bản chính https://kiemsoatnoibolemon.onrender.com | `v127` (01/12/2026) | Trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v128-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
+| Bản chính https://kiemsoatnoibolemon.onrender.com | `v128` (02/12/2026) | Nhật ký hoạt động (ai làm gì), phân hệ Cho thuê đồ (cọc online VietQR, thế chân, sổ quỹ, báo cáo); v127: trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v129-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo |
 
-Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201` (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **6/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
+Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201`, `khoi-phuc-truoc-v128-20261202` (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **7/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
 
 **Dung lượng Neon ngày 01/12/2026 (gói Free: 1 GB mỗi dự án, 20 GB tổng mọi dự án):** Phần mềm KSNB 42,8 MB (4,2 %); ksnb-thu (bản thử) 35,7 MB; catte-royal-online 31,2 MB; hai dự án trống chưa dùng `hidden-sunset-55164938`, `lively-frog-05444091` (tạo 16/10/2026, máy chủ Mỹ, đang ngủ) mỗi dự án 30,2 MB; tổng 170,2 MB (0,8 % của 20 GB). Hai dự án trống có thể xóa trên Neon Console nếu không cần (chủ phần mềm quyết định).
 
@@ -56,12 +56,18 @@ https://github.com/DAO1811/Ki-m-so-t-n-i-b-/releases → Draft a new release →
 | `v124` | `7fc9a44` | bỏ chọn "Set as the latest release" |
 | `v125` | `eb447e3` | bỏ chọn "Set as the latest release" |
 | `v126` | `60e68bf` | bỏ chọn "Set as the latest release" |
-| `v127` | commit "feat: storage page battery…" trên `main` | để chọn "Set as the latest release" |
+| `v127` | `4c1e2dd` | bỏ chọn "Set as the latest release" |
+| `v128` | commit "feat: activity log and clothing rental…" trên `main` | để chọn "Set as the latest release" |
 
 ### 6. Mô tả nghiệp vụ Nhân sự (4.1) và Quy trình (4.2)
 **Nhân sự:** thông tin cần lưu; có danh sách phòng ban/chức vụ không; nghỉ phép; chấm công; ai được xem/sửa; thông tin nào chỉ Admin xem (lương, CCCD…).
 
 **Quy trình** (mỗi quy trình): tên; ai lập; các bước duyệt theo thứ tự; các ô thông tin và tệp đính kèm; duyệt xong thì lưu hay báo cho ai. Có mẫu giấy Word/Excel thì chụp gửi.
+
+### 9. Bắt đầu dùng Cho thuê đồ
+1. Phần mềm → **Cho thuê đồ → Cài đặt**: nhập ngân hàng, số tài khoản, tên chủ tài khoản nhận cọc → Lưu → **quét thử mã QR** trên trang bằng app ngân hàng, kiểm tra đúng tên chủ tài khoản (không cần chuyển tiền).
+2. **Đồ cho thuê** → thêm các bộ đồ (giá thuê, tiền thế chân / bộ, số bộ).
+3. Cho nhân viên dùng: `/admin/` → Người dùng → chọn nhân viên → Nhóm **Cho thuê đồ – nhân viên** (hoặc **– quản lý** cho người được hủy/hoàn tiền, xem sổ quỹ, báo cáo) → Lưu.
 
 ### 8. (Tùy chọn) Cho trang Dung lượng tự hiện mọi dự án Neon
 Không làm thì trang vẫn có thanh pin của dự án phần mềm (phần mềm tự đo); tổng mọi dự án xem trên Neon Console → Projects.

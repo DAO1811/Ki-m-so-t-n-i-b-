@@ -25,6 +25,7 @@ class ModuleNavigationTests(TestCase):
                 "warehouse",
                 "deviations",
                 "chat",
+                "rental",  # Cho thuê đồ (owner request 02/12/2026), Admin sees it
                 "processes",
                 "human_resources",
                 "administration",

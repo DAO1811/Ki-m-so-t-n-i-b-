@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+  <div class="page-heading">
+    <div>
+      <h1>{% icon 'history' %}Nhật ký hoạt động</h1>
+      <p>Ai đã làm gì trong phần mềm, lúc nào, trên thiết bị nào. Nhật ký chỉ được ghi thêm, không ai sửa hay xóa được.</p>
+    </div>
+  </div>
+  <form class="filters activity-filters" method="get">
+    <div class="search-box">
+      {% icon 'search' %}
+      <input name="q" value="{{ request.GET.q }}" placeholder="Tìm thao tác, mã phiếu, tên, IP…" aria-label="Tìm trong nhật ký">
+    </div>
+    <select name="user" aria-label="Người dùng">
+      <option value="">Tất cả người dùng</option>
+      {% for person in people %}<option value="{{ person.pk }}"{% if request.GET.user == person.pk|stringformat:'s' %} selected{% endif %}>{{ person.username }}{% if person.get_full_name %} · {{ person.get_full_name }}{% endif %}</option>{% endfor %}
+    </select>
+    <select name="category" aria-label="Nhóm thao tác">
+      <option value="">Tất cả nhóm</option>
+      {% for value, label in categories %}<option value="{{ value }}"{% if request.GET.category == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="result" aria-label="Kết quả">
+      <option value="">Mọi kết quả</option>
+      {% for value, label in results %}<option value="{{ value }}"{% if request.GET.result == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <input type="date" name="from" value="{{ start|date:'Y-m-d' }}" aria-label="Từ ngày">
+    <input type="date" name="to" value="{{ end|date:'Y-m-d' }}" aria-label="Đến ngày">
+    <button class="button secondary">Lọc</button>
+    <button name="export" value="1" class="button secondary">Xuất CSV</button>
+    <a class="text-link" href="{% url 'activity_log' %}">Xóa bộ lọc</a>
+  </form>
+  <div class="activity-summary">
+    <div><strong>{{ summary.total }}</strong><span>thao tác</span></div>
+    <div><strong>{{ summary.people }}</strong><span>người dùng</span></div>
+    <div class="{% if summary.failed_logins %}is-warn{% endif %}"><strong>{{ summary.failed_logins }}</strong><span>lần đăng nhập sai</span></div>
+    <div class="{% if summary.denied %}is-bad{% endif %}"><strong>{{ summary.denied }}</strong><span>lần bị chặn</span></div>
+  </div>
+  <section class="panel">
+    <div class="table-scroll">
+      <table class="activity-table">
+        <thead><tr><th>Thời gian</th><th>Người dùng</th><th>Thao tác</th><th>Đối tượng</th><th>Kết quả</th><th>Thiết bị · IP</th></tr></thead>
+        <tbody>
+          {% for row in page_obj %}
+            <tr>
+              <td class="nowrap">{{ row.created_at|date:'d/m/Y' }}<br><span class="muted">{{ row.created_at|date:'H:i:s' }}</span></td>
+              <td><strong>{{ row.username|default:'—' }}</strong>{% if row.full_name %}<br><span class="muted">{{ row.full_name }}</span>{% endif %}</td>
+              <td>{{ row.label }}{% if row.note %}<br><span class="muted">{{ row.note }}</span>{% endif %}</td>
+              <td>{% if row.link %}<a href="{{ row.link }}">{{ row.target }}</a>{% else %}{{ row.target|default:'—' }}{% endif %}</td>
+              <td><span class="activity-result result-{{ row.result }}">{{ row.get_result_display }}</span></td>
+              <td>{{ row.device|default:'—' }}<br><span class="muted">{{ row.ip|default:'' }}</span></td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6">Chưa có hoạt động nào trong khoảng này.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include 'pagination.html' %}
+  </section>
+  <p class="hint">Ghi lại: đăng nhập, đăng xuất, đăng nhập sai, mọi thao tác thêm/sửa/duyệt/hủy/xóa, tải tệp và xuất dữ liệu. Không ghi việc chỉ mở trang xem, nội dung tin nhắn, câu hỏi AI (có nhật ký riêng) hay mật khẩu. Xuất CSV tối đa {{ export_limit }} dòng mỗi lần.</p>
+{% endblock %}

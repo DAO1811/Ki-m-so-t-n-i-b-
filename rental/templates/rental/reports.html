@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading"><div><h1>{% icon 'grid' %}Báo cáo cho thuê</h1><p>Doanh thu, tiền thu/chi thực tế và tiền đang giữ hộ khách – ba con số tách riêng.</p></div></div>
+<form class="filters">
+  <input type="date" name="from" value="{{ start|date:'Y-m-d' }}" aria-label="Từ ngày">
+  <input type="date" name="to" value="{{ end|date:'Y-m-d' }}" aria-label="Đến ngày">
+  <button class="button secondary">Xem</button>
+  <button name="export" value="1" class="button secondary">Xuất CSV theo ngày</button>
+</form>
+<h2 class="rental-h2">1. Doanh thu {{ start|date:'d/m/Y' }} – {{ end|date:'d/m/Y' }}</h2>
+<div class="rental-money">
+  <div><span>Tiền thuê (đơn đã giao đồ trong kỳ)</span><strong>{{ data.revenue.rent|vnd }}</strong></div>
+  <div><span>Phụ thu (trễ hạn, hư hỏng, mất đồ)</span><strong>{{ data.revenue.fees|vnd }}</strong></div>
+  <div><span>Cọc giữ lại khi khách hủy</span><strong>{{ data.revenue.kept|vnd }}</strong></div>
+  <div class="is-revenue"><span>Tổng doanh thu</span><strong>{{ data.revenue.total|vnd }}</strong></div>
+</div>
+<h2 class="rental-h2">2. Tiền thực thu / chi trong kỳ</h2>
+<div class="rental-money">
+  <div><span>Tiền vào</span><strong>{{ data.cash.in|vnd }}</strong></div>
+  <div><span>Tiền ra (hoàn thế chân, hoàn cọc)</span><strong>{{ data.cash.out|vnd }}</strong></div>
+  <div class="is-revenue"><span>Chênh lệch</span><strong>{{ data.cash.net|vnd }}</strong></div>
+  {% for m in data.cash.methods %}<div><span>{{ m.label }}</span><strong>{{ m.net|vnd }}</strong><small>vào {{ m.in|vnd }} · ra {{ m.out|vnd }}</small></div>{% endfor %}
+</div>
+<h2 class="rental-h2">3. Tiền đang giữ hộ khách (hiện tại)</h2>
+<div class="rental-money">
+  <div><span>Tiền cọc của đơn chưa lấy đồ</span><strong>{{ held.deposits|vnd }}</strong></div>
+  <div><span>Tiền thế chân phải hoàn khi khách trả đồ</span><strong>{{ held.security|vnd }}</strong></div>
+  <div><span>Khách còn nợ</span><strong>{{ held.receivable|vnd }}</strong></div>
+</div>
+<div class="rental-report-grid">
+  <section class="panel"><div class="panel-title"><h2>Số đơn trong kỳ</h2></div><dl class="rental-dl"><div><dt>Tạo mới</dt><dd>{{ data.counts.created }}</dd></div><div><dt>Đã giao đồ</dt><dd>{{ data.counts.handed }}</dd></div><div><dt>Đã trả đồ</dt><dd>{{ data.counts.returned }}</dd></div><div><dt>Đã hủy</dt><dd>{{ data.counts.cancelled }}</dd></div></dl></section>
+  <section class="panel"><div class="panel-title"><h2>Đồ cho thuê nhiều nhất</h2></div><div class="table-scroll"><table><thead><tr><th>Đồ</th><th>Số bộ</th><th>Tiền thuê</th></tr></thead><tbody>{% for row in data.items %}<tr><td>{{ row.name }}</td><td>{{ row.sets }}</td><td>{{ row.amount|vnd }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">Chưa có.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<section class="panel"><div class="panel-title"><h2>Thu / chi theo ngày</h2></div><div class="table-scroll"><table><thead><tr><th>Ngày</th><th>Tiền vào</th><th>Tiền ra</th><th>Chênh lệch</th></tr></thead><tbody>{% for d in data.daily %}<tr><td>{{ d.day|date:'d/m/Y' }}</td><td>{{ d.in|vnd }}</td><td>{{ d.out|vnd }}</td><td>{{ d.net|vnd }}</td></tr>{% empty %}<tr><td colspan="4" class="muted">Không có thu/chi.</td></tr>{% endfor %}</tbody></table></div></section>
+<p class="hint">Doanh thu tiền thuê được tính khi giao đồ. Tiền cọc và tiền thế chân là tiền của khách cho tới khi đơn hoàn tất, nên không nằm trong doanh thu.</p>
+{% endblock %}

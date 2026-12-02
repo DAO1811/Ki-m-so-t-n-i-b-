@@ -1,0 +1,83 @@
+/* Cho thuê đồ (rental module). Uses the software's colour variables when present. */
+.rental-kpis, .rental-money { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0 0 16px; }
+.rental-kpis a, .rental-money > div { background: var(--surface, #fff); border: 1px solid var(--line, #e3e6ea); border-radius: 14px; padding: 12px 16px; display: grid; gap: 2px; text-decoration: none; color: inherit; }
+.rental-kpis strong { font-size: 26px; }
+.rental-kpis span, .rental-money span, .rental-money small { color: var(--muted, #667085); font-size: 13px; }
+.rental-money strong { font-size: 19px; }
+.rental-money .is-revenue { border-color: #9ad5b0; background: #f1faf4; }
+.rental-status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; white-space: nowrap; vertical-align: middle; background: #eef1f5; color: #3d4756; }
+.rental-status.st-pending { background: #fff4e0; color: #9a5b00; }
+.rental-status.st-reserved { background: #e8f0fe; color: #1f4fb4; }
+.rental-status.st-out { background: #f3e8fd; color: #6b2fb3; }
+.rental-status.st-returned { background: #fff4e0; color: #9a5b00; }
+.rental-status.st-closed { background: #e6f6ec; color: #1f7a45; }
+.rental-status.st-cancelled, .rental-status.st-late { background: #fde8ea; color: #b42335; }
+.rental-agenda h2, .rental-h2 { font-size: 16px; margin: 4px 0 10px; }
+.rental-h2 { margin-top: 22px; }
+.rental-agenda.is-alert { border-color: #f3b3bb; }
+.rental-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.rental-actions .panel > p { margin: 0 0 12px; }
+.rental-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 14px; align-items: end; }
+.rental-form label { display: grid; gap: 4px; font-size: 13.5px; color: var(--muted, #667085); }
+.rental-form label.wide { grid-column: 1 / -1; }
+.rental-form label.check { display: flex; gap: 8px; align-items: center; grid-column: 1 / -1; color: inherit; }
+.rental-form button { grid-column: 1 / -1; justify-self: start; }
+.button.danger { background: #c53030; border-color: #c53030; color: #fff; }
+.rental-share { margin-top: 14px; }
+.rental-share summary, .rental-void summary { cursor: pointer; color: var(--accent, #1f4fb4); font-weight: 600; }
+.rental-link { width: 100%; font-size: 13px; }
+.rental-qr { width: min(260px, 70vw); margin: 10px 0; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid #e3e6ea; }
+.rental-qr svg { width: 100%; height: auto; display: block; }
+.rental-preview { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.rental-lines select, .rental-lines input { min-width: 110px; width: 100%; }
+.rental-lines td:first-child { min-width: 220px; }
+.rental-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
+.rental-totals > div { display: grid; gap: 2px; background: var(--surface-alt, #f6f7f9); border-radius: 12px; padding: 10px 14px; }
+.rental-totals span { color: var(--muted, #667085); font-size: 13px; }
+td.amount { white-space: nowrap; font-weight: 700; }
+td.amount.is-in { color: #1f7a45; }
+td.amount.is-out { color: #b42335; }
+td.amount.is-offset { color: #667085; }
+tr.is-void td { text-decoration: line-through; opacity: .6; }
+tr.is-void td .muted { text-decoration: none; }
+.rental-charges { margin: 6px 0 12px; padding-left: 18px; }
+.rental-report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.rental-dl { display: grid; gap: 8px; margin: 0; }
+.rental-dl > div { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line, #e3e6ea); padding-bottom: 6px; }
+.rental-dl dd { margin: 0; font-weight: 700; }
+
+/* Public deposit page (customer's phone) */
+.rental-public { margin: 0; background: #f4f1ec; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d2433; }
+.rental-card { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+.rental-card header { text-align: center; margin-bottom: 14px; }
+.rental-card header h1 { font-size: 22px; margin: 6px 0; }
+.rental-card header p { margin: 2px 0; color: #5b6472; }
+.rental-card section { background: #fff; border-radius: 16px; padding: 16px; margin: 12px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.rental-card h2 { font-size: 17px; margin: 0 0 10px; }
+.rental-card dl { margin: 10px 0 0; display: grid; gap: 8px; }
+.rental-card dl > div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px dashed #e3e6ea; padding-bottom: 6px; }
+.rental-card dt { color: #5b6472; }
+.rental-card dd { margin: 0; font-weight: 700; text-align: right; white-space: nowrap; }
+.rental-public-lines { padding: 0; list-style: none; margin: 8px 0; }
+.rental-public-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.rental-pay { text-align: center; }
+.rental-pay .rental-qr { margin: 10px auto; }
+.rental-pay dl { text-align: left; }
+.rental-pay button { margin-top: 14px; width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border: 0; border-radius: 12px; background: #1f7a45; color: #fff; }
+.rental-ok { background: #e6f6ec; color: #1f7a45; padding: 12px 14px; border-radius: 12px; font-weight: 600; }
+.rental-warn { background: #fde8ea; color: #b42335; padding: 12px 14px; border-radius: 12px; font-weight: 600; }
+.rental-policy p { color: #5b6472; font-size: 14px; }
+
+/* Printable receipt */
+.rental-print { font-family: "Times New Roman", serif; max-width: 780px; margin: 0 auto; padding: 24px; color: #000; }
+.rental-print header { text-align: center; }
+.rental-print h1 { margin: 0; font-size: 22px; }
+.rental-print h2 { margin: 14px 0 4px; font-size: 20px; }
+.rental-print table { width: 100%; border-collapse: collapse; margin: 12px 0; }
+.rental-print th, .rental-print td { border: 1px solid #333; padding: 6px 8px; text-align: left; }
+.rental-print-money { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; }
+.rental-print-money > div { display: flex; justify-content: space-between; }
+.rental-print-money dd { margin: 0; font-weight: 700; }
+.rental-print-policy { font-size: 13px; margin-top: 14px; }
+.rental-sign { display: grid; grid-template-columns: 1fr 1fr; text-align: center; margin-top: 30px; min-height: 120px; }
+@media print { .no-print { display: none; } .rental-print { padding: 0; } }

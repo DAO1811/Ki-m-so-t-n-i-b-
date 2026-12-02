@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading"><div><h1>{% icon 'money' %}Sổ quỹ cho thuê</h1><p>Mọi khoản tiền vào/ra của các đơn thuê: ai thu/chi, lúc nào, tiền mặt hay chuyển khoản.</p></div></div>
+<form class="filters">
+  <input type="date" name="from" value="{{ start|date:'Y-m-d' }}" aria-label="Từ ngày">
+  <input type="date" name="to" value="{{ end|date:'Y-m-d' }}" aria-label="Đến ngày">
+  <select name="method" aria-label="Hình thức"><option value="">Mọi hình thức</option>{% for v, l in methods %}<option value="{{ v }}"{% if request.GET.method == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="kind" aria-label="Loại"><option value="">Mọi loại</option>{% for v, l in kinds %}<option value="{{ v }}"{% if request.GET.kind == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <button class="button secondary">Lọc</button>
+  <button name="export" value="1" class="button secondary">Xuất CSV</button>
+</form>
+<div class="rental-money">
+  <div><span>Tiền vào</span><strong>{{ summary.in|vnd }}</strong></div>
+  <div><span>Tiền ra</span><strong>{{ summary.out|vnd }}</strong></div>
+  <div class="is-revenue"><span>Chênh lệch</span><strong>{{ summary.net|vnd }}</strong></div>
+  {% for m in summary.methods %}<div><span>{{ m.label }}</span><strong>{{ m.net|vnd }}</strong><small>vào {{ m.in|vnd }} · ra {{ m.out|vnd }}</small></div>{% endfor %}
+</div>
+<section class="panel"><div class="table-scroll"><table>
+<thead><tr><th>Thời điểm</th><th>Đơn</th><th>Nội dung</th><th>Hình thức</th><th>Tiền vào</th><th>Tiền ra</th><th>Người ghi</th></tr></thead>
+<tbody>{% for r in rows %}<tr class="{% if r.voided_at %}is-void{% endif %}"><td>{{ r.created_at|date:'d/m/Y H:i' }}</td><td><a href="{% url 'rental_booking_detail' r.booking_id %}">{{ r.booking.code }}</a><br><span class="muted">{{ r.booking.customer.name }}</span></td><td>{{ r.get_kind_display }}{% if r.reference %}<br><span class="muted">GD {{ r.reference }}</span>{% endif %}{% if r.voided_at %}<br><span class="muted">Đã hủy dòng: {{ r.void_reason }}</span>{% endif %}</td><td>{{ r.get_method_display }}</td><td class="amount is-in">{% if r.effect > 0 %}{{ r.effect|vnd }}{% endif %}</td><td class="amount is-out">{% if r.effect < 0 %}{{ r.amount|vnd }}{% endif %}</td><td>{{ r.created_by.get_username }}</td></tr>{% empty %}<tr><td colspan="7" class="muted">Không có dòng tiền nào.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<p class="hint">"Trừ phụ thu vào tiền thế chân" là cấn trừ, không có tiền vào/ra nên không cộng vào sổ quỹ. Dòng đã hủy (gạch ngang) không được cộng.</p>
+{% endblock %}

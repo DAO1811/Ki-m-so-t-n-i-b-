@@ -53,6 +53,8 @@ INSTALLED_APPS = [
     "login_guard.apps.LoginGuardConfig",
     "device_sessions.apps.DeviceSessionsConfig",
     "face_login.apps.FaceLoginConfig",
+    "activity_log.apps.ActivityLogConfig",
+    "rental.apps.RentalConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -61,6 +63,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Records what signed-in users do (owner request 02/12/2026).
+    "activity_log.middleware.ActivityLogMiddleware",
     "passkeys.middleware.PasskeySessionMiddleware",
     "passkeys.middleware.AppLockMiddleware",
     "face_login.middleware.FaceGateMiddleware",

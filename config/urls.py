@@ -20,6 +20,8 @@ urlpatterns = [
     path("deviations/", include("deviations.urls")),
     path("chat/", include("chat.urls")),
     path("assistant/", include("ai_assistant.urls")),
+    path("", include("activity_log.urls")),
+    path("", include("rental.urls")),
     path("", include("inventory.urls")),
 ]
 admin.site.site_header = "Kho Việt · Quản trị hệ thống"

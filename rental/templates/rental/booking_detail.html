@@ -1,0 +1,129 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div>
+    <a class="back-link" href="{% url 'rental_bookings' %}">← Đơn thuê</a>
+    <h1>{% icon 'file' %}Đơn {{ booking.code }} {% include 'rental/_status.html' %}</h1>
+    <p><strong>{{ booking.customer.name }}</strong> · {{ booking.customer.phone }}{% if booking.customer.id_number %} · CCCD {{ booking.customer.id_number }}{% endif %} · Lấy đồ <strong>{{ booking.pickup_date|date:'d/m/Y' }}</strong> → trả <strong>{{ booking.return_date|date:'d/m/Y' }}</strong>{% if late_days %} <span class="rental-status st-late">Quá hạn {{ late_days }} ngày</span>{% endif %}</p>
+  </div>
+  <div class="heading-actions">
+    <a class="button secondary" href="{% url 'rental_booking_print' booking.pk %}" target="_blank" rel="noopener">In phiếu thuê</a>
+    {% if booking.status == 'pending' or booking.status == 'reserved' %}<a class="button secondary" href="{% url 'rental_booking_edit' booking.pk %}">{% icon 'edit' %}Sửa đơn</a>{% endif %}
+  </div>
+</div>
+
+<div class="rental-money">
+  <div><span>Tiền thuê</span><strong>{{ booking.rental_total|vnd }}</strong><small>Đã trả {{ p.rent_paid|vnd }} · còn {{ p.rent_due|vnd }}</small></div>
+  <div><span>Cọc giữ đồ</span><strong>{{ booking.deposit_required|vnd }}</strong><small>{% if p.deposit_due %}Còn thiếu {{ p.deposit_due|vnd }}{% else %}Đã đủ cọc{% endif %}</small></div>
+  <div><span>Tiền thế chân</span><strong>{{ booking.security_total|vnd }}</strong><small>Đang giữ {{ p.security_held|vnd }}</small></div>
+  <div><span>Phụ thu</span><strong>{{ p.charges_total|vnd }}</strong><small>Còn thiếu {{ p.charges_due|vnd }}</small></div>
+</div>
+
+<section class="panel">
+  <div class="panel-title"><h2>Đồ thuê</h2></div>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Đồ</th><th>Số bộ</th><th>Giá thuê / bộ</th><th>Tiền thuê</th><th>Thế chân / bộ</th><th>Thế chân</th></tr></thead>
+    <tbody>{% for line in lines %}<tr><td>{{ line.item }}{% if line.note %}<br><span class="muted">{{ line.note }}</span>{% endif %}</td><td>{{ line.quantity }}</td><td>{{ line.unit_price|vnd }}</td><td>{{ line.rental_amount|vnd }}</td><td>{{ line.unit_security|vnd }}</td><td>{{ line.security_amount|vnd }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><td colspan="3"><strong>Tổng</strong></td><td><strong>{{ booking.rental_total|vnd }}</strong></td><td></td><td><strong>{{ booking.security_total|vnd }}</strong></td></tr></tfoot>
+  </table></div>
+  {% if booking.note %}<p class="hint">Ghi chú: {{ booking.note }}</p>{% endif %}
+  {% if booking.cancel_reason %}<p class="notice warning">Lý do hủy: {{ booking.cancel_reason }}</p>{% endif %}
+</section>
+
+{% if booking.status == 'pending' or booking.status == 'reserved' %}
+<div class="rental-actions">
+  <section class="panel">
+    <div class="panel-title"><h2>1. Nhận tiền cọc giữ đồ</h2></div>
+    {% if booking.customer_reported_paid_at %}<p class="notice warning">Khách báo đã chuyển khoản lúc {{ booking.customer_reported_paid_at|date:'H:i d/m/Y' }}. Kiểm tra tài khoản ngân hàng (nội dung <strong>{{ booking.transfer_note }}</strong>) rồi xác nhận.</p>{% endif %}
+    <form method="post" action="{% url 'rental_deposit' booking.pk %}" class="rental-form">{% csrf_token %}{{ deposit_form.revision }}
+      <label>{{ deposit_form.amount.label }}{{ deposit_form.amount }}</label>
+      <label>{{ deposit_form.method.label }}{{ deposit_form.method }}</label>
+      <label>{{ deposit_form.reference.label }}{{ deposit_form.reference }}</label>
+      <button class="button">Xác nhận đã nhận cọc</button>
+    </form>
+    <details class="rental-share"{% if p.deposit_due %} open{% endif %}>
+      <summary>Gửi khách link / mã QR để chuyển khoản cọc online</summary>
+      {% if qr %}<div class="rental-qr">{{ qr|safe }}</div><p>Quét bằng app ngân hàng: chuyển <strong>{{ p.deposit_due|vnd }}</strong>, nội dung <strong>{{ booking.transfer_note }}</strong>.</p>{% elif not settings_row.online_ready %}<p class="notice warning">Chưa cài tài khoản ngân hàng nhận cọc (Quản lý → Cài đặt cho thuê).</p>{% endif %}
+      <p>Link cho khách (gửi qua Zalo/SMS): <input class="rental-link" readonly value="{{ public_url }}" onclick="this.select()"></p>
+    </details>
+  </section>
+  <section class="panel">
+    <div class="panel-title"><h2>2. Giao đồ cho khách</h2></div>
+    <p>Khi khách đến lấy đồ: thu nốt <strong>{{ p.rent_due|vnd }}</strong> tiền thuê và <strong>{{ p.security_due|vnd }}</strong> tiền thế chân ({{ booking.security_total|vnd }} cho cả đơn).</p>
+    <form method="post" action="{% url 'rental_pickup' booking.pk %}" class="rental-form">{% csrf_token %}{{ pickup_form.revision }}
+      <label>{{ pickup_form.rent_amount.label }}{{ pickup_form.rent_amount }}</label>
+      <label>{{ pickup_form.rent_method.label }}{{ pickup_form.rent_method }}</label>
+      <label>{{ pickup_form.security_amount.label }}{{ pickup_form.security_amount }}</label>
+      <label>{{ pickup_form.security_method.label }}{{ pickup_form.security_method }}</label>
+      <label>{{ pickup_form.reference.label }}{{ pickup_form.reference }}</label>
+      <button class="button">Đã thu tiền · giao đồ</button>
+    </form>
+  </section>
+  {% if can_manage %}<section class="panel">
+    <div class="panel-title"><h2>Hủy đơn</h2></div>
+    <p>Khách đã trả {{ p.rent_paid|vnd }}. Nhập số tiền hoàn lại (0 nếu cửa hàng giữ cọc). Phần không hoàn được tính vào doanh thu.</p>
+    <form method="post" action="{% url 'rental_cancel' booking.pk %}" class="rental-form">{% csrf_token %}{{ cancel_form.revision }}
+      <label>{{ cancel_form.refund_amount.label }}{{ cancel_form.refund_amount }}</label>
+      <label>{{ cancel_form.method.label }}{{ cancel_form.method }}</label>
+      <label class="wide">{{ cancel_form.reason.label }}{{ cancel_form.reason }}</label>
+      <button class="button danger">Hủy đơn</button>
+    </form>
+  </section>{% endif %}
+</div>
+{% elif booking.status == 'out' %}
+<section class="panel">
+  <div class="panel-title"><h2>3. Nhận lại đồ</h2></div>
+  <p>Đang giữ <strong>{{ p.security_held|vnd }}</strong> tiền thế chân.{% if late_days %} Khách trả trễ <strong>{{ late_days }} ngày</strong>.{% endif %} Có phụ thu thì nhập vào; phần mềm trừ vào tiền thế chân (nếu chọn) và tính số tiền hoàn lại.</p>
+  <form method="post" action="{% url 'rental_return' booking.pk %}" class="rental-form">{% csrf_token %}{{ return_form.revision }}
+    <label>{{ return_form.late_amount.label }}{{ return_form.late_amount }}</label>
+    <label>{{ return_form.damage_amount.label }}{{ return_form.damage_amount }}</label>
+    <label>{{ return_form.lost_amount.label }}{{ return_form.lost_amount }}</label>
+    <label>{{ return_form.other_amount.label }}{{ return_form.other_amount }}</label>
+    <label class="wide">{{ return_form.charge_note.label }}{{ return_form.charge_note }}</label>
+    <label class="check">{{ return_form.use_security }} {{ return_form.use_security.label }}</label>
+    <label>{{ return_form.collect_amount.label }}{{ return_form.collect_amount }}</label>
+    <label>{{ return_form.collect_method.label }}{{ return_form.collect_method }}</label>
+    <label>{{ return_form.refund_amount.label }}{{ return_form.refund_amount }}</label>
+    <label>{{ return_form.refund_method.label }}{{ return_form.refund_method }}</label>
+    <label>{{ return_form.reference.label }}{{ return_form.reference }}</label>
+    <button class="button">Đã nhận lại đồ</button>
+  </form>
+  <p class="hint">Không có phụ thu: hoàn đủ {{ p.security_held|vnd }}. Có phụ thu: số hoàn = tiền thế chân − phụ thu; phụ thu lớn hơn tiền thế chân thì khách trả thêm phần chênh.</p>
+</section>
+{% elif booking.status == 'returned' %}
+<section class="panel">
+  <div class="panel-title"><h2>4. Tất toán</h2></div>
+  <p>Khách còn thiếu <strong>{{ p.rent_due|add:p.charges_due|vnd }}</strong>; cửa hàng đang giữ <strong>{{ p.security_held|vnd }}</strong> tiền thế chân.</p>
+  <form method="post" action="{% url 'rental_settle' booking.pk %}" class="rental-form">{% csrf_token %}{{ settle_form.revision }}
+    <label class="check">{{ settle_form.use_security }} {{ settle_form.use_security.label }}</label>
+    <label>{{ settle_form.collect_amount.label }}{{ settle_form.collect_amount }}</label>
+    <label>{{ settle_form.collect_method.label }}{{ settle_form.collect_method }}</label>
+    <label>{{ settle_form.refund_amount.label }}{{ settle_form.refund_amount }}</label>
+    <label>{{ settle_form.refund_method.label }}{{ settle_form.refund_method }}</label>
+    <label>{{ settle_form.reference.label }}{{ settle_form.reference }}</label>
+    <button class="button">Tất toán</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-title"><h2>Sổ tiền của đơn</h2></div>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Thời điểm</th><th>Nội dung</th><th>Hình thức</th><th>Số tiền</th><th>Người ghi</th>{% if can_manage %}<th></th>{% endif %}</tr></thead>
+    <tbody>
+    {% for pay in payments %}<tr class="{% if pay.voided_at %}is-void{% endif %}">
+      <td>{{ pay.created_at|date:'d/m/Y H:i' }}</td>
+      <td>{{ pay.get_kind_display }}{% if pay.reference %}<br><span class="muted">GD {{ pay.reference }}</span>{% endif %}{% if pay.voided_at %}<br><span class="muted">Đã hủy dòng: {{ pay.void_reason }} ({{ pay.voided_by.get_username }})</span>{% endif %}</td>
+      <td>{{ pay.get_method_display }}</td>
+      <td class="amount {% if pay.kind == 'security_refund' or pay.kind == 'refund' %}is-out{% elif pay.kind == 'deduct' %}is-offset{% else %}is-in{% endif %}">{% if pay.kind == 'security_refund' or pay.kind == 'refund' %}−{% elif pay.kind != 'deduct' %}+{% endif %}{{ pay.amount|vnd }}</td>
+      <td>{{ pay.created_by.get_username }}</td>
+      {% if can_manage %}<td>{% if not pay.voided_at %}<details class="rental-void"><summary>Hủy dòng</summary><form method="post" action="{% url 'rental_void_payment' pay.pk %}">{% csrf_token %}<input name="reason" required maxlength="200" placeholder="Lý do (ví dụ ghi nhầm số tiền)"><button class="button secondary small">Hủy dòng này</button></form></details>{% endif %}</td>{% endif %}
+    </tr>{% empty %}<tr><td colspan="6" class="muted">Chưa có tiền vào/ra.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% if charges %}<h3>Phụ thu</h3><ul class="rental-charges">{% for c in charges %}<li>{{ c.get_reason_display }}: <strong>{{ c.amount|vnd }}</strong>{% if c.note %} · {{ c.note }}{% endif %} <span class="muted">({{ c.created_by.get_username }}, {{ c.created_at|date:'d/m/Y H:i' }})</span></li>{% endfor %}</ul>{% endif %}
+  <p class="hint">Dòng tiền không sửa hay xóa được. Ghi nhầm thì quản lý bấm "Hủy dòng" kèm lý do; dòng vẫn hiện để đối chiếu. Tạo đơn bởi {{ booking.created_by.get_username }} lúc {{ booking.created_at|date:'d/m/Y H:i' }}.</p>
+</section>
+{% endblock %}
