@@ -1,8 +1,9 @@
+"""Side menu of the warehouse module (Quản lý kho)."""
+
 from django.urls import reverse
 
 
-def navigation(request, access):
-    route = request.resolver_match.url_name if request.resolver_match else ""
+def warehouse_menu(request, route, access):
     kind = (
         request.resolver_match.kwargs.get("kind", "") if request.resolver_match else ""
     ).upper()
@@ -131,103 +132,4 @@ def navigation(request, access):
             )
         ],
     )
-    from passkeys.services import available as passkeys_available
-
-    group(
-        "QUẢN TRỊ HỆ THỐNG",
-        [
-            {
-                "label": "Đổi mật khẩu",
-                "icon": "lock",
-                "url": reverse("password_change"),
-                "active": route == "password_change",
-            },
-            {
-                "label": "Thiết bị đang đăng nhập",
-                "icon": "shield",
-                "url": reverse("device_sessions"),
-                "active": route == "device_sessions",
-            },
-            {
-                "label": "Đăng nhập bằng Face ID",
-                "icon": "shield",
-                "url": reverse("passkeys_manage"),
-                "active": route == "passkeys_manage",
-            }
-            if passkeys_available()
-            else None,
-            item(
-                "team_view",
-                "Tài khoản & phân quyền" if access["admin"] else "Nhân viên",
-                "users",
-                "team",
-                ("team", "employee_new", "employee_edit"),
-            ),
-            item("admin", "Lưu trữ Google Drive", "file", "drive_settings"),
-            item("admin", "Dung lượng & báo cáo", "grid", "storage_settings"),
-            item("admin", "Nhật ký hoạt động", "history", "activity_log"),
-        ],
-    )
-    return sections
-
-
-def module_navigation(sections, route, access=None, extra=()):
-    """Group existing, permission-filtered links without granting new access."""
-    warehouse = [s for s in sections if s["label"] != "QUẢN TRỊ HỆ THỐNG"]
-    administration = [s for s in sections if s["label"] == "QUẢN TRỊ HỆ THỐNG"]
-    from deviations.navigation import sections as deviation_sections
-
-    deviations = deviation_sections(route, access or {})
-    modules = []
-    for key, label, icon, groups in [
-        ("warehouse", "Quản lý kho", "warehouse", warehouse),
-        ("deviations", "Xử lý sai lệch", "alert", deviations),
-        (
-            "chat",
-            "Nhắn tin",
-            "message",
-            [
-                {
-                    "label": "",
-                    "items": [
-                        {
-                            "label": "Hội thoại của tôi",
-                            "icon": "message",
-                            "url": reverse("chat_home"),
-                            "active": route.startswith("chat_"),
-                        }
-                    ],
-                }
-            ]
-            if (access or {}).get("chat_use")
-            else [],
-        ),
-        # Separate modules that bring their own menu (e.g. rental).
-        *extra,
-        ("processes", "Quy trình", "file", []),
-        ("human_resources", "Quản lý nhân sự", "users", []),
-        ("administration", "Quản trị hệ thống", "settings", administration),
-    ]:
-        if key in ("warehouse", "administration", "chat") and not groups:
-            continue
-        # Owner decision 14/11/2026: modules without business features yet are
-        # shown to Admins only.
-        if key in ("processes", "human_resources") and not (access or {}).get("admin"):
-            continue
-        active = any(i["active"] for g in groups for i in g["items"])
-        modules.append(
-            {
-                "key": key,
-                "label": label,
-                "icon": icon,
-                "sections": groups,
-                "active": active or route == key,
-                "url": reverse(key) if not groups else "",
-            }
-        )
-    if not any(module["active"] for module in modules):
-        for module in modules:
-            if module["key"] == "warehouse":
-                module["active"] = True
-                break
-    return modules
+    return sections or None

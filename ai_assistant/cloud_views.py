@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from inventory.access import has_function, is_admin
+from foundation.permissions import has_function, is_admin
 
 from .cloud_config import (
     MODEL,

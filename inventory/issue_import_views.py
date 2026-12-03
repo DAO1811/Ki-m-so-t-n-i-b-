@@ -16,7 +16,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_http_methods
 from openpyxl import Workbook, load_workbook
 
-from .access import require_function
+from foundation.permissions import require_function
+
 from .forms import IssueImportForm
 from .models import Balance, Document, Line, Product, Warehouse
 from .services import audit_document, capture_lines, validate_document, warehouses_for

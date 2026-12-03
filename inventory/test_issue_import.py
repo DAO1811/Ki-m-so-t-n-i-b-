@@ -65,11 +65,15 @@ class IssueImportTests(TestCase):
 
     def test_navigation_keeps_excel_in_its_business_module(self):
         self.preview()
-        from .access import access_context
-        from .navigation import navigation
+        from foundation.permissions import access_context
+
+        from .navigation import warehouse_menu
 
         response = self.client.get(self.url)
-        sections = navigation(response.wsgi_request, access_context(self.maker))
+        request = response.wsgi_request
+        sections = warehouse_menu(
+            request, request.resolver_match.url_name, access_context(self.maker)
+        )
         self.assertFalse(
             any(
                 item["label"] == "Nhập từ Excel"

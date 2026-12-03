@@ -2,7 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 
-from inventory.access import has_function, is_admin
+from foundation.permissions import has_function, is_admin
 from inventory.hierarchy import approval_level
 
 

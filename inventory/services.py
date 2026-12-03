@@ -124,7 +124,7 @@ def warehouses_for(user):
 
 
 def documents_for(user):
-    from .access import KIND_MODULES, function_codes
+    from foundation.permissions import KIND_MODULES, function_codes
 
     codes = function_codes(user)
     if user.is_superuser:
@@ -147,7 +147,7 @@ def documents_for(user):
 
 
 def can_approve_adjustments(user):
-    from .access import has_function
+    from foundation.permissions import has_function
 
     return has_function(user, "adjustments_approve")
 
@@ -204,7 +204,7 @@ def validate_document(doc):
 
 
 def approval_documents_for(user):
-    from .access import KIND_MODULES, function_codes, is_admin
+    from foundation.permissions import KIND_MODULES, function_codes, is_admin
 
     qs = documents_for(user)
     if is_admin(user):
@@ -249,7 +249,9 @@ def approval_documents_for(user):
 
 
 def approval_block_reason(doc, user):
-    from .access import approval_key, can_view_kind, has_function, is_admin
+    from foundation.permissions import has_function, is_admin
+
+    from .access import approval_key, can_view_kind
     from .hierarchy import approval_level, maker_level
 
     if not user.is_authenticated or not user.is_active:

@@ -12,7 +12,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .access import has_function
+from foundation.permissions import has_function
+
 from .forms import StocktakeCountForm
 from .models import LoanHolding, StocktakeSession
 from .services import can_approve_adjustments, warehouses_for

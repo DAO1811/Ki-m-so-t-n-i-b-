@@ -17,7 +17,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .access import require_function
+from foundation.permissions import require_function
+
 from .excel import normalized_receipt_download, parse_receipt
 from .forms import ReceiptImportForm
 from .models import Document, Line, Product, Warehouse

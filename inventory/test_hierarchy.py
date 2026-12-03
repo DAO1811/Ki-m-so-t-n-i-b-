@@ -10,7 +10,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 from psycopg import sql
 
-from .access import FUNCTION_KEYS
+from foundation.permissions import FUNCTION_KEYS
+
 from .models import (
     Balance,
     CustomField,

@@ -8,7 +8,8 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from .access import has_function, require_function
+from foundation.permissions import has_function, require_function
+
 from .models import Document, Line, Warehouse
 from .services import audit_document, capture_lines, validate_document, warehouses_for
 

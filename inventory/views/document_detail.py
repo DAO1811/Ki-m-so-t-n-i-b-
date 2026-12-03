@@ -6,11 +6,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from ..access import (
-    can_create_kind,
-    has_function,
-    is_admin,
-)
+from foundation.permissions import has_function, is_admin
+
+from ..access import can_create_kind
 from ..services import (
     can_approve,
     close_document,

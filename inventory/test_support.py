@@ -1,6 +1,7 @@
 """Explicit function grants for pre-existing regression fixtures, never production setup."""
 
-from .access import FUNCTION_KEYS, normalize_permissions
+from foundation.permissions import FUNCTION_KEYS, normalize_permissions
+
 from .models import FunctionAccess
 
 OPERATOR = {

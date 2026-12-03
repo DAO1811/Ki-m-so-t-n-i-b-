@@ -1,6 +1,6 @@
 from django.contrib.admin import AdminSite
 
-from inventory.access import is_admin
+from foundation.permissions import is_admin
 
 
 class CompanyAdminSite(AdminSite):

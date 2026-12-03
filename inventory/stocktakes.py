@@ -9,7 +9,8 @@ from django.db import transaction
 from django.db.models import Max, Q
 from django.utils import timezone
 
-from .access import has_function
+from foundation.permissions import has_function
+
 from .models import (
     Balance,
     Document,

@@ -16,7 +16,8 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from .access import has_function, require_function
+from foundation.permissions import has_function, require_function
+
 from .forms import ProductForm
 from .models import CustomField, Product
 from .product_allocation import (

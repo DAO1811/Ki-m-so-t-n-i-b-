@@ -4,7 +4,7 @@ from django.db import connection
 from django.db.models import Q
 from django.http import Http404
 
-from inventory.access import has_function
+from foundation.permissions import has_function
 from inventory.models import FunctionAccess
 
 from .models import Member, Room

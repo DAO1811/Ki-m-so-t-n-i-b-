@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.urls import Resolver404, resolve, reverse
 from django.utils import timezone
 
-from inventory.access import has_function
+from foundation.permissions import has_function
 from inventory.services import documents_for, warehouses_for
 
 from .data import (

@@ -333,7 +333,7 @@ class WorkspaceTests(TestCase):
         self.assertNotEqual(user.password, "1")
         self.assertFalse(user.is_staff)
         self.assertFalse(user.is_superuser)
-        from .access import has_function
+        from foundation.permissions import has_function
 
         self.assertTrue(has_function(user, "receipts_create"))
         self.assertFalse(has_function(user, "issues_create"))

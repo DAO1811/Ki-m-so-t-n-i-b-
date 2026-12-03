@@ -6,7 +6,7 @@ from deviations import access
 from deviations.constants import ActionStatus, CaseStatus
 from deviations.models import Case, Evaluation
 from deviations.workflow import TRANSITIONS
-from inventory.access import is_admin
+from foundation.permissions import is_admin
 
 from .cases import validate_report
 from .common import active_actors, locked_case, reason_required, record, snapshot

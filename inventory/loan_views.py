@@ -8,7 +8,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from .access import has_function
+from foundation.permissions import has_function
+
 from .loan_forms import LoanReturnForm
 from .loan_returns import (
     require_return_access,

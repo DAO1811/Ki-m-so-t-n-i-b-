@@ -9,7 +9,7 @@ from django.test import Client, SimpleTestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from inventory.access import function_codes, normalize_permissions
+from foundation.permissions import function_codes, normalize_permissions
 from inventory.models import Balance, Document, Product, Warehouse
 from inventory.test_support import grant_functions
 

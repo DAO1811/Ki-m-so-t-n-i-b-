@@ -18,7 +18,7 @@ from deviations.form_schema import (
     ROLES,
 )
 from deviations.models import ApprovalDecision, ApprovalRun
-from inventory.access import has_function, is_admin
+from foundation.permissions import has_function, is_admin
 from inventory.hierarchy import approval_level
 
 from . import form_data

@@ -12,7 +12,8 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_http_methods
 
-from .access import require_function
+from foundation.permissions import require_function
+
 from .product_import import (
     build_product_template,
     confirm_product_import,

@@ -10,7 +10,7 @@ from django.db.models import Count, F, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 
-from inventory.access import has_function
+from foundation.permissions import has_function
 from inventory.models import Balance, Product, StocktakeSession
 from inventory.services import approval_block_reason, documents_for
 

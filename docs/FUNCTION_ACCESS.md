@@ -33,7 +33,7 @@ Các nhóm Django cũ được giữ như dữ liệu kế thừa, không quyế
 
 ## Kỹ thuật và kiểm tra
 
-- `FunctionAccess` lưu mã quyền ổn định, người cập nhật, phiên bản và thời điểm. Danh mục ở `inventory/access.py`; menu ở `inventory/navigation.py`; `permission_middleware.py` chặn mặc định các màn hình nghiệp vụ chưa được ánh xạ quyền.
+- `FunctionAccess` lưu mã quyền ổn định, người cập nhật, phiên bản và thời điểm. Danh mục quyền ở `foundation/permissions.py`; mỗi phân hệ khai báo menu và hàm kiểm tra quyền trong `<app>/module.py` (kho: `inventory/navigation.py`, `inventory/guards.py`); `foundation/middleware.py` chặn mặc định các màn hình nghiệp vụ chưa được ánh xạ quyền.
 - Khi thêm phân hệ tương lai, thêm quyền tương ứng và ánh xạ kiểm tra. Admin tự có quyền mới; tài khoản khác không tự nhận quyền mới từ nhóm rộng.
 - Migration mới của đợt này: 0015–0016, kế thừa migration 0008–0014 của hai đợt chưa phát hành trước. Phát hành từ main schema 0007 cần backup và thử nâng cấp toàn chuỗi.
 - [Kết quả kiểm tra đợt quyền](FUNCTION_ACCESS_VALIDATION.md), [quy trình phát hành](RELEASE_PROCESS.md), [đề xuất nhân sự chờ duyệt](HR_COMPANY_PROPOSAL.md).

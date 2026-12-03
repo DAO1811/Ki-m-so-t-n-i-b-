@@ -9,7 +9,8 @@ from django.contrib.auth.models import Group, Permission
 from django.db import DatabaseError, connection
 from django.test import Client, TestCase, override_settings
 
-from .access import FUNCTION_KEYS, has_function
+from foundation.permissions import FUNCTION_KEYS, has_function
+
 from .models import (
     Balance,
     Document,

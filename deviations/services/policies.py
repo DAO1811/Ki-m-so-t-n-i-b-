@@ -2,7 +2,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from deviations.models import PolicyEvent, WorkflowPolicy
-from inventory.access import is_admin
+from foundation.permissions import is_admin
 
 POLICY_FIELDS = (
     "enabled",

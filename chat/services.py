@@ -13,7 +13,7 @@ from django.http import Http404
 from django.utils import timezone
 from PIL import Image, ImageOps
 
-from inventory.access import has_function
+from foundation.permissions import has_function
 from inventory.media import store_file, validate_upload
 
 from . import access

@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from inventory.access import has_function, is_admin
+from foundation.permissions import has_function, is_admin
 from inventory.media import store_file, validate_upload
 from inventory.models import StoredFile
 

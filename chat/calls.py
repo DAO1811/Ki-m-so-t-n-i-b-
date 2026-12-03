@@ -14,7 +14,7 @@ from django.db.models.functions import Cast, Length
 from django.http import Http404
 from django.utils import timezone
 
-from inventory.access import has_function
+from foundation.permissions import has_function
 
 from . import access
 from .models import Call, CallMember, Signal

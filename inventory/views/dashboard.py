@@ -4,9 +4,9 @@ from django.db.models.functions import TruncDate
 from django.shortcuts import render
 from django.utils import timezone
 
+from foundation.permissions import has_function
 from inventory.views.common import date_range, request_balances
 
-from ..access import has_function
 from ..models import (
     LoanHolding,
     Movement,

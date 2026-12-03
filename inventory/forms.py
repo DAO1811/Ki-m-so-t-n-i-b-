@@ -551,7 +551,7 @@ class WarehouseForm(forms.ModelForm):
 
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from .access import is_admin
+        from foundation.permissions import is_admin
 
         if not is_admin(actor):
             for field in ["members", "managers", "issue_approvers"]:
@@ -573,7 +573,7 @@ class WarehouseForm(forms.ModelForm):
 
 
 class EmployeeForm(forms.ModelForm):
-    from .access import FUNCTION_CHOICES
+    from foundation.permissions import FUNCTION_CHOICES
 
     function_permissions = forms.MultipleChoiceField(
         label="Quyền từng chức năng",
@@ -644,7 +644,8 @@ class EmployeeForm(forms.ModelForm):
             "password"
         ].help_text = "Mật khẩu tự chọn, không bắt buộc độ dài hay tổ hợp ký tự. Khi sửa, để trống để giữ mật khẩu hiện tại."
         if self.instance.pk:
-            from .access import function_codes
+            from foundation.permissions import function_codes
+
             from .models import FunctionAccess
 
             access = FunctionAccess.objects.filter(user=self.instance).first()
@@ -696,7 +697,8 @@ class EmployeeForm(forms.ModelForm):
         from django.core.exceptions import PermissionDenied, ValidationError
         from django.db import transaction
 
-        from .access import is_admin, normalize_permissions
+        from foundation.permissions import is_admin, normalize_permissions
+
         from .models import FunctionAccess
 
         if not is_admin(self.actor):

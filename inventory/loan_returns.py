@@ -7,7 +7,8 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from .access import has_function
+from foundation.permissions import has_function
+
 from .models import Document, Line, LoanHolding
 from .services import (
     audit_document,

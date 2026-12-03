@@ -9,7 +9,7 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_safe
 
-from inventory.access import has_function, is_admin
+from foundation.permissions import has_function, is_admin
 from inventory.services import documents_for
 
 from . import access, selectors, storage, template_forms

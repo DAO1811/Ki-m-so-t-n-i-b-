@@ -7,8 +7,9 @@ Cập nhật cấu trúc ngày 21/10/2026. Đây là một ứng dụng Django c
 | Thư mục | Trách nhiệm |
 | --- | --- |
 | `config/` | Cấu hình môi trường, URL gốc, health, WSGI và Django Admin |
-| `core/` | Tài khoản/phân quyền ở giao diện, đổi mật khẩu, xuất CSV an toàn, trang chuẩn bị dùng chung |
-| `inventory/` | Mô hình dữ liệu, giao dịch kho, quyền, Drive, Excel, QR và kiểm kê |
+| `foundation/` | Nền tảng dùng chung: danh mục quyền (`permissions.py`), sổ đăng ký phân hệ (`modules.py`), menu (`navigation.py`), ngữ cảnh giao diện (`context.py`) và middleware chặn quyền (`middleware.py`). Không có model |
+| `core/` | Phân hệ Quản trị hệ thống: tài khoản/phân quyền ở giao diện, đổi mật khẩu, menu quản trị, xuất CSV an toàn, trang chuẩn bị dùng chung |
+| `inventory/` | Mô hình dữ liệu, giao dịch kho, quy tắc quyền màn hình kho (`guards.py`), Drive, Excel, QR và kiểm kê |
 | `workflows/` | App/URL riêng cho Quy trình; hiện chỉ là trang chuẩn bị |
 | `people/` | App/URL riêng cho Nhân sự; hiện chỉ là trang chuẩn bị |
 | `assets/styles/` | Nguồn CSS theo thành phần và nghiệp vụ |
@@ -37,7 +38,23 @@ Cập nhật cấu trúc ngày 21/10/2026. Đây là một ứng dụng Django c
 
 Tất cả model hiện có vẫn thuộc app `inventory`, kể cả `FunctionAccess` hoặc kết nối Drive được dùng chung. Không đổi tên bảng, khóa ngoại, `app_label` hay migration lịch sử trong một lần tổ chức lại mã. `core.views` sử dụng các model/quyền đó qua import rõ ràng. Việc chuyển model sang app khác nếu có sẽ là một thiết kế migration riêng có kiểm thử dữ liệu.
 
-`FunctionAccessMiddleware` áp dụng cho namespace `core`, `inventory`, `workflows`, `people`. Tài khoản thường bị từ chối khi truy cập một route chưa đăng ký quyền; hai route chuẩn bị chỉ cho xem thông báo. Thêm endpoint ở app mới không được tự bỏ kiểm tra quyền. View phải bảo vệ truy cập chưa đăng nhập; nghiệp vụ tiếp tục kiểm tra quyền, cấp duyệt, phạm vi kho và trạng thái chứng từ tại máy chủ.
+## Đóng gói phân hệ (03/12/2026)
+
+Mỗi phân hệ tự mô tả mình trong `<app>/module.py` và gọi `foundation.modules.register(Module(...))`: tên, biểu tượng, thứ tự trên menu, hàm dựng menu, tên trang của các route, tiền tố module view và hàm `guard` kiểm tra quyền. `foundation` tự nạp các tệp này khi khởi động. Menu, tiêu đề trang và middleware chỉ đọc sổ đăng ký, nên thêm hoặc sửa một phân hệ không phải sửa mã của phân hệ khác.
+
+| Phân hệ | Khai báo | Kiểm tra quyền |
+| --- | --- | --- |
+| Quản lý kho | `inventory/module.py` | `inventory/guards.py` |
+| Xử lý sai lệch | `deviations/module.py` | `deviations/access.py` |
+| Nhắn tin | `chat/module.py` | quyền `chat_use` |
+| Cho thuê đồ | `rental/module.py` | tự kiểm tra trong view (`rental/access.py`) |
+| Quy trình, Nhân sự | `workflows/module.py`, `people/module.py` | chỉ Admin |
+| Quản trị hệ thống | `core/module.py`, menu ở `core/navigation.py` | `core/module.py` |
+| Trợ lý AI | `ai_assistant/module.py` (không có menu) | quyền `assistant_use` |
+
+Bảng quyền `FunctionAccess` vẫn nằm ở bảng `inventory_functionaccess`; chỉ mã kiểm tra quyền chuyển sang `foundation`, không đổi dữ liệu.
+
+`FunctionAccessMiddleware` (`foundation/middleware.py`) áp dụng cho mọi phân hệ khai báo `view_prefixes` và `guard`. Tài khoản thường bị từ chối khi truy cập một route mà guard không cho phép; hai route chuẩn bị chỉ Admin xem được. Thêm endpoint ở app mới không được tự bỏ kiểm tra quyền. View phải bảo vệ truy cập chưa đăng nhập; nghiệp vụ tiếp tục kiểm tra quyền, cấp duyệt, phạm vi kho và trạng thái chứng từ tại máy chủ.
 
 Admin dùng toàn bộ chức năng theo yêu cầu chủ dự án. Người duyệt thường phải cao cấp hơn người lập và có quyền phù hợp. Admin tự duyệt phải xác nhận cảnh báo, được ghi lịch sử. Chi tiết hiện hành ở `APPROVAL_HIERARCHY.md`, thay cho mô tả cũ về cấm admin tự duyệt.
 

@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from deviations.form_schema import ANALYSIS_EXTRA, ROLES, structured_data
-from inventory.access import has_function, is_admin
+from foundation.permissions import has_function, is_admin
 
 
 def display_name(user):

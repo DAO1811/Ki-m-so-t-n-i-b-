@@ -4,12 +4,10 @@ from django.db.models import Q
 from django.shortcuts import render
 
 from core.exporting import export_csv
+from foundation.permissions import is_admin
 from inventory.views.common import date_range
 
-from ..access import (
-    can_view_kind,
-    is_admin,
-)
+from ..access import can_view_kind
 from ..models import Document
 from ..services import (
     approval_documents_for,

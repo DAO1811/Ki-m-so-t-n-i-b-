@@ -11,7 +11,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .access import has_function, may_attach
+from foundation.permissions import has_function
+
+from .access import may_attach
 from .forms import ProductPhotoForm, ReceiptAttachmentForm
 from .media import add_product_photo, add_receipt_attachment
 from .models import Balance, Line, Product, ProductPhoto, ReceiptAttachment, StoredFile

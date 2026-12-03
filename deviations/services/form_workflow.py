@@ -5,7 +5,7 @@ from django.utils import timezone
 
 from deviations import access
 from deviations.constants import CaseStatus as S
-from inventory.access import is_admin
+from foundation.permissions import is_admin
 
 from . import approvals, form_data
 from .common import reason_required, record, snapshot
