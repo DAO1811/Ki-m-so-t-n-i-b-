@@ -372,7 +372,9 @@ class StorageReportsTests(TransactionTestCase):
         "system_storage.storage_reports.drive.folder",
         side_effect=["reports-root", "reports-year"],
     )
-    @patch("system_storage.storage_reports.drive.access_token", return_value="test-token")
+    @patch(
+        "system_storage.storage_reports.drive.access_token", return_value="test-token"
+    )
     @patch("system_storage.storage_reports.require_private_folder")
     def test_retry_verifies_existing_without_creating_another_sheet(
         self, private_folder, _token, folder, check
@@ -404,7 +406,9 @@ class StorageReportsTests(TransactionTestCase):
         "system_storage.storage_reports.drive.folder",
         side_effect=["reports-root", "reports-year"],
     )
-    @patch("system_storage.storage_reports.drive.access_token", return_value="test-token")
+    @patch(
+        "system_storage.storage_reports.drive.access_token", return_value="test-token"
+    )
     def test_creation_is_in_connected_folder_never_changes_sharing_and_round_trips(
         self, _token, _folder, _check
     ):

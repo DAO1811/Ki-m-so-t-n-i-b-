@@ -41,29 +41,45 @@ def normalize_phone(raw):
     return digits
 
 
-def find_or_create_customer(user, *, name, phone, id_number="", address=""):
+def find_or_create_customer(
+    user, *, name, phone, id_number="", address="", overwrite=True
+):
+    """Find the customer by phone, or create one.
+
+    overwrite=False (a new booking): only blank details are filled in; details
+    that differ are kept and listed in ``customer.kept_details`` so the clerk
+    can check them, because another person may share the phone number.
+    """
     phone = normalize_phone(phone)
     if len(phone) < 8:
         raise ValidationError("Số điện thoại khách chưa đúng.")
     customer = Customer.objects.filter(phone=phone).first()
     if customer is None:
-        return Customer.objects.create(
+        customer = Customer.objects.create(
             name=name.strip(),
             phone=phone,
             id_number=id_number.strip(),
             address=address.strip(),
             created_by=user,
         )
+        customer.kept_details = []
+        return customer
     changed = False
+    customer.kept_details = []
     for field, value in (
         ("name", name),
         ("id_number", id_number),
         ("address", address),
     ):
         value = (value or "").strip()
-        if value and getattr(customer, field) != value:
-            setattr(customer, field, value)
-            changed = True
+        current = getattr(customer, field)
+        if not value or current == value:
+            continue
+        if current and not overwrite:
+            customer.kept_details.append(field)
+            continue
+        setattr(customer, field, value)
+        changed = True
     if changed:
         customer.save()
     return customer

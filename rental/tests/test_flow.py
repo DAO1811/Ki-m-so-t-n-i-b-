@@ -410,6 +410,29 @@ class ScreensTests(RentalTestCase):
         ):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
 
+    def test_booking_screen_warns_instead_of_renaming_the_customer(self):
+        Customer.objects.create(name="Lan", phone="0901111222", created_by=self.staff)
+        self.client.force_login(self.staff)
+        response = self.client.post(
+            reverse("rental_booking_new"),
+            {
+                "customer_name": "Hùng",
+                "customer_phone": "0901 111 222",
+                "pickup_date": self.today.isoformat(),
+                "return_date": (self.today + timedelta(1)).isoformat(),
+                "deposit_required": "",
+                "lines-TOTAL_FORMS": "1",
+                "lines-INITIAL_FORMS": "0",
+                "lines-MIN_NUM_FORMS": "0",
+                "lines-MAX_NUM_FORMS": "30",
+                "lines-0-item": self.ao_dai.pk,
+                "lines-0-quantity": "1",
+            },
+            follow=True,
+        )
+        self.assertEqual(Customer.objects.get().name, "Lan")
+        self.assertContains(response, "đã có khách Lan")
+
     def test_whole_flow_through_the_screens(self):
         self.client.force_login(self.staff)
         free = self.client.get(
@@ -597,3 +620,21 @@ class HelpersTests(TestCase):
         )
         self.assertEqual(first.pk, again.pk)
         self.assertEqual(Customer.objects.get().name, "Lan Nguyễn")
+
+    def test_new_booking_with_a_known_phone_keeps_the_customers_details(self):
+        user = get_user_model().objects.create_user("y", password="1")
+        services.find_or_create_customer(
+            user, name="Lan", phone="0901 111 222", id_number="001", address=""
+        )
+        other = services.find_or_create_customer(
+            user,
+            name="Hùng",
+            phone="0901111222",
+            id_number="002",
+            address="Q1",
+            overwrite=False,
+        )
+        saved = Customer.objects.get()
+        self.assertEqual((saved.name, saved.id_number), ("Lan", "001"))
+        self.assertEqual(saved.address, "Q1")  # blank details are still filled
+        self.assertEqual(other.kept_details, ["name", "id_number"])

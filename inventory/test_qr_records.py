@@ -451,7 +451,9 @@ class RecordMediaTests(TestCase):
         self.assertEqual(upload_mock.call_args.args[3]["kind"], "product")
 
     @override_settings(PRIVATE_MEDIA_PROVIDER="drive")
-    @patch("system_storage.drive.upload", side_effect=ValidationError("Drive hết quyền"))
+    @patch(
+        "system_storage.drive.upload", side_effect=ValidationError("Drive hết quyền")
+    )
     def test_drive_error_never_falls_back_to_database(self, _upload):
         with self.assertRaises(ValidationError):
             add_product_photo(

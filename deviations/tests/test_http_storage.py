@@ -373,7 +373,9 @@ class ConfigurationAndStorageIntegrationTests(DeviationTestCase):
         for kind, expected in expectations.items():
             with (
                 self.subTest(kind=kind),
-                patch("system_storage.drive.access_token", return_value="fake-test-token"),
+                patch(
+                    "system_storage.drive.access_token", return_value="fake-test-token"
+                ),
                 patch(
                     "system_storage.drive.folder", return_value="fake-subfolder"
                 ) as folders,

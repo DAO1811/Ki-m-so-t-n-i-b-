@@ -232,6 +232,9 @@ def booking_form_page(request, booking=None):
                     phone=data["customer_phone"],
                     id_number=data.get("customer_id_number", ""),
                     address=data.get("customer_address", ""),
+                    # A new booking never rewrites an existing customer; editing
+                    # a booking may still correct its customer's details.
+                    overwrite=booking is not None,
                 )
                 saved = services.save_booking(
                     request.user,
@@ -254,6 +257,14 @@ def booking_form_page(request, booking=None):
                         "Lưu ý: "
                         + availability.describe(problems)
                         + ". Đơn chỉ giữ được đồ khi nhận đủ cọc.",
+                    )
+                if customer.kept_details:
+                    messages.warning(
+                        request,
+                        f"Số {customer.phone} đã có khách {customer.name}"
+                        f"{' · CCCD ' + customer.id_number if customer.id_number else ''}."
+                        " Đơn được gắn với khách này và thông tin cũ được giữ nguyên;"
+                        " nếu cần đổi, vào Khách hàng để sửa.",
                     )
                 messages.success(
                     request,
