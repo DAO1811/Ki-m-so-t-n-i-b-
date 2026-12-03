@@ -104,7 +104,15 @@ def pay(booking, user, kind, amount, method, reference="", note=""):
     )
 
 
+def lock_items(booking):
+    """Lock the booking's items (in pk order, so two clerks cannot deadlock):
+    two bookings competing for the last set cannot both pass the check."""
+    item_ids = booking.lines.values_list("item_id", flat=True)
+    list(Item.objects.select_for_update().filter(pk__in=item_ids).order_by("pk"))
+
+
 def ensure_free(booking):
+    lock_items(booking)
     problems = availability.conflicts(booking)
     if problems:
         raise ValidationError(availability.describe(problems))
@@ -179,12 +187,25 @@ def save_booking(
         )
         for line in lines
     )
-    if booking.status == "reserved":
-        ensure_free(booking)  # the set is held: the new dates must be free too
-    if money.position(booking).rent_paid > booking.rental_total:
+    position = money.position(booking)
+    if position.rent_paid > booking.rental_total:
         raise ValidationError(
             "Khách đã trả nhiều hơn tổng tiền thuê mới; hoàn bớt tiền trước khi giảm giá."
         )
+    # The deposit may have changed with the lines: hold the set only while the
+    # money paid still covers it (same rule as record_deposit/void_payment).
+    covered = booking.pk and position.rent_paid >= booking.deposit_required
+    if booking.status == "reserved" and not covered:
+        booking.status = "pending"
+        booking.save(update_fields=["status"])
+    elif booking.status == "reserved":
+        ensure_free(booking)  # the set is held: the new dates must be free too
+    elif booking.status == "pending" and covered and position.rent_paid > 0:
+        lock_items(booking)
+        if not availability.conflicts(booking):
+            booking.status = "reserved"
+            booking.reserved_at = timezone.now()
+            booking.save(update_fields=["status", "reserved_at"])
     return booking
 
 

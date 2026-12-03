@@ -251,6 +251,28 @@ class MoneyFlowTests(RentalTestCase):
         self.assertFalse(custom.deposit_auto)
         self.assertEqual(custom.deposit_required, 80 * K)
 
+    def test_editing_lines_rechecks_whether_the_paid_deposit_still_holds_the_set(self):
+        booking = self.book()
+        self.reserve(booking)  # 100k of the automatic 100k
+
+        def edit(price):
+            current = Booking.objects.get(pk=booking.pk)
+            return services.save_booking(
+                self.staff,
+                booking=current,
+                customer=current.customer,
+                pickup_date=current.pickup_date,
+                return_date=current.return_date,
+                lines=[self.line(price=price)],
+                revision=current.revision,
+            )
+
+        bigger = edit(400 * K)  # deposit becomes 200k, only 100k paid
+        self.assertEqual((bigger.status, bigger.deposit_required), ("pending", 200 * K))
+        back = edit(200 * K)  # 100k paid covers the 100k deposit again
+        self.assertEqual(back.status, "reserved")
+        self.assertIsNotNone(back.reserved_at)
+
     def test_void_reverts_status_and_never_goes_negative(self):
         booking = self.book()
         self.reserve(booking)
