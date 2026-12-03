@@ -1,0 +1,21 @@
+{% load rental static %}<!doctype html>
+<html lang="vi">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phiếu thuê {{ booking.code }}</title><link rel="stylesheet" href="{% static 'rental/rental.css' %}"></head>
+<body class="rental-print">
+<button class="no-print" onclick="window.print()">In phiếu</button>
+<header><h1>{{ settings_row.shop_name }}</h1><p>{{ settings_row.address }}{% if settings_row.hotline %} · ĐT {{ settings_row.hotline }}{% endif %}</p><h2>PHIẾU THUÊ ĐỒ {{ booking.code }}</h2><p>In lúc {{ printed_at|date:'H:i d/m/Y' }} · Trạng thái: {{ booking.get_status_display }}</p></header>
+<p>Khách: <strong>{{ booking.customer.name }}</strong> · ĐT {{ booking.customer.phone }}{% if booking.customer.id_number %} · CCCD {{ booking.customer.id_number }}{% endif %}{% if booking.customer.address %}<br>Địa chỉ: {{ booking.customer.address }}{% endif %}</p>
+<p>Ngày lấy đồ: <strong>{{ booking.pickup_date|date:'d/m/Y' }}</strong> · Ngày trả đồ: <strong>{{ booking.return_date|date:'d/m/Y' }}</strong></p>
+<table><thead><tr><th>Đồ</th><th>Số bộ</th><th>Giá thuê/bộ</th><th>Tiền thuê</th><th>Thế chân/bộ</th><th>Thế chân</th></tr></thead>
+<tbody>{% for line in lines %}<tr><td>{{ line.item }}</td><td>{{ line.quantity }}</td><td>{{ line.unit_price|vnd }}</td><td>{{ line.rental_amount|vnd }}</td><td>{{ line.unit_security|vnd }}</td><td>{{ line.security_amount|vnd }}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th colspan="3">Tổng</th><th>{{ booking.rental_total|vnd }}</th><th></th><th>{{ booking.security_total|vnd }}</th></tr></tfoot></table>
+<dl class="rental-print-money">
+  <div><dt>Tiền cọc giữ đồ</dt><dd>{{ booking.deposit_required|vnd }}</dd></div>
+  <div><dt>Tiền thuê đã trả</dt><dd>{{ p.rent_paid|vnd }}</dd></div>
+  <div><dt>Tiền thuê còn lại</dt><dd>{{ p.rent_due|vnd }}</dd></div>
+  <div><dt>Tiền thế chân đang giữ</dt><dd>{{ p.security_held|vnd }}</dd></div>
+  {% if p.charges_total %}<div><dt>Phụ thu</dt><dd>{{ p.charges_total|vnd }}</dd></div>{% endif %}
+</dl>
+{% if settings_row.policy %}<p class="rental-print-policy">{{ settings_row.policy|linebreaksbr }}</p>{% endif %}
+<div class="rental-sign"><div>Khách thuê<br><small>(ký, ghi rõ họ tên)</small></div><div>Cửa hàng<br><small>(ký, ghi rõ họ tên)</small></div></div>
+</body></html>

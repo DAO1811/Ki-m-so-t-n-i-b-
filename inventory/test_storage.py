@@ -49,7 +49,8 @@ class StorageProfileTests(SimpleTestCase):
             known_host, "ep-synthetic-pooler.ap-southeast-1.aws.neon.tech"
         )
         self.assertEqual(profile["project_id"], "bold-resonance-26000114")
-        self.assertEqual(profile["limit_bytes"], 1_000_000_000)
+        # Neon's "1 GB" is 1024 MiB (branch_logical_size_limit, checked 01/12/2026).
+        self.assertEqual(profile["limit_bytes"], 1024**3)
         self.assertEqual(profile["limit_label"], "1 GB")
         for host, db in (
             ("localhost", "ep-synthetic.neon.tech"),
@@ -113,14 +114,15 @@ class StorageAccessTests(TestCase):
             CONFIRMED_DATABASE_STORAGE_PROFILE=profile, DATABASE_STORAGE_LIMIT_MB=None
         ):
             audit = measure_storage()
-            self.assertEqual(audit["limit_bytes"], 1_000_000_000)
+            self.assertEqual(audit["limit_bytes"], 1024**3)
             self.assertEqual(audit["limit_scope"], "project")
             self.assertIsNone(audit["remaining_bytes"])
             self.assertIsNone(audit["percent"])
             self.assertIsNone(audit["configured_limit_bytes"])
             response = self.client.get(reverse("storage_settings"))
-            self.assertContains(response, "1 GB")
+            # The quota label is rendered only when PostgreSQL usage is measurable.
             if connection.vendor == "postgresql":
+                self.assertContains(response, "1 GB")
                 self.assertContains(response, "Đã dùng (database này) / Hạn mức dự án")
                 self.assertNotContains(response, "Còn trong ngân sách:")
             with override_settings(DATABASE_STORAGE_LIMIT_MB=256):
@@ -554,3 +556,65 @@ class StorageReportsTests(TransactionTestCase):
                 cursor.execute(
                     sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema))
                 )
+
+    @skipUnless(connection.vendor == "postgresql", "PostgreSQL storage metrics")
+    def test_all_upgrade_snapshots_count_and_battery_shows_quota_use(self):
+        """Owner check 01/12/2026: chat/deviation snapshots were left out and a
+        battery gauge shows how much of the quota is in use."""
+        schema = "dhd_backup_chat_storage_test"
+        with connection.cursor() as cursor:
+            cursor.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+            cursor.execute(
+                sql.SQL(
+                    "CREATE TABLE {}.sample AS SELECT repeat('test',1024) AS data"
+                ).format(sql.Identifier(schema))
+            )
+        try:
+            profile = storage_profile(
+                "kiemsoatnoibolemon.onrender.com", "ep-test.neon.tech"
+            )
+            with override_settings(
+                CONFIRMED_DATABASE_STORAGE_PROFILE=profile,
+                DATABASE_STORAGE_LIMIT_MB=None,
+            ):
+                result = measure_storage()
+                self.assertGreater(result["snapshot_bytes"], 0)
+                self.assertGreaterEqual(result["snapshot_count"], 1)
+                self.assertGreaterEqual(
+                    result["branch_bytes"], result["database_bytes"]
+                )
+                gauge = result["battery"]
+                self.assertEqual(gauge["level"], "ok")
+                self.assertIn(".", gauge["width"])
+                self.assertEqual(gauge["used_bytes"], result["branch_bytes"])
+                self.assertEqual(
+                    gauge["remaining_bytes"], 1024**3 - gauge["used_bytes"]
+                )
+                self.assertEqual(
+                    result["system_bytes"],
+                    result["branch_bytes"] - result["database_bytes"],
+                )
+                # Template databases count too: Neon's logical size has them.
+                self.assertGreaterEqual(result["database_count"], 3)
+                self.client.force_login(self.admin)
+                page = self.client.get(reverse("storage_settings"))
+                self.assertContains(page, 'class="battery"')
+                self.assertContains(page, 'role="meter"')
+                self.assertContains(page, "Dự án trên Neon đang dùng")
+                self.assertContains(page, "Toàn nhánh chính trên Neon")
+        finally:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema))
+                )
+
+    def test_battery_levels(self):
+        from inventory.storage_audit import battery
+
+        self.assertIsNone(battery(None, 100))
+        self.assertIsNone(battery(10, None))
+        self.assertEqual(battery(50, 100)["level"], "ok")
+        self.assertEqual(battery(75, 100)["level"], "warn")
+        self.assertEqual(battery(95, 100)["level"], "high")
+        self.assertEqual(battery(150, 100)["remaining_bytes"], 0)
+        self.assertEqual(battery(1, 1000)["width"], "1.5")

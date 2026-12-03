@@ -1,0 +1,157 @@
+# Nhật ký phiên bản
+
+Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
+
+## v129 – 03/12/2026
+
+Theo yêu cầu của chủ phần mềm: "kiểm tra tính logic và tồn kho quần áo đâu? nhiều chức năng phần này chưa hợp lý và nhìn vô rối". Chỉ thay đổi phân hệ Cho thuê đồ (bảng `rental_*` thêm cột và bảng thẻ kho; chưa có dữ liệu thật). Bản thử từ nay mang nhãn `v130-thu`.
+
+### Sửa logic
+- **Tính bộ trống theo ngày bận nhất**: trước đây cộng dồn mọi đơn trong khoảng ngày nên có lúc báo hết đồ dù vẫn còn bộ (ví dụ 2 bộ, đơn A dùng ngày 10–11, đơn B ngày 14–15: đơn C thuê 10–15 trước bị từ chối, nay nhận được).
+- **Ngày giặt tính từ ngày trả thật**: trước đây trả xong là bộ đồ "trống" ngay; nay bộ trả về nằm ở "chờ giặt" đủ số ngày cài đặt mới cho thuê tiếp. Bộ trả trễ vẫn bị tính đang cho thuê tới khi trả.
+- **Bộ hỏng, bộ mất trừ khỏi kho**: khi nhận lại đồ ghi từng dòng số bộ trả tốt / hỏng / mất; bộ hỏng chuyển "đang sửa" (không cho thuê), bộ mất bị trừ khỏi tổng số bộ, đều ghi thẻ kho. Bộ mất sau khi đã có khách cọc thì cảnh báo "thiếu bộ" và không cho giao đồ thiếu.
+- **Tiền do phần mềm tính**: giao đồ chỉ chọn hình thức thu (tiền thuê còn lại + tiền thế chân tự tính); nhận lại đồ tự trừ phụ thu vào thế chân, tự hoàn phần còn lại hoặc báo khách trả thêm (có thể ghi nợ rồi tất toán sau).
+- **Phí trễ hạn gợi ý**: số ngày trễ × % tiền thuê mỗi ngày (Cài đặt, mặc định 50 %); đền bù mất đồ tự điền bằng tiền thế chân của bộ mất; đều sửa được.
+- Không tạo đơn với ngày lấy đồ trước hôm nay; tiền cọc để trống thì tự tính lại theo % khi sửa đơn đổi đồ/giá.
+
+### Tồn kho quần áo (menu Kho đồ)
+- Mỗi mẫu đồ: tổng bộ, sẵn sàng trong cửa hàng, khách đang thuê, chờ giặt, đang hỏng/sửa, đã giữ cho đơn tới; xem số bộ trống cho khoảng ngày bất kỳ; cảnh báo thiếu bộ.
+- Thẻ kho từng mẫu: lịch sử nhập thêm, hỏng, sửa xong, mất, thanh lý (ai làm, lúc nào, sau đó còn bao nhiêu); lịch thuê từ hôm nay. Số bộ chỉ đổi qua thẻ kho (quản lý), không sửa tay.
+- Form tạo đơn hiện "Còn trống x/y bộ" cho đúng ngày thuê (đỏ khi không đủ).
+
+### Giao diện gọn hơn
+- Trang đơn thuê theo 5 bước (chờ cọc → đã cọc → đang thuê → đã trả → hoàn tất); mỗi lúc chỉ một khung "Việc tiếp theo"; tiền của đơn và khách ở cột bên; sửa/hủy/gửi link gom vào "Thao tác khác".
+- Menu: Hôm nay, Đơn thuê, Kho đồ, Khách thuê (+ Sổ quỹ, Báo cáo, Cài đặt cho quản lý). Trang Hôm nay có thêm tình trạng kho.
+
+## v128 – 02/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 02/12/2026: (1) "làm 1 cái nhật ký để ghi lại người dùng đã làm gì trong phần mềm"; (2) chức năng cho thuê quần áo: khách cọc giữ đồ (có thể online), ngày lấy đồ trả đủ tiền thuê và đặt tiền thế chân theo số bộ, giá thuê/thế chân không cố định, quản lý tiền rõ ràng, có báo cáo, mã nguồn làm riêng để sau này tách thành phần mềm riêng. Có thay đổi database: thêm bảng mới (`activity_log_*`, `rental_*`), không sửa bảng cũ. Nhánh khôi phục Neon: `khoi-phuc-truoc-v128-20261202`. Bản thử từ nay mang nhãn `v129-thu`.
+
+### Nhật ký hoạt động (Quản trị hệ thống → Nhật ký hoạt động, chỉ Admin)
+- Tự ghi: đăng nhập (mật khẩu / khuôn mặt / Face ID), đăng xuất, đăng nhập sai, mọi thao tác thêm/sửa/duyệt/hủy/xóa, tải tệp và xuất dữ liệu; kèm người làm, thời gian, đối tượng (mã phiếu, mã hàng, hồ sơ sai lệch, đơn thuê… bấm mở được), kết quả (thành công / chưa lưu / không thành công / bị chặn vì không có quyền), thiết bị và địa chỉ IP, thông báo phần mềm đã hiện cho người dùng.
+- Không ghi mật khẩu (kể cả gõ nhầm mật khẩu vào ô tên đăng nhập), nội dung tin nhắn, câu hỏi AI, nội dung tệp; không ghi việc chỉ mở trang xem.
+- Nhật ký chỉ được ghi thêm: phần mềm và cả database (trigger) chặn sửa/xóa. Xóa tài khoản nhân viên vẫn giữ lịch sử.
+- Lọc theo người, nhóm thao tác, kết quả, khoảng ngày, tìm chữ; xuất CSV (tối đa 20.000 dòng). Ghi nhật ký lỗi cũng không làm hỏng thao tác của người dùng.
+
+### Cho thuê đồ (phân hệ mới, thư mục riêng `rental/`)
+- Danh mục đồ cho thuê (giá thuê và tiền thế chân gợi ý theo từng bộ, số bộ hiện có); khách thuê tự tạo theo số điện thoại.
+- Đơn thuê: chọn nhiều bộ, sửa giá/thế chân theo thỏa thuận; cọc giữ đồ mặc định 50 % tiền thuê (đổi được); tiền thế chân = thế chân/bộ × số bộ.
+- Cọc online miễn phí: trang riêng cho khách (link gửi qua Zalo/SMS) có mã VietQR tự điền số tiền và nội dung chuyển khoản; khách bấm "Tôi đã chuyển khoản", nhân viên kiểm tra ngân hàng rồi xác nhận. Không dùng cổng thanh toán trả phí.
+- Quy trình: Chờ cọc → Đã cọc (giữ đồ, chống trùng lịch kể cả ngày giặt/chuẩn bị) → Giao đồ (thu đủ tiền thuê còn lại + tiền thế chân) → Nhận lại đồ (phụ thu trễ hạn/hư hỏng/mất đồ trừ vào thế chân, hoàn phần còn lại) → Hoàn tất; hủy đơn trước khi giao (cửa hàng quyết định hoàn bao nhiêu cọc).
+- Sổ quỹ: mọi khoản tiền vào/ra ghi người thu/chi, thời điểm, tiền mặt hay chuyển khoản; không sửa/xóa, ghi nhầm thì quản lý "hủy dòng" kèm lý do (vẫn hiện, gạch ngang); chống bấm 2 lần.
+- Báo cáo tách 3 con số: doanh thu (tiền thuê khi giao đồ + phụ thu + cọc giữ lại khi hủy), tiền thực thu/chi theo hình thức và theo ngày, tiền đang giữ hộ khách (cọc chưa lấy đồ, thế chân phải hoàn, khách còn nợ); đồ cho thuê nhiều nhất; xuất CSV; in phiếu thuê có chữ ký.
+- Quyền: Admin dùng được ngay; nhân viên cần nhóm "Cho thuê đồ – nhân viên" (đơn, thu tiền, giao/nhận đồ) hoặc "Cho thuê đồ – quản lý" (thêm: danh mục đồ, hủy/hoàn tiền, sổ quỹ, báo cáo, cài đặt).
+
+## v127 – 01/12/2026
+
+Theo yêu cầu của chủ phần mềm chiều 01/12/2026: kiểm tra lại báo cáo dung lượng, thêm thanh kiểu pin thể hiện dung lượng đang dùng, báo cáo tổng dung lượng toàn Neon và tổng Neon cho dùng, tính cả dự án catte. Không có thay đổi database; chỉ trang **Quản trị hệ thống → Dung lượng & báo cáo** (chỉ Admin) thay đổi. Bản thử từ nay mang nhãn `v128-thu`.
+
+### Trang Dung lượng & báo cáo lưu trữ
+- **Thanh pin**: phần trăm đã dùng trên hạn mức 1 GB của dự án Neon, kèm "còn trống"; xanh dưới 70 %, vàng từ 70 %, đỏ từ 90 % (có cảnh báo).
+- **Sửa số sai**: "Bản chụp nâng cấp" trước chỉ tính bản chụp của phân hệ kho (1,0 MB); nay tính đủ bản chụp của mọi phân hệ (6 bản, khoảng 3,9 MB trên bản chính).
+- Tính cả các database hệ thống của Neon (postgres, template0, template1, khoảng 23 MB) vì Neon cũng tính phần này: số phần mềm tự đo nay lệch số của Neon khoảng 1 % (44,29 MB so với 44,90 MB ngày 01/12/2026).
+- Hạn mức tính đúng 1.024 MB như Neon đặt cho dự án (giá trị cũ 1.000.000.000 byte sẽ làm phần "còn trống" của thanh pin thấp hơn thực tế khoảng 70 MB). Bản thử cũng hiện thanh pin (dự án `ksnb-thu`, 1 GB).
+- Mục mới **Tổng dung lượng Neon (mọi dự án)**: khi nối khóa Neon (tùy chọn, `NEON_API_KEY` + `NEON_PROJECT_ID`), hiện từng dự án trong tài khoản Neon – kể cả phần mềm khác như catte-royal-online – tổng so với 20 GB, số nhánh/10. Phần mềm chỉ đọc (GET), giữ số 10 phút, không hiện khóa; bản thử luôn bỏ qua khóa Neon (như đã chặn Drive và email thật). Chưa nối khóa thì hiện cách nối. Tệp "Tải báo cáo dung lượng" kèm số của Neon khi có.
+
+## v126 – 01/12/2026
+
+Theo yêu cầu của chủ phần mềm chiều 01/12/2026: "quét 1 lần, không quét bên trái bên phải, chỉ quét trực diện nhưng phải chính xác".
+- Đăng ký và đăng nhập chỉ cần **nhìn thẳng vào camera 1–2 giây** (đăng ký 8 khung, đăng nhập 5 khung). Bỏ bước xoay đầu/quay trái phải và bước nháy màu (dữ liệu thật: nháy màu từ chối oan chủ phần mềm lúc 12:02).
+- So khớp chặt hơn: trung vị ≥ 0,55, thấp nhất ≥ 0,48, phải hơn mọi tài khoản khác ≥ 0,15 (lần quét thật của chủ phần mềm đạt 0,74; người khác trên ảnh thử ≤ 0,31).
+- Chặn ảnh tĩnh đưa vào thay camera. Khóa thiết bị, mật khẩu cho máy mới, khóa sau 5 lần sai, nhật ký giữ nguyên.
+- Khuôn mặt đã đăng ký trước đó dùng tiếp, không phải đăng ký lại.
+
+## v125 – 01/12/2026
+
+Theo yêu cầu của chủ phần mềm đêm 30/11/2026: phần mềm tự nhận diện khuôn mặt bằng camera (đăng ký như Apple, đăng nhập bằng khuôn mặt, rời quá 5 giây phải quét lại, không nhận nhầm), làm mới giao diện đẹp và hiện đại hơn mà không đổi cấu trúc, cập nhật thẳng lên bản chính với toàn quyền, không hỏi lại. Phát hành sáng 01/12/2026 (commit `eb447e3`) sau khi bản thử build và chạy không lỗi; bật quét mặt bằng `FACE_LOGIN_ENABLED=1`, `APP_LOCK_AWAY_SECONDS=5`. Nhánh khôi phục Neon: `khoi-phuc-truoc-v125-20261201`. Bản thử từ nay mang nhãn `v126-thu`.
+
+### Đăng nhập bằng khuôn mặt (phân hệ mới `face_login`, bảng dữ liệu riêng)
+- Lần đầu: mật khẩu rồi **đăng ký khuôn mặt như thiết lập Face ID** (nhìn thẳng, xoay đầu thành vòng tròn), có ô đồng ý lưu đặc trưng khuôn mặt.
+- Từ lần sau trên máy đã đăng ký: chỉ cần nhìn vào camera. Máy mới: mật khẩu + khuôn mặt.
+- Rời phần mềm quá 5 giây hoặc để yên 5 phút: quét khuôn mặt lại (mật khẩu không mở được khi đang bật quét mặt).
+- Chống nhận nhầm/giả mạo: khóa riêng của từng máy (ký mỗi lần quét), ngưỡng so khớp chặt trên nhiều khung hình, phải giống chính chủ hơn mọi tài khoản khác, mỗi khuôn mặt một tài khoản, quay đầu theo hướng ngẫu nhiên + kiểm tra độ sâu 3D (chặn ảnh), nháy màu ngẫu nhiên (chặn video phát lại), sai 5 lần khóa chờ Admin, nhật ký mọi lần quét.
+- Ảnh/video không rời khỏi máy; máy chủ chỉ nhận dãy số đặc trưng (lưu mã hóa AES-GCM) và tự quyết định.
+- Bộ nhận diện miễn phí: YuNet + SFace (OpenCV, giấy phép MIT/Apache-2.0) chạy bằng onnxruntime-web; đối chiếu với OpenCV trên ảnh mẫu: độ giống ≥ 99,9 %.
+- Admin: mở khóa quét mặt, đặt lại khuôn mặt, tạm cho dùng mật khẩu 24 giờ, thu hồi máy, xem nhật ký. Công tắc khẩn cấp `FACE_LOGIN_ENABLED=0`.
+
+### Giao diện mới
+- Phông chữ Be Vietnam Pro (thiết kế cho tiếng Việt, tự lưu trên máy chủ), chữ trong bảng to và rõ hơn.
+- Thẻ bo tròn, bóng đổ nhẹ, thanh trên cùng trong mờ, menu bên có mục đang chọn phát sáng, nút có hiệu ứng nhấn, ô nhập có vòng sáng, dòng bảng sáng khi rê chuột, trang hiện ra mượt. Không đổi màn hình, menu hay các bước nghiệp vụ.
+
+### Khác
+- Tệp tĩnh được nén gzip (bộ nhận diện tải nhanh gấp ~3 lần).
+- Báo cáo chức năng và hướng dẫn sử dụng tổng thể: [docs/HUONG_DAN_SU_DUNG.md](docs/HUONG_DAN_SU_DUNG.md).
+
+## v124 – 24/11/2026
+
+Theo yêu cầu của chủ phần mềm ngày 24/11/2026: "thoát ra khỏi phần mềm thì bắt đăng nhập lại, không cho lưu mật khẩu như các ngân hàng", "làm giống ACB". Áp dụng chỉ đạo ngày 23/11/2026 (hoàn thiện đăng nhập Face ID và cập nhật bản chính, toàn quyền, không cần hỏi lại). Mã lên bản chính lúc 16:23 giờ Việt Nam 24/11/2026 (commit `7fc9a44`, sau khi bản thử khởi động không lỗi); nhãn `v124` hiện trên bản chính từ 09:33 ngày 25/11/2026 (trong khoảng giữa, bản chính vẫn ghi `v123` dù đã chạy mã mới). Không có thay đổi database. Nhánh khôi phục Neon: `khoi-phuc-truoc-v124-20261124`. Bản thử từ nay mang nhãn `v125-thu`.
+
+### Đăng nhập và phiên làm việc kiểu app ngân hàng (giống ACB)
+- Màn hình đăng nhập mới: thiết bị đã dùng hiện "Xin chào, <họ tên>", chỉ hỏi mật khẩu; nút Face ID nằm cạnh nút Đăng nhập và tự hiện Face ID nếu thiết bị đã bật; có "Đăng nhập tài khoản khác" và "Quên mật khẩu? Liên hệ quản trị viên." Thiết bị chỉ nhớ tên tài khoản, không nhớ mật khẩu.
+- Áp dụng cho **mọi tài khoản** (trước đây chỉ phiên Face ID): đóng trình duyệt/app là hết phiên; rời phần mềm quá 1 phút hoặc không thao tác 5 phút thì phải đăng nhập lại bằng Face ID hoặc mật khẩu; nội dung đang nhập dở vẫn giữ. Đang gọi nội bộ thì không khóa.
+- Ô mật khẩu không mời trình duyệt lưu hay tự điền (`autocomplete="off"`).
+- Sai mật khẩu khi đăng nhập lại tính chung luật 5 lần: nhân viên bị khóa tới khi Admin mở.
+- Bật Face ID một chạm ngay trong lời mời sau khi đăng nhập bằng mật khẩu; hướng dẫn iPhone viết lại ("Lưu mã khóa?" → Tiếp tục, không cần vào Cài đặt).
+- Thời gian khóa chỉnh được bằng biến môi trường `APP_LOCK_AWAY_SECONDS`, `APP_LOCK_IDLE_SECONDS`; tắt khẩn cấp bằng `APP_LOCK_ENABLED=0`.
+
+### Sửa lỗi
+- Màn hình khóa trong trang (có từ v123): nhập sai mật khẩu một lần thì nút gửi bị vô hiệu hóa luôn; nay nhập lại được.
+- Mở khóa bằng Face ID không còn bị tính vào hạn mức 5 lần xác nhận mật khẩu mỗi phút; nhiều tab không cùng lúc hỏi Face ID.
+
+## v123 – 23/11/2026
+
+Phát hành theo chỉ đạo của chủ phần mềm ngày 23/11/2026: hoàn thiện phần đang dở và cập nhật bản chính, toàn quyền, không cần hỏi lại; ưu tiên đăng nhập Face ID. Đã lên bản chính (commit `37d9b0a`, 18:59 giờ Việt Nam 23/11/2026) sau khi chạy trên bản thử không lỗi. Nhánh khôi phục Neon: `khoi-phuc-truoc-v123-20261123`. Bản thử từ nay mang nhãn `v124-thu`.
+
+### Đăng nhập bằng Face ID kiểu app ngân hàng
+- Trang đăng nhập có "Đăng nhập bằng Face ID"; Face ID không được thì nhập mật khẩu; "Quên mật khẩu? Liên hệ quản trị viên."
+- Sau khi đăng nhập bằng mật khẩu, iPhone được mời "Bật Face ID" — bật ngay, không phải nhập lại mật khẩu (trong 10 phút).
+- Thiết bị đã bật Face ID: mở phần mềm là Face ID tự hiện ("Xin chào, …"), nhận diện xong vào thẳng; iPhone còn gợi ý tài khoản trên bàn phím.
+- Phiên đăng nhập bằng Face ID tự khóa khi rời phần mềm hoặc không dùng quá 5 phút; mở lại bằng Face ID hoặc mật khẩu, nội dung đang nhập dở vẫn giữ. Phiên đăng nhập bằng mật khẩu không bị ảnh hưởng.
+- Thêm được phần mềm vào Màn hình chính iPhone như một app (biểu tượng KSNB).
+
+
+### Trợ lý AI v2
+- Trò chuyện AI qua Groq Free tự tra cứu dữ liệu trong phần mềm theo đúng quyền của người hỏi: hàng hóa, tồn kho, thẻ kho, phiếu, việc chờ duyệt, kiểm kê, hàng cho mượn, sai lệch, hướng dẫn. Chỉ đọc; không tạo, sửa hay duyệt.
+- Câu trả lời có số liệu kèm đường dẫn tới màn hình nguồn; khi đang tra cứu hiện "Đang tra cứu: …".
+- Ghi nhật ký mỗi lần AI tra cứu (người hỏi, thời điểm, công cụ, số dòng); Admin xem trong Quản trị.
+- Gỡ phần AI chạy trong trình duyệt (Qwen, khoảng 800 MB tải về), kho mã nhẹ đi khoảng 22 MB.
+- Mỗi câu hỏi giữ dưới hạn mức 8.000 token/phút của Groq Free (ngừng tra cứu thêm khi đã dùng nhiều token). Cần Admin dán khóa `GROQ_API_KEY` trên Render thì trò chuyện AI mới chạy.
+
+### Thiết bị đang đăng nhập (mục 4.3)
+- Mỗi người xem các thiết bị đang đăng nhập tài khoản mình, đăng xuất từ xa từng thiết bị hoặc tất cả thiết bị khác.
+- Admin đăng xuất một nhân viên khỏi mọi thiết bị ngay trong trang sửa nhân viên (khi nghỉ việc, mất máy).
+
+### Quy trình và Nhân sự
+- Hai mục chưa có nghiệp vụ chỉ hiện với Admin; nhân viên không còn thấy (câu 12).
+
+## v122 – 15/11/2026
+
+Đã phát hành lên bản chính (commit `ddf4b76`). Chủ phần mềm báo **"Đạt v122-thu, phát hành"** ngày 15/11/2026. Nhánh khôi phục Neon: `khoi-phuc-truoc-v122-20261115`.
+
+- Bản chính hiện số phiên bản đang dùng ở 3 chỗ: dưới tên tài khoản ở menu trái, chân trang mọi màn hình, và trong khung đăng nhập (kể cả trên điện thoại).
+- Bản thử hiện số của bản chính cộng 1 kèm "-thu" (quy tắc chủ phần mềm chốt ngày 15/11/2026).
+
+## v121 – 15/11/2026
+
+Đã phát hành lên bản chính (commit `2de2acb`). Chủ phần mềm báo **"Đạt v121-thu2"** ngày 14/11/2026 sau khi thử trên bản thử. Trước khi phát hành đã tạo nhánh khôi phục Neon `khoi-phuc-truoc-v121-20261115`. Bản trước đó (commit `7eb1e8d`) được gọi là `v120`.
+
+### Bản thử và đánh số phiên bản (Đợt 0)
+
+- Thêm biến `APP_ENVIRONMENT` và `APP_VERSION`. Bản thử hiện dải "BẢN THỬ" trên mọi trang, thêm "[THỬ]" vào tiêu đề tab.
+- Bản thử chặn cứng Google Drive, email và Groq, kể cả khi lỡ khai báo khóa.
+- `/healthz/` trả thêm môi trường và phiên bản; chân trang Admin hiện số phiên bản.
+- Lệnh `seed_staging` nạp dữ liệu và tài khoản thử, chỉ chạy được trên bản thử.
+
+### Sửa lỗi và rủi ro an toàn (Đợt 1)
+
+- Đăng nhập bằng mật khẩu: nhân viên sai 5 lần trong 15 phút thì bị khóa đến khi Admin mở khóa (tài khoản Admin tự mở sau 15 phút); sai 20 lần từ cùng một địa chỉ IP thì tạm khóa IP đó 15 phút. Thông báo giống nhau dù tài khoản có tồn tại hay không. Đăng nhập đúng xóa bộ đếm. Admin thấy biểu tượng ổ khóa kèm số tài khoản chờ mở và mở khóa ngay trong trang Quản trị. Passkey và phiên đang đăng nhập không bị ảnh hưởng. Lệnh dọn: `cleanup_login_throttle`.
+- Không khai báo `DEBUG` thì mặc định tắt chế độ gỡ lỗi (trước đây ngoài Render sẽ tự bật). Dockerfile đặt `DEBUG=0` và khởi động bằng `start.sh` như Render.
+- Gunicorn trên Render chờ tối đa 120 giây mỗi yêu cầu (trước là 30 giây), để nhập Excel lớn và xuất báo cáo không bị cắt.
+- Mật khẩu Admin đầu tiên tạo bằng `bootstrap_admin` cần ít nhất 12 ký tự và không trùng tên tài khoản. Chính sách mật khẩu của nhân viên giữ nguyên.
+- `/healthz/` trả `unknown` khi thiếu mã commit thay cho nhãn cũ.
+- Khung trò chuyện Groq có dòng nhắc không dán dữ liệu khách hàng, giá vốn hay mật khẩu.
+- Sửa bài kiểm thử chập chờn của Trợ lý AI; 2 bài chỉ chạy được trên PostgreSQL được đánh dấu rõ khi chạy SQLite.
+
+## Các phiên bản trước
+
+`v120` là commit `7eb1e8d` (đăng nhập passkey), bản chính trước ngày 15/11/2026. Lịch sử chi tiết các bản trước sẽ được viết lại ở Đợt 2.

@@ -44,15 +44,19 @@ def workspace_context(request):
         return {}
     name = request.resolver_match.url_name if request.resolver_match else ""
     from deviations.navigation import LABELS
+    from rental.navigation import LABELS as RENTAL_LABELS
+    from rental.navigation import modules as rental_modules
 
     labels = {
         **LABELS,
+        **RENTAL_LABELS,
         "chat_home": "Nhắn tin",
         "chat_room": "Cuộc trò chuyện",
         "processes": "Quy trình",
         "human_resources": "Quản lý nhân sự",
         "deviations": "Xử lý sai lệch",
         "password_change": "Đổi mật khẩu",
+        "device_sessions": "Thiết bị đang đăng nhập",
         "dashboard": "Tổng quan",
         "documents": "Quản lý phiếu",
         "document_new": "Lập phiếu",
@@ -76,6 +80,7 @@ def workspace_context(request):
         "stocktake_report": "Biên bản kiểm kê",
         "drive_settings": "Google Drive",
         "storage_settings": "Dung lượng & báo cáo",
+        "activity_log": "Nhật ký hoạt động",
         "approvals": "Duyệt phiếu",
         "warehouse_list": "Kho hàng",
         "warehouse_edit": "Sửa kho",
@@ -96,7 +101,9 @@ def workspace_context(request):
 
     access = access_context(request.user)
     sections = navigation(request, access)
-    modules = module_navigation(sections, name, access)
+    modules = module_navigation(
+        sections, name, access, extra=rental_modules(request.user, name)
+    )
     current_module = next((m for m in modules if m["active"]), None)
     return {
         "navigation_modules": modules,

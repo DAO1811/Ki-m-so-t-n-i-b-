@@ -4,13 +4,15 @@ from pathlib import Path
 
 import dj_database_url
 
+from .environment import STAGING, app_environment, app_version
 from .storage_profiles import storage_profile
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DEBUG = (
-    os.environ.get("DEBUG", "0" if os.environ.get("RENDER_EXTERNAL_HOSTNAME") else "1")
-    == "1"
-)
+APP_ENVIRONMENT = app_environment()
+APP_VERSION = app_version()
+# Fail safe: debug mode only when explicitly requested (development and CI set
+# DEBUG=1). A missing variable never exposes debug pages or default secrets.
+DEBUG = os.environ.get("DEBUG", "0") == "1"
 SECRET_KEY = os.environ.get(
     "SECRET_KEY", "local-development-only-change-before-deployment"
 )
@@ -48,6 +50,11 @@ INSTALLED_APPS = [
     "chat.apps.ChatConfig",
     "ai_assistant.apps.AIAssistantConfig",
     "passkeys.apps.PasskeysConfig",
+    "login_guard.apps.LoginGuardConfig",
+    "device_sessions.apps.DeviceSessionsConfig",
+    "face_login.apps.FaceLoginConfig",
+    "activity_log.apps.ActivityLogConfig",
+    "rental.apps.RentalConfig",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -56,7 +63,12 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Records what signed-in users do (owner request 02/12/2026).
+    "activity_log.middleware.ActivityLogMiddleware",
     "passkeys.middleware.PasskeySessionMiddleware",
+    "passkeys.middleware.AppLockMiddleware",
+    "face_login.middleware.FaceGateMiddleware",
+    "device_sessions.middleware.DeviceSessionMiddleware",
     "inventory.permission_middleware.FunctionAccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -74,6 +86,9 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "inventory.workspace.workspace_context",
                 "passkeys.context.passkey_context",
+                "config.context.environment_context",
+                "login_guard.context.lockout_context",
+                "face_login.context.face_context",
             ]
         },
     }
@@ -93,6 +108,12 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Gzip copies of static files at collectstatic (WhiteNoise serves them when the
+# browser accepts gzip): the face sign-in runtime and models load ~3x faster.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
 STATICFILES_DIRS = [BASE_DIR / "static"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Development database-file cap; production files are stored on Google Drive.
@@ -109,8 +130,41 @@ GOOGLE_CLOUD_PROJECT_NUMBER = os.environ.get("GOOGLE_CLOUD_PROJECT_NUMBER", "")
 GOOGLE_DRIVE_EXPECTED_FOLDER_ID = os.environ.get(
     "GOOGLE_DRIVE_EXPECTED_FOLDER_ID", "1ZR6b7rB5KJOh9LjSkoVIcFqEKHp5o0Mp"
 )
+if APP_ENVIRONMENT == STAGING:
+    # Staging is isolated by construction: files stay in its own test database
+    # and Google credentials are discarded even if they were set by mistake.
+    PRIVATE_MEDIA_PROVIDER = "database"
+    GOOGLE_DRIVE_CLIENT_ID = GOOGLE_DRIVE_CLIENT_SECRET = ""
+    GOOGLE_PICKER_API_KEY = GOOGLE_CLOUD_PROJECT_NUMBER = ""
+    EMAIL_BACKEND = "config.mail.StagingBlockedEmailBackend"
+# Owner opt-in to test Trợ lý AI v2 on staging with a staging-only Groq key.
+STAGING_ALLOW_GROQ = (
+    APP_ENVIRONMENT == STAGING and os.environ.get("STAGING_ALLOW_GROQ") == "1"
+)
 INVENTORY_COMPANY_NAME = os.environ.get("INVENTORY_COMPANY_NAME", "DHD")
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
+# Password-login lockout (login_guard). Render's proxy appends the client IP to
+# X-Forwarded-For, so one trusted hop there; elsewhere REMOTE_ADDR is used.
+LOGIN_USER_MAX_FAILURES = 5
+LOGIN_IP_MAX_FAILURES = 20
+LOGIN_WINDOW_SECONDS = 15 * 60
+LOGIN_LOCK_SECONDS = 15 * 60
+LOGIN_TRUSTED_PROXY_HOPS = int(
+    os.environ.get("LOGIN_TRUSTED_PROXY_HOPS", "1" if render_hostname else "0")
+)
+# Bank-style sessions (owner requests 24/11/2026, "giống app ACB"): closing the
+# browser or the home-screen app ends the session, and leaving the app or not
+# touching it asks for Face ID or the password again (passkeys app lock).
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_AGE = 12 * 60 * 60
+APP_LOCK_ENABLED = os.environ.get("APP_LOCK_ENABLED", "1") == "1"
+APP_LOCK_AWAY_SECONDS = int(os.environ.get("APP_LOCK_AWAY_SECONDS", "60"))
+APP_LOCK_IDLE_SECONDS = int(os.environ.get("APP_LOCK_IDLE_SECONDS", "300"))
+APP_LOCK_SERVER_GAP_SECONDS = int(os.environ.get("APP_LOCK_SERVER_GAP_SECONDS", "120"))
+# Face sign-in with the software's own camera recognition (owner request
+# 30/11/2026). FACE_LOGIN_ENABLED=0 switches it off at once (emergency switch).
+FACE_LOGIN_ENABLED = os.environ.get("FACE_LOGIN_ENABLED", "0") == "1"
+FACE_TEMPLATE_KEY = os.environ.get("FACE_TEMPLATE_KEY", "")
 LOGIN_URL = "/login/"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "/login/"
@@ -124,6 +178,12 @@ if not DEBUG:
 
 # Optional, confirmed per-database budget in MiB. Leave unset if the cloud quota
 # covers multiple databases/branches; provider usage remains the source of truth.
+# Neon API (free, read only) for the whole-project / whole-account storage on
+# the storage page (owner request 01/12/2026). Both empty: the page says how.
+NEON_API_KEY = os.environ.get("NEON_API_KEY", "")
+NEON_PROJECT_ID = os.environ.get("NEON_PROJECT_ID", "")
+if APP_ENVIRONMENT == STAGING:
+    NEON_API_KEY = ""  # staging never reads the company's Neon account
 DATABASE_STORAGE_LIMIT_MB = os.environ.get("DATABASE_STORAGE_LIMIT_MB") or None
 if DATABASE_STORAGE_LIMIT_MB is not None:
     if (

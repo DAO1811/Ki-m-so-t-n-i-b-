@@ -5,12 +5,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>
-      {% block title %}{{ page_name|default:'Quản lý kho' }} · DHD KSNB{% endblock %}
+      {% if is_staging %}[THỬ] {% endif %}{% block title %}{{ page_name|default:'Quản lý kho' }} · DHD KSNB{% endblock %}
     </title>
-    <link rel="stylesheet" href="{% static 'app.css' %}">
+    {% include 'includes/app_head.html' %}
+    <link rel="stylesheet" href="{% static 'app.css' %}">{% include 'includes/staging_head.html' %}
     <script src="{% static 'workspace.js' %}" defer></script>
   </head>
-  <body>
+  <body{% if is_staging %} class="is-staging"{% endif %}>{% include 'includes/staging_banner.html' %}
     <aside class="sidebar" id="sidebar">
       <a class="brand" href="{% url 'dashboard' %}"><span class="brand-symbol">{% icon 'warehouse' %}</span><span>DHD KSNB<small>DHD · KIỂM SOÁT NỘI BỘ</small></span></a>
       <nav aria-label="Điều hướng chính">
@@ -39,7 +40,7 @@
           {% else %}
             Không gian làm việc
           {% endif %}
-        </small></span>
+        </small><small class="sidebar-version">Phiên bản {{ app_version }}</small></span>
         <form method="post" action="{% url 'logout' %}">
           {% csrf_token %}
           <button class="icon-button" aria-label="Đăng xuất">{% icon 'logout' %}</button>
@@ -58,6 +59,7 @@
         </div>
         <div class="topbar-actions">
           {% if access.chat_use %}<a class="icon-button chat-notify-link" href="{% url 'chat_home' %}" aria-label="Tin nhắn nội bộ">{% icon 'message' %}<span class="chat-badge" id="chat-global-unread" hidden></span></a>{% endif %}
+          {% if locked_login_count %}<a class="icon-button chat-notify-link" href="/admin/login_guard/loginthrottle/?admin_unlock_required__exact=1" aria-label="{{ locked_login_count }} tài khoản bị khóa đăng nhập, chờ Admin mở khóa" title="{{ locked_login_count }} tài khoản bị khóa đăng nhập, chờ Admin mở khóa">{% icon 'lock' %}<span class="chat-badge">{{ locked_login_count }}</span></a>{% endif %}
           {% if access.any_approve %}<a class="icon-button" href="{% url 'approvals' %}" aria-label="Phiếu chờ duyệt">{% icon 'bell' %}</a>{% endif %}
           <button class="icon-button" id="refresh-page" aria-label="Làm mới dữ liệu">{% icon 'refresh' %}</button>
           {% if access.warehouse_scope and current_module.key == "warehouse" %}<form method="post"
@@ -89,9 +91,24 @@
             <button class="message-dismiss" aria-label="Đóng thông báo">×</button>
           </div>
         {% endfor %}
+        {% if passkey_offer and request.resolver_match.url_name != 'passkeys_manage' %}
+          <div class="pk-offer" id="pk-offer" role="region" aria-label="Bật Face ID" data-pk-offer data-pk-username="{{ request.user.get_username }}" data-pk-account="{{ request.user.get_full_name|default:request.user.get_username }}" hidden>
+            {% icon 'faceid' %}
+            <div><strong data-pk-offer-title>Đăng nhập nhanh bằng Face ID?</strong><span>Bật một lần trên thiết bị này. Lần sau mở phần mềm chỉ cần nhìn vào màn hình, không cần nhập mật khẩu.</span></div>
+            <input type="hidden" name="password" value="">
+            <input type="hidden" name="label" value="">
+            <button type="button" class="button" data-pk-offer-enable><span data-pk-label>Bật Face ID</span></button>
+            <button type="button" class="button secondary" data-pk-offer-dismiss>Để sau</button>
+            <p data-pk-status class="pk-status" role="alert" hidden></p>
+            <a class="pk-offer-more" href="{% url 'passkeys_manage' %}" data-pk-offer-more hidden>Mở trang cài đặt Face ID</a>
+          </div>
+          <link rel="stylesheet" href="{% static 'passkeys.css' %}">
+          <script src="{% static 'passkeys-offer.js' %}" defer></script>
+          {% if not app_lock_active %}<script src="{% static 'passkeys.js' %}" defer></script>{% endif %}
+        {% endif %}
         {% block content %}{% endblock %}
         <footer>
-          <span>DHD · Kiểm soát nội bộ</span>{% if current_module.key == "warehouse" %}<span class="footer-safe">{% icon 'shield' %} Theo dõi rõ ràng · Không cho phép âm tồn</span>{% endif %}
+          <span>DHD · Kiểm soát nội bộ · <span data-app-version>Phiên bản {{ app_version }}</span></span>{% if current_module.key == "warehouse" %}<span class="footer-safe">{% icon 'shield' %} Theo dõi rõ ràng · Không cho phép âm tồn</span>{% endif %}
         </footer>
       </div>
     </main>
@@ -101,5 +118,24 @@
     {% endif %}
     {% if access.assistant_use %}{% include 'ai_assistant/widget.html' %}{% endif %}
     {% block scripts %}{% endblock %}
+    {% if app_lock_active %}
+      {# Bank-app style lock (every account): leaving the app or not touching it asks to sign in again; unsaved work stays under the lock screen. #}
+      <div class="auth-page app-lock" id="app-lock" data-lock-away="{{ app_lock_away }}" data-lock-idle="{{ app_lock_idle }}" data-idle-minutes="{{ app_lock_idle_minutes }}" data-account="{{ request.user.get_username }}" data-account-name="{{ app_lock_name }}" hidden>
+        <header class="auth-header">
+          <div class="auth-brand"><span class="auth-brand-symbol">{% icon 'warehouse' %}</span><span>DHD<span class="auth-brand-divider"></span>KSNB</span></div>
+        </header>
+        <main class="auth-main auth-unlock">
+          {% if face_required %}{% include 'face_login/includes/lock_card.html' %}{% else %}{% include 'passkeys/includes/unlock_card.html' with mode='inline' %}{% endif %}
+        </main>
+      </div>
+      <link rel="stylesheet" href="{% static 'login.css' %}">
+      <link rel="stylesheet" href="{% static 'passkeys.css' %}">
+      <script src="{% static 'login.js' %}" defer></script>
+      <script src="{% static 'passkeys.js' %}" defer></script>
+      <script src="{% static 'app-lock.js' %}" defer></script>
+      {% if face_required %}<link rel="stylesheet" href="{% static 'face/face.css' %}">
+      <div class="face-flash" data-face-flash hidden></div>
+      <script type="module">import { mountAll } from "{% static 'face/scan.js' %}"; mountAll();</script>{% endif %}
+    {% endif %}
   </body>
 </html>

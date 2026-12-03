@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div><h1>{% icon 'file' %}Đơn thuê</h1><p>Tìm theo mã đơn, tên hoặc số điện thoại khách.</p></div>
+  <div class="heading-actions"><a class="button" href="{% url 'rental_booking_new' %}">{% icon 'plus' %}Tạo đơn thuê</a></div>
+</div>
+<div class="tabs">
+  <a class="{% if not request.GET.status %}active{% endif %}" href="{% url 'rental_bookings' %}">Tất cả</a>{% for value, label in statuses %}<a class="{% if request.GET.status == value %}active{% endif %}" href="?status={{ value }}">{{ label }}</a>{% endfor %}
+</div>
+<form class="filters">
+  <div class="search-box">{% icon 'search' %}<input name="q" value="{{ request.GET.q }}" placeholder="TH-000123, tên, số điện thoại…" aria-label="Tìm đơn"></div>
+  <input type="hidden" name="status" value="{{ request.GET.status }}">
+  <input type="date" name="from" value="{{ request.GET.from }}" aria-label="Lấy đồ từ ngày">
+  <input type="date" name="to" value="{{ request.GET.to }}" aria-label="Đến ngày">
+  <button class="button secondary">Lọc</button>
+  <button name="export" value="1" class="button secondary">Xuất CSV</button>
+</form>
+<section class="panel"><div class="table-scroll"><table>
+<thead><tr><th>Đơn</th><th>Khách</th><th>Lấy đồ</th><th>Trả đồ</th><th>Tiền thuê</th><th>Thế chân</th><th>Trạng thái</th></tr></thead>
+<tbody>
+{% for booking in page_obj %}<tr>
+<td><a href="{% url 'rental_booking_detail' booking.pk %}"><strong>{{ booking.code }}</strong></a></td>
+<td>{{ booking.customer.name }}<br><span class="muted">{{ booking.customer.phone }}</span></td>
+<td>{{ booking.pickup_date|date:'d/m/Y' }}</td>
+<td>{{ booking.return_date|date:'d/m/Y' }}{% if booking.status == 'out' and booking.return_date < today %} <span class="rental-status st-late">Quá hạn</span>{% endif %}</td>
+<td>{{ booking.rental_total|vnd }}</td>
+<td>{{ booking.security_total|vnd }}</td>
+<td>{% include 'rental/_status.html' %}</td>
+</tr>{% empty %}<tr><td colspan="7" class="muted">Chưa có đơn thuê.</td></tr>{% endfor %}
+</tbody></table></div>{% include 'pagination.html' %}</section>
+{% endblock %}

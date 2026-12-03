@@ -1,0 +1,38 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div><h1>{% icon 'box' %}Kho đồ cho thuê</h1><p>Mỗi mẫu đồ có bao nhiêu bộ, đang ở đâu. Bấm vào tên đồ để xem lịch thuê và thẻ kho.</p></div>
+  {% if can_manage %}<div class="heading-actions"><a class="button" href="{% url 'rental_item_new' %}">{% icon 'plus' %}Thêm đồ</a></div>{% endif %}
+</div>
+{% for row in shortages %}<p class="notice warning">Thiếu {{ row.shortage.1 }} bộ <strong>{{ row.item.code }} · {{ row.item.name }}</strong> cho các đơn đã cọc ngày {{ row.shortage.0|date:'d/m/Y' }} (do bộ hỏng/mất). Đổi đồ khác hoặc báo khách.</p>{% endfor %}
+<div class="rental-kpis">
+  <div><strong>{{ totals.total }}</strong><span>Tổng bộ đang có</span></div>
+  <div class="is-good"><strong>{{ totals.ready }}</strong><span>Sẵn sàng trong cửa hàng</span></div>
+  <div><strong>{{ totals.out }}</strong><span>Khách đang thuê</span></div>
+  <div><strong>{{ totals.washing }}</strong><span>Chờ giặt / ủi</span></div>
+  <div class="{% if totals.broken %}is-warn{% endif %}"><strong>{{ totals.broken }}</strong><span>Đang hỏng / sửa</span></div>
+</div>
+<form class="filters">
+  <div class="search-box">{% icon 'search' %}<input name="q" value="{{ request.GET.q }}" placeholder="Mã, tên, loại đồ" aria-label="Tìm đồ"></div>
+  <label class="rental-inline">Xem bộ trống từ <input type="date" name="from" value="{{ request.GET.from }}"></label>
+  <label class="rental-inline">đến <input type="date" name="to" value="{{ request.GET.to }}"></label>
+  <button class="button secondary">Xem</button>
+</form>
+<section class="panel"><div class="table-scroll"><table class="rental-stock">
+<thead><tr><th>Đồ</th><th>Giá thuê · thế chân</th><th>Tổng</th><th>Sẵn sàng</th><th>Đang thuê</th><th>Chờ giặt</th><th>Hỏng</th><th>Đã giữ cho đơn tới</th>{% if span %}<th>Trống {{ span.0|date:'d/m' }}–{{ span.1|date:'d/m' }}</th>{% endif %}</tr></thead>
+<tbody>{% for row in rows %}<tr class="{% if not row.item.active %}is-void{% endif %}">
+<td><a href="{% url 'rental_item_detail' row.item.pk %}"><strong>{{ row.item.code }}</strong> · {{ row.item.name }}</a>{% if row.item.size or row.item.color %}<br><span class="muted">{{ row.item.size }} {{ row.item.color }}</span>{% endif %}{% if not row.item.active %} <span class="muted">(ngừng cho thuê)</span>{% endif %}</td>
+<td>{{ row.item.rental_price|vnd }}<br><span class="muted">{{ row.item.security_deposit|vnd }}/bộ</span></td>
+<td><strong>{{ row.total }}</strong></td>
+<td class="{% if row.ready %}is-good{% endif %}">{{ row.ready }}</td>
+<td>{{ row.out }}</td>
+<td>{{ row.washing }}</td>
+<td class="{% if row.broken %}is-warn{% endif %}">{{ row.broken }}</td>
+<td>{{ row.promised }}</td>
+{% if span %}<td><strong class="{% if row.free_span %}is-good{% else %}is-bad{% endif %}">{{ row.free_span }}</strong></td>{% endif %}
+</tr>{% empty %}<tr><td colspan="9" class="muted">Chưa có đồ cho thuê.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<p class="hint">Sẵn sàng = tổng − đang thuê − chờ giặt − hỏng. "Đã giữ" là bộ khách đã cọc, vẫn nằm trong cửa hàng tới ngày lấy. Bộ trả về cần {{ washing_days }} ngày giặt/ủi trước khi cho thuê tiếp. Số bộ chỉ thay đổi qua thẻ kho (nhập thêm, hỏng, sửa xong, mất, thanh lý).</p>
+{% endblock %}

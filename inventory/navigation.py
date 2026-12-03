@@ -143,7 +143,13 @@ def navigation(request, access):
                 "active": route == "password_change",
             },
             {
-                "label": "Face ID / Windows Hello",
+                "label": "Thiết bị đang đăng nhập",
+                "icon": "shield",
+                "url": reverse("device_sessions"),
+                "active": route == "device_sessions",
+            },
+            {
+                "label": "Đăng nhập bằng Face ID",
                 "icon": "shield",
                 "url": reverse("passkeys_manage"),
                 "active": route == "passkeys_manage",
@@ -159,12 +165,13 @@ def navigation(request, access):
             ),
             item("admin", "Lưu trữ Google Drive", "file", "drive_settings"),
             item("admin", "Dung lượng & báo cáo", "grid", "storage_settings"),
+            item("admin", "Nhật ký hoạt động", "history", "activity_log"),
         ],
     )
     return sections
 
 
-def module_navigation(sections, route, access=None):
+def module_navigation(sections, route, access=None, extra=()):
     """Group existing, permission-filtered links without granting new access."""
     warehouse = [s for s in sections if s["label"] != "QUẢN TRỊ HỆ THỐNG"]
     administration = [s for s in sections if s["label"] == "QUẢN TRỊ HỆ THỐNG"]
@@ -195,11 +202,17 @@ def module_navigation(sections, route, access=None):
             if (access or {}).get("chat_use")
             else [],
         ),
+        # Separate modules that bring their own menu (e.g. rental).
+        *extra,
         ("processes", "Quy trình", "file", []),
         ("human_resources", "Quản lý nhân sự", "users", []),
         ("administration", "Quản trị hệ thống", "settings", administration),
     ]:
         if key in ("warehouse", "administration", "chat") and not groups:
+            continue
+        # Owner decision 14/11/2026: modules without business features yet are
+        # shown to Admins only.
+        if key in ("processes", "human_resources") and not (access or {}).get("admin"):
             continue
         active = any(i["active"] for g in groups for i in g["items"])
         modules.append(

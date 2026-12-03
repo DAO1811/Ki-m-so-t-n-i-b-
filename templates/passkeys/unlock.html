@@ -1,0 +1,27 @@
+{% load static ui %}
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#0d1015">
+    <title>{% if is_staging %}[THỬ] {% endif %}Đăng nhập lại · DHD KSNB</title>
+    {% include 'includes/app_head.html' %}
+    <link rel="stylesheet" href="{% static 'app.css' %}">
+    <link rel="stylesheet" href="{% static 'login.css' %}">
+    <link rel="stylesheet" href="{% static 'passkeys.css' %}">{% include 'includes/staging_head.html' %}
+    <script src="{% static 'login.js' %}" defer></script>
+    <script src="{% static 'passkeys.js' %}" defer></script>
+  </head>
+  <body class="auth-page{% if is_staging %} is-staging{% endif %}">{% include 'includes/staging_banner.html' %}
+    <div class="auth-atmosphere" aria-hidden="true"></div>
+    <header class="auth-header">
+      <div class="auth-brand"><span class="auth-brand-symbol">{% icon 'warehouse' %}</span><span>DHD<span class="auth-brand-divider"></span>KSNB</span></div>
+      <span class="auth-header-caption">KIỂM SOÁT NỘI BỘ</span>
+    </header>
+    <main class="auth-main auth-unlock" id="login-content">
+      {% include 'passkeys/includes/unlock_card.html' with mode='page' %}
+      <p class="auth-version">Phiên bản {{ app_version }}</p>
+    </main>
+  </body>
+</html>

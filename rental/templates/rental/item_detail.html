@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% load ui rental %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div><a class="back-link" href="{% url 'rental_items' %}">← Kho đồ</a><h1>{% icon 'box' %}{{ item.code }} · {{ item.name }}</h1><p>{% if item.category %}{{ item.category }} · {% endif %}{% if item.size %}Size {{ item.size }} · {% endif %}{% if item.color %}{{ item.color }} · {% endif %}Giá thuê {{ item.rental_price|vnd }} · thế chân {{ item.security_deposit|vnd }}/bộ{% if not item.active %} · <strong>ngừng cho thuê</strong>{% endif %}</p></div>
+  {% if can_manage %}<div class="heading-actions"><a class="button secondary" href="{% url 'rental_item_edit' item.pk %}">{% icon 'edit' %}Sửa thông tin</a></div>{% endif %}
+</div>
+{% if row.shortage %}<p class="notice warning">Thiếu {{ row.shortage.1 }} bộ cho các đơn đã cọc ngày {{ row.shortage.0|date:'d/m/Y' }}.</p>{% endif %}
+<div class="rental-kpis">
+  <div><strong>{{ row.total }}</strong><span>Tổng bộ</span></div>
+  <div class="is-good"><strong>{{ row.ready }}</strong><span>Sẵn sàng</span></div>
+  <div><strong>{{ row.out }}</strong><span>Khách đang thuê</span></div>
+  <div><strong>{{ row.washing }}</strong><span>Chờ giặt</span></div>
+  <div class="{% if row.broken %}is-warn{% endif %}"><strong>{{ row.broken }}</strong><span>Hỏng / sửa</span></div>
+  <div><strong>{{ row.promised }}</strong><span>Đã giữ cho đơn tới</span></div>
+</div>
+<div class="rental-layout">
+<div class="rental-main">
+<section class="panel"><div class="panel-title"><h2>Lịch sử dụng từ hôm nay</h2></div><div class="table-scroll"><table>
+<thead><tr><th>Từ ngày</th><th>Đến ngày (gồm giặt)</th><th>Số bộ</th><th>Đơn</th><th>Tình trạng</th></tr></thead>
+<tbody>{% for first, last, sets, booking in upcoming %}<tr><td>{{ first|date:'d/m/Y' }}</td><td>{{ last|date:'d/m/Y' }}</td><td>{{ sets }}</td><td><a href="{% url 'rental_booking_detail' booking.pk %}">{{ booking.code }}</a> · {{ booking.customer.name }}</td><td>{% if booking.status == 'reserved' %}Đã cọc, chờ lấy{% elif booking.status == 'out' %}Khách đang thuê{% else %}Chờ giặt{% endif %}</td></tr>{% empty %}<tr><td colspan="5" class="muted">Không có lịch nào, đồ đang rảnh.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<section class="panel"><div class="panel-title"><h2>Thẻ kho</h2></div><div class="table-scroll"><table>
+<thead><tr><th>Thời điểm</th><th>Việc</th><th>Số bộ</th><th>Sau đó</th><th>Ghi chú</th><th>Người ghi</th></tr></thead>
+<tbody>{% for m in moves %}<tr><td>{{ m.created_at|date:'d/m/Y H:i' }}</td><td>{{ m.get_kind_display }}</td><td>{{ m.quantity }}</td><td>{{ m.total_after }} bộ{% if m.damaged_after %} ({{ m.damaged_after }} hỏng){% endif %}</td><td>{{ m.note }}{% if m.booking %} · <a href="{% url 'rental_booking_detail' m.booking_id %}">{{ m.booking.code }}</a>{% endif %}</td><td>{{ m.created_by.get_username }}</td></tr>{% empty %}<tr><td colspan="6" class="muted">Chưa có.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+</div>
+<aside class="rental-side">
+{% if can_manage %}<section class="panel"><div class="panel-title"><h2>Điều chỉnh kho</h2></div>
+<form method="post" action="{% url 'rental_stock_adjust' item.pk %}" class="rental-form">{% csrf_token %}
+  <label>{{ form.kind.label }}{{ form.kind }}</label>
+  <label>{{ form.quantity.label }}{{ form.quantity }}</label>
+  <label class="wide">{{ form.note.label }}{{ form.note }}</label>
+  <button class="button">Ghi thẻ kho</button>
+</form>
+<p class="hint">Khách trả hỏng/mất thì phần mềm tự ghi khi nhận lại đồ. Ở đây dùng cho: mua thêm bộ mới, phát hiện hỏng tại cửa hàng, sửa xong, mất tại cửa hàng, thanh lý bộ hỏng.</p>
+</section>{% endif %}
+</aside>
+</div>
+{% endblock %}

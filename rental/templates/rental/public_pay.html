@@ -1,0 +1,44 @@
+{% load rental static %}<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow">
+<title>Đặt cọc {{ booking.code }} · {{ settings_row.shop_name }}</title>
+<link rel="stylesheet" href="{% static 'rental/rental.css' %}">
+</head>
+<body class="rental-public">
+<main class="rental-card">
+  <header><h1>{{ settings_row.shop_name }}</h1>{% if settings_row.hotline %}<p>Điện thoại: <a href="tel:{{ settings_row.hotline }}">{{ settings_row.hotline }}</a></p>{% endif %}{% if settings_row.address %}<p>{{ settings_row.address }}</p>{% endif %}</header>
+  <section>
+    <h2>Đơn thuê {{ booking.code }}</h2>
+    <p>Khách: <strong>{{ who }}</strong></p>
+    <p>Lấy đồ <strong>{{ booking.pickup_date|date:'d/m/Y' }}</strong> · trả đồ <strong>{{ booking.return_date|date:'d/m/Y' }}</strong></p>
+    <ul class="rental-public-lines">{% for line in lines %}<li>{{ line.item.name }}{% if line.item.size %} (size {{ line.item.size }}){% endif %} × {{ line.quantity }} bộ <span>{{ line.rental_amount|vnd }}</span></li>{% endfor %}</ul>
+    <dl>
+      <div><dt>Tổng tiền thuê</dt><dd>{{ booking.rental_total|vnd }}</dd></div>
+      <div><dt>Tiền cọc giữ đồ</dt><dd>{{ booking.deposit_required|vnd }}</dd></div>
+      <div><dt>Đã nhận</dt><dd>{{ p.rent_paid|vnd }}</dd></div>
+      <div><dt>Trả nốt khi lấy đồ</dt><dd>{% if booking.status == 'pending' %}{{ p.rent_after_deposit|vnd }}{% else %}{{ p.rent_due|vnd }}{% endif %}</dd></div>
+      <div><dt>Tiền thế chân khi lấy đồ (hoàn lại khi trả đủ đồ)</dt><dd>{{ booking.security_total|vnd }}</dd></div>
+    </dl>
+  </section>
+  {% if booking.status == 'pending' %}
+    <section class="rental-pay">
+      <h2>Chuyển khoản {{ p.deposit_due|vnd }} để giữ đồ</h2>
+      {% if qr %}<div class="rental-qr">{{ qr|safe }}</div><p>Mở app ngân hàng → Quét mã QR. App tự điền số tiền và nội dung.</p>{% endif %}
+      {% if settings_row.online_ready %}<dl>
+        <div><dt>Ngân hàng</dt><dd>{{ bank }}</dd></div>
+        <div><dt>Số tài khoản</dt><dd>{{ settings_row.bank_account }}</dd></div>
+        <div><dt>Chủ tài khoản</dt><dd>{{ settings_row.account_name }}</dd></div>
+        <div><dt>Số tiền</dt><dd>{{ p.deposit_due|vnd }}</dd></div>
+        <div><dt>Nội dung chuyển khoản</dt><dd><strong>{{ booking.transfer_note }}</strong></dd></div>
+      </dl>
+      {% if request.GET.bao or booking.customer_reported_paid_at %}<p class="rental-ok">Cửa hàng đã nhận được thông báo của bạn và sẽ xác nhận khi tiền vào tài khoản.</p>{% else %}<form method="post" action="{% url 'rental_public_paid' booking.public_token %}">{% csrf_token %}<button>Tôi đã chuyển khoản</button></form>{% endif %}
+      {% else %}<p>Vui lòng liên hệ cửa hàng để đặt cọc.</p>{% endif %}
+    </section>
+  {% elif booking.status == 'reserved' %}<p class="rental-ok">Đã nhận cọc. Cửa hàng giữ đồ cho bạn đến ngày {{ booking.pickup_date|date:'d/m/Y' }}.</p>
+  {% elif booking.status == 'cancelled' %}<p class="rental-warn">Đơn đã hủy.</p>
+  {% else %}<p class="rental-ok">{{ booking.get_status_display }}.</p>{% endif %}
+  {% if settings_row.policy %}<section class="rental-policy"><h3>Điều khoản</h3><p>{{ settings_row.policy|linebreaksbr }}</p></section>{% endif %}
+</main>
+</body>
+</html>

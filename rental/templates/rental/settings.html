@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading"><div><h1>{% icon 'settings' %}Cài đặt cho thuê</h1><p>Thông tin cửa hàng, tài khoản nhận cọc online (VietQR, miễn phí) và mức cọc mặc định.</p></div></div>
+<form method="post">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="panel form-panel"><div class="panel-title"><h2>Cửa hàng</h2></div><div class="form-grid">
+    <div class="field">{{ form.shop_name.label_tag }}{{ form.shop_name }}{{ form.shop_name.errors }}</div>
+    <div class="field">{{ form.hotline.label_tag }}{{ form.hotline }}{{ form.hotline.errors }}</div>
+    <div class="field full-width">{{ form.address.label_tag }}{{ form.address }}{{ form.address.errors }}</div>
+  </div></section>
+  <section class="panel form-panel"><div class="panel-title"><h2>Tài khoản nhận cọc online</h2></div><div class="form-grid">
+    <div class="field">{{ form.bank_choice.label_tag }}{{ form.bank_choice }}</div>
+    <div class="field">{{ form.bank_bin.label_tag }}{{ form.bank_bin }}{{ form.bank_bin.errors }}<small class="muted">Chỉ cần khi chọn "Ngân hàng khác".</small></div>
+    <div class="field">{{ form.bank_account.label_tag }}{{ form.bank_account }}{{ form.bank_account.errors }}</div>
+    <div class="field">{{ form.account_name.label_tag }}{{ form.account_name }}{{ form.account_name.errors }}<small class="muted">Viết không dấu, đúng như trên ngân hàng.</small></div>
+  </div>
+  {% if preview %}<div class="rental-preview"><div class="rental-qr">{{ preview|safe }}</div><p><strong>Quét thử mã này bằng app ngân hàng</strong> (1.000 đ, nội dung KIEM TRA QR): app phải hiện đúng {{ bank }} – {{ settings_row.bank_account }} – {{ settings_row.account_name }}. Không cần chuyển thật.</p></div>{% endif %}
+  </section>
+  <section class="panel form-panel"><div class="panel-title"><h2>Quy định</h2></div><div class="form-grid">
+    <div class="field">{{ form.deposit_percent.label_tag }}{{ form.deposit_percent }}{{ form.deposit_percent.errors }}</div>
+    <div class="field">{{ form.prepare_days.label_tag }}{{ form.prepare_days }}{{ form.prepare_days.errors }}</div>
+    <div class="field">{{ form.late_fee_percent.label_tag }}{{ form.late_fee_percent }}{{ form.late_fee_percent.errors }}</div>
+    <div class="field full-width">{{ form.policy.label_tag }}{{ form.policy }}{{ form.policy.errors }}</div>
+  </div></section>
+  <div class="form-actions"><button class="button">Lưu cài đặt</button></div>
+</form>
+<p class="hint">Phần mềm không tự trừ tiền hay kết nối cổng thanh toán (không mất phí). Khách quét QR chuyển khoản vào tài khoản trên; nhân viên kiểm tra ngân hàng rồi bấm "Xác nhận đã nhận cọc".</p>
+{% endblock %}

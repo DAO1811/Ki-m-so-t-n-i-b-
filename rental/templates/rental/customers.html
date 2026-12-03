@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading"><div><h1>{% icon 'users' %}Khách thuê</h1><p>Khách được tạo tự động khi lập đơn (theo số điện thoại).</p></div></div>
+<form class="filters"><div class="search-box">{% icon 'search' %}<input name="q" value="{{ request.GET.q }}" placeholder="Tên hoặc số điện thoại" aria-label="Tìm khách"></div><button class="button secondary">Tìm</button></form>
+<section class="panel"><div class="table-scroll"><table>
+<thead><tr><th>Khách</th><th>Điện thoại</th><th>CCCD</th><th>Số đơn</th><th></th></tr></thead>
+<tbody>{% for c in page_obj %}<tr><td><strong>{{ c.name }}</strong>{% if c.note %}<br><span class="muted">{{ c.note }}</span>{% endif %}</td><td>{{ c.phone }}</td><td>{{ c.id_number|default:'—' }}</td><td><a href="{% url 'rental_bookings' %}?customer={{ c.pk }}">{{ c.count }} đơn</a></td><td><a class="text-link" href="{% url 'rental_customer_edit' c.pk %}">Sửa</a></td></tr>{% empty %}<tr><td colspan="5" class="muted">Chưa có khách.</td></tr>{% endfor %}</tbody>
+</table></div>{% include 'pagination.html' %}</section>
+{% endblock %}

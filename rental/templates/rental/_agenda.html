@@ -1,0 +1,12 @@
+{% load rental %}
+<div class="table-scroll"><table>
+<thead><tr><th>Đơn</th><th>Khách</th><th>Ngày lấy → trả</th><th>Trạng thái</th><th>Còn phải thu</th></tr></thead>
+<tbody>
+{% for booking, p in rows %}<tr>
+<td><a href="{% url 'rental_booking_detail' booking.pk %}"><strong>{{ booking.code }}</strong></a></td>
+<td>{{ booking.customer.name }}<br><span class="muted">{{ booking.customer.phone }}</span></td>
+<td>{{ booking.pickup_date|date:'d/m' }} → {{ booking.return_date|date:'d/m/Y' }}</td>
+<td>{% include 'rental/_status.html' %}</td>
+<td>{% if booking.status == 'pending' %}Cọc {{ p.deposit_due|vnd }}{% elif booking.status == 'reserved' %}{{ p.rent_due|vnd }} + thế chân {{ p.security_due|vnd }}{% else %}{{ p.rent_due|add:p.charges_due|vnd }}{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="5" class="muted">Không có đơn nào.</td></tr>{% endfor %}
+</tbody></table></div>

@@ -5,14 +5,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="theme-color" content="#0d1015">
-    <title>Đăng nhập · DHD KSNB</title>
+    <title>{% if is_staging %}[THỬ] {% endif %}Đăng nhập · DHD KSNB</title>
+    {% include 'includes/app_head.html' %}
     <link rel="stylesheet" href="{% static 'app.css' %}">
-    <link rel="stylesheet" href="{% static 'login.css' %}">
+    <link rel="stylesheet" href="{% static 'login.css' %}">{% include 'includes/staging_head.html' %}
     <script src="{% static 'login.js' %}" defer></script>
-    {% if passkeys_available %}<link rel="stylesheet" href="{% static 'passkeys.css' %}">
+    {% if passkeys_available and not face_login_enabled %}<link rel="stylesheet" href="{% static 'passkeys.css' %}">
     <script src="{% static 'passkeys.js' %}" defer></script>{% endif %}
+    {% if face_login_enabled %}<link rel="stylesheet" href="{% static 'passkeys.css' %}">
+    <link rel="stylesheet" href="{% static 'face/face.css' %}">
+    <script type="module" src="{% static 'face/login-page.js' %}"></script>{% endif %}
   </head>
-  <body class="auth-page">
+  <body class="auth-page{% if is_staging %} is-staging{% endif %}">{% include 'includes/staging_banner.html' %}
     <div class="auth-atmosphere" aria-hidden="true"></div>
     <header class="auth-header">
       <div class="auth-brand"><span class="auth-brand-symbol">{% icon 'warehouse' %}</span><span>DHD<span class="auth-brand-divider"></span>KSNB</span></div>
@@ -54,16 +58,30 @@
 
       </section>
       <main class="auth-main" id="login-content">
-        <div class="auth-card">
+        <div class="auth-card bank-card" data-bank-login>
           <div class="auth-card-topline"><span class="auth-card-line"></span>{% icon 'shield' %}</div>
-          <h1>Đăng nhập</h1>
-          <p class="auth-description">Truy cập hệ thống kiểm soát nội bộ.</p>
-        <form method="post" class="auth-form">
+          {# Bank-app style: a device that signed in before greets the account and asks only for Face ID or the password. #}
+          <div class="bank-hello" data-bank-hello hidden>
+            <div class="bank-avatar" data-bank-avatar aria-hidden="true"></div>
+            <p class="bank-hello-text">Xin chào,</p>
+            <h1 class="bank-name" data-bank-name></h1>
+          </div>
+          <div data-bank-default>
+            <h1>Đăng nhập</h1>
+            <p class="auth-description">Truy cập hệ thống kiểm soát nội bộ.</p>
+          </div>
+          {% if face_login_enabled %}
+          <div class="face-login" data-face-login hidden>
+            {% include 'face_login/includes/scanner.html' with mode='login' title='Đăng nhập bằng khuôn mặt' hint='Nhìn vào camera' start_label='Quét khuôn mặt' %}
+            <button type="button" class="auth-link" data-face-use-password>Dùng mật khẩu</button>
+          </div>
+          {% endif %}
+        <form method="post" class="auth-form" autocomplete="off">
           {% csrf_token %}
           {% if form.non_field_errors %}
             <div class="auth-error" role="alert">{% icon 'alert' %}<div>{{ form.non_field_errors }}</div></div>
           {% endif %}
-          <div class="auth-field">
+          <div class="auth-field" data-bank-username>
             <label for="{{ form.username.id_for_label }}">Tên đăng nhập</label>
             <div class="auth-input">{% icon 'users' %}{{ form.username }}</div>
             {{ form.username.errors }}
@@ -79,24 +97,27 @@
             {{ form.password.errors }}
           </div>
           <input type="hidden" name="next" value="{{ next }}">
-          <button class="button auth-submit" type="submit"><span>Đăng nhập</span>{% icon 'arrow' %}</button>
+          <div class="bank-actions">
+            <button class="button auth-submit" type="submit"><span>Đăng nhập</span>{% icon 'arrow' %}</button>
+            {% if passkeys_available and not face_login_enabled %}<button type="button" id="passkey-login" class="bank-faceid" data-pk-login-button aria-label="Đăng nhập bằng Face ID" title="Đăng nhập bằng Face ID" hidden>{% icon 'faceid' %}<span class="sr-only" data-pk-label>Đăng nhập bằng Face ID</span></button>{% endif %}
+          </div>
         </form>
-          {% if passkeys_available %}
-          <section class="pk-login" aria-label="Đăng nhập bằng passkey">
-            <div class="pk-divider"><span>hoặc</span></div>
-            <button type="button" id="passkey-login" class="pk-button pk-login-button" hidden>
-              {% icon 'shield' %}<span><strong data-pk-label>Đăng nhập bằng passkey</strong><small>Face ID · Windows Hello · vân tay / PIN</small></span>
-            </button>
-            <p class="pk-note">Dùng passkey đã liên kết với tài khoản trên thiết bị của bạn. Cách xác minh do thiết bị quyết định.</p>
-            <p id="passkey-support" class="pk-note" hidden></p>
-            <p id="passkey-status" class="pk-status" role="alert" hidden></p>
-            <noscript><p class="pk-note">Bật JavaScript để dùng passkey. Bạn vẫn có thể đăng nhập bằng mật khẩu ở trên.</p></noscript>
-          </section>
+          {% if face_login_enabled %}
+          <p class="face-note" data-face-note>Đăng nhập bằng khuôn mặt: lần đầu trên mỗi máy, nhập mật khẩu rồi quét khuôn mặt; từ lần sau chỉ cần nhìn vào camera.</p>
+          {% elif passkeys_available %}
+          <div class="pk-login" data-pk-login>
+            <p id="passkey-support" data-pk-support class="pk-note" hidden></p>
+            <p id="passkey-status" data-pk-status class="pk-status" role="alert" hidden></p>
+            <noscript><p class="pk-note">Cần bật JavaScript để dùng Face ID. Bạn vẫn đăng nhập bằng mật khẩu ở trên.</p></noscript>
+          </div>
           {% endif %}
-          <p class="auth-help">Cần hỗ trợ? <span>Liên hệ quản trị viên.</span></p>
+          <div class="bank-links"><button type="button" class="auth-link" data-bank-other hidden>Đăng nhập tài khoản khác</button></div>
+          <p class="auth-help">Quên mật khẩu? <span>Liên hệ quản trị viên.</span></p>
+          <p class="auth-version">Phiên bản {{ app_version }}</p>
         </div>
       </main>
     </div>
-    <footer class="auth-footer"><span>DHD · KIỂM SOÁT NỘI BỘ</span><span>Hệ thống quản trị nội bộ</span></footer>
+    {% if face_login_enabled %}<div class="face-flash" data-face-flash hidden></div>{% endif %}
+    <footer class="auth-footer"><span>DHD · KIỂM SOÁT NỘI BỘ</span><span>Hệ thống quản trị nội bộ · <span data-app-version>Phiên bản {{ app_version }}</span></span></footer>
   </body>
 </html>

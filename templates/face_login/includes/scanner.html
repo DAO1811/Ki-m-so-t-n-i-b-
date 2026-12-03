@@ -1,0 +1,14 @@
+{% load ui %}{# Camera circle of the face sign-in (static/face/scan.js). #}
+<div class="face-scan" data-face-scan data-face-mode="{{ mode }}" data-face-account="{{ request.user.get_username }}" data-face-next="{{ next }}" data-face-inline="{% if inline %}1{% else %}0{% endif %}" data-face-auto="{% if auto %}1{% else %}0{% endif %}">
+  <div class="face-stage">
+    <svg class="face-ring" data-face-ring viewBox="0 0 220 220" aria-hidden="true"></svg>
+    <div class="face-window"><video class="face-video" playsinline muted autoplay></video><span class="face-idle">{% icon 'faceid' %}</span></div>
+    <span class="face-arrow" data-face-arrow aria-hidden="true"></span>
+  </div>
+  <p class="face-title" data-face-title>{{ title }}</p>
+  <p class="face-hint" data-face-hint>{{ hint }}</p>
+  <div class="face-progress" data-face-progress hidden><span></span></div>
+  <p class="pk-status" data-face-status role="alert" hidden></p>
+  {% if mode == 'enroll' %}<label class="face-consent"><input type="checkbox" data-face-consent> <span>{{ consent_text }}</span></label>{% endif %}
+  <button type="button" class="button auth-submit face-start" data-face-start><span>{{ start_label }}</span>{% icon 'faceid' %}</button>
+</div>

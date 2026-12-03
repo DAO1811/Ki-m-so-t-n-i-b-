@@ -1,0 +1,52 @@
+{% load static ui %}
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#0d1015">
+    <title>{% if is_staging %}[THỬ] {% endif %}{% if mode == 'enroll' %}Đăng ký khuôn mặt{% else %}Quét khuôn mặt{% endif %} · DHD KSNB</title>
+    {% include 'includes/app_head.html' %}
+    <link rel="stylesheet" href="{% static 'app.css' %}">
+    <link rel="stylesheet" href="{% static 'login.css' %}">
+    <link rel="stylesheet" href="{% static 'passkeys.css' %}">
+    <link rel="stylesheet" href="{% static 'face/face.css' %}">{% include 'includes/staging_head.html' %}
+    <script src="{% static 'login.js' %}" defer></script>
+    <script type="module">import { mountAll } from "{% static 'face/scan.js' %}"; mountAll();</script>
+  </head>
+  <body class="auth-page{% if is_staging %} is-staging{% endif %}">{% include 'includes/staging_banner.html' %}
+    <div class="auth-atmosphere" aria-hidden="true"></div>
+    <header class="auth-header">
+      <div class="auth-brand"><span class="auth-brand-symbol">{% icon 'warehouse' %}</span><span>DHD<span class="auth-brand-divider"></span>KSNB</span></div>
+      <span class="auth-header-caption">KIỂM SOÁT NỘI BỘ</span>
+    </header>
+    <main class="auth-main auth-unlock" id="login-content">
+      <div class="auth-card bank-card face-card" data-face-mode="{{ mode }}">
+        {% csrf_token %}
+        <div class="bank-hello">
+          <div class="bank-avatar" aria-hidden="true">{{ face_initial }}</div>
+          <p class="bank-hello-text">Xin chào,</p>
+          <h1 class="bank-name">{{ face_name }}</h1>
+        </div>
+        {% if locked %}
+          <p class="bank-notice">{{ lock_message }}</p>
+        {% elif mode == 'enroll' %}
+          <p class="bank-notice">Đăng ký khuôn mặt một lần, giống thiết lập Face ID. Từ lần sau chỉ cần nhìn vào camera để đăng nhập.</p>
+          {% include 'face_login/includes/scanner.html' with mode='enroll' title='Đăng ký khuôn mặt' hint='Tích ô đồng ý rồi bấm Bắt đầu' start_label='Bắt đầu đăng ký' %}
+        {% else %}
+          <p class="bank-notice">Quét khuôn mặt để tiếp tục.</p>
+          {% include 'face_login/includes/scanner.html' with mode='verify' auto=True title='Quét khuôn mặt' hint='Nhìn vào camera' start_label='Quét khuôn mặt' %}
+        {% endif %}
+        <div class="bank-links">
+          <form method="post" action="{% url 'logout' %}" data-bank-other-form>
+            {% csrf_token %}
+            <button type="submit" class="auth-link">Đăng nhập tài khoản khác</button>
+          </form>
+        </div>
+        <p class="auth-help">Không quét được? <span>Liên hệ quản trị viên.</span></p>
+      </div>
+      <p class="auth-version">Phiên bản {{ app_version }}</p>
+    </main>
+    <div class="face-flash" data-face-flash hidden></div>
+  </body>
+</html>

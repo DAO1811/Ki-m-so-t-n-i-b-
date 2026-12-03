@@ -3,9 +3,10 @@
 import base64
 import hmac
 import json
+import re
 import secrets
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -26,12 +27,22 @@ from .models import (
 
 TTL = 120
 MAX_CREDENTIALS = 10
+# Within this many seconds after a password sign-in in the same session, Face ID
+# can be turned on without re-typing the password (owner request 23/11/2026).
+RECENT_PASSWORD_LOGIN = 600
+FALLBACK = "Hãy đăng nhập bằng mật khẩu. Quên mật khẩu, liên hệ quản trị viên."
+# Bank-app style lock for every signed-in session (owner requests 23-24/11/2026):
+# leaving the app or leaving it untouched asks for Face ID or the password again.
+# Defaults; settings APP_LOCK_*_SECONDS override them (see lock_timing).
+APP_LOCK_AWAY = 60  # page hidden / app left this long
+APP_LOCK_IDLE = 300  # page open but untouched this long
+APP_LOCK_SERVER_GAP = 120  # no request at all this long (app closed, phone away)
 
 
 class PasskeyError(Exception):
     def __init__(
         self,
-        message="Không thể xác thực passkey. Hãy thử lại hoặc dùng mật khẩu.",
+        message="Chưa xác thực được bằng Face ID. " + FALLBACK,
         status=400,
     ):
         super().__init__(message)
@@ -58,7 +69,7 @@ def configuration():
         )
     ):
         raise PasskeyError(
-            "Passkey chưa được cấu hình cho địa chỉ website này. Bạn vẫn có thể đăng nhập bằng mật khẩu.",
+            "Đăng nhập bằng Face ID chưa dùng được trên địa chỉ này. " + FALLBACK,
             503,
         )
     return rp, origin.rstrip("/")
@@ -109,7 +120,11 @@ def bump(scope, identifier, limit, seconds=60):
 def guard(request, kind, user=None):
     rp, origin = configuration()
     if request.get_host().lower() != urlsplit(origin).netloc.lower():
-        raise PasskeyError("Hãy mở đúng địa chỉ website đã đăng ký passkey.", 400)
+        raise PasskeyError(
+            "Hãy mở đúng địa chỉ phần mềm (kiemsoatnoibolemon.onrender.com). "
+            + FALLBACK,
+            400,
+        )
     # REMOTE_ADDR is trusted by the server; arbitrary forwarded headers are not.
     bump("ip", request.META.get("REMOTE_ADDR", "unknown"), 180)
     binding = session_binding(request)
@@ -126,7 +141,9 @@ def prune():
 
 
 def new_ceremony(request, kind, *, user=None, payload=None):
-    rp, origin, binding = guard(request, kind, user)
+    # Only turning Face ID on confirms a password; the unlock ceremony is bound
+    # to the account but limited per session and IP, not by password attempts.
+    rp, origin, binding = guard(request, kind, user if kind == "register" else None)
     prune()
     # Replace only ceremonies of the same purpose in this browser session.
     Ceremony.objects.filter(
@@ -224,6 +241,18 @@ def inspect_credential(credential):
     return credential_id
 
 
+def mark_password_login(request):
+    request.session["password_login_at"] = int(timezone.now().timestamp())
+
+
+def recent_password_login(request):
+    """True for 10 minutes after a password sign-in in this exact session."""
+    stamp = request.session.get("password_login_at")
+    if type(stamp) is not int or not request.user.is_authenticated:
+        return False
+    return 0 <= timezone.now().timestamp() - stamp <= RECENT_PASSWORD_LOGIN
+
+
 def register_options(request, password, label):
     from webauthn import generate_registration_options, options_to_json
     from webauthn.helpers.structs import (
@@ -237,10 +266,15 @@ def register_options(request, password, label):
     ceremony = new_ceremony(
         request, "register", user=request.user, payload={"label": label}
     )
-    if not check_password(password, request.user.password):
+    if not (
+        (password and check_password(password, request.user.password))
+        or (not password and recent_password_login(request))
+    ):
         ceremony.used_at = timezone.now()
         ceremony.save(update_fields=["used_at"])
-        raise PasskeyError("Mật khẩu xác nhận chưa đúng.")
+        raise PasskeyError(
+            "Mật khẩu xác nhận chưa đúng. Quên mật khẩu, liên hệ quản trị viên."
+        )
     with transaction.atomic():
         user = get_user_model().objects.select_for_update().get(pk=request.user.pk)
         if not user.is_active or not hmac.compare_digest(
@@ -252,7 +286,8 @@ def register_options(request, password, label):
         )
         if len(credentials) >= MAX_CREDENTIALS:
             raise PasskeyError(
-                "Bạn đã có tối đa 10 passkey. Thu hồi passkey cũ trước khi thêm."
+                "Tài khoản đã bật Face ID trên tối đa 10 thiết bị. "
+                "Gỡ một thiết bị cũ trước khi thêm."
             )
         identity, _ = PasskeyIdentity.objects.get_or_create(user=user)
         options = generate_registration_options(
@@ -307,7 +342,7 @@ def register_finish(request, raw_id, credential):
             PasskeyCredential.objects.filter(user=user, revoked_at__isnull=True).count()
             >= MAX_CREDENTIALS
         ):
-            raise PasskeyError("Bạn đã có tối đa 10 passkey.")
+            raise PasskeyError("Tài khoản đã bật Face ID trên tối đa 10 thiết bị.")
         PasskeyCredential.objects.create(
             user=user,
             credential_id=bytes_to_base64url(result.credential_id),
@@ -420,6 +455,185 @@ def login_finish(request, raw_id, credential):
     return ceremony.payload["next"]
 
 
+def face_scan_required(user):
+    """With the software's face sign-in on, only a face scan unlocks."""
+    from face_login.services import required
+
+    return required(user)
+
+
+def app_lock_applies(request):
+    """Every signed-in session uses the bank-style lock (APP_LOCK_ENABLED)."""
+    return request.user.is_authenticated and getattr(settings, "APP_LOCK_ENABLED", True)
+
+
+def lock_timing():
+    """(away, idle, server gap) in seconds, with floors that keep the app usable."""
+    away = max(5, int(getattr(settings, "APP_LOCK_AWAY_SECONDS", APP_LOCK_AWAY)))
+    idle = max(60, int(getattr(settings, "APP_LOCK_IDLE_SECONDS", APP_LOCK_IDLE)))
+    gap = max(
+        90,
+        away,
+        int(getattr(settings, "APP_LOCK_SERVER_GAP_SECONDS", APP_LOCK_SERVER_GAP)),
+    )
+    return away, idle, gap
+
+
+def identity(user):
+    """Name and avatar letter shown on the bank-style sign-in screens."""
+    name = (user.get_full_name() or user.get_username()).strip()
+    # Vietnamese given name is the last word ("Đào Hữu Đạo" -> "Đ").
+    words = re.findall(r"[^\W\d_]+", re.sub(r"\([^)]*\)", " ", name))
+    return name, ((words[-1] if words else name)[:1] or "?").upper()
+
+
+def has_face_id(user):
+    """The account turned on Face ID on at least one device."""
+    return (
+        user.is_authenticated
+        and available()
+        and PasskeyCredential.objects.filter(
+            user=user, revoked_at__isnull=True
+        ).exists()
+    )
+
+
+def now_seconds():
+    # Real wall-clock time away from the app. Read directly so that tests which
+    # patch time.time or timezone.now for other features never lock a session.
+    return int(datetime.now(UTC).timestamp())
+
+
+def lock(request):
+    request.session["app_locked"] = True
+
+
+def mark_unlocked(request):
+    request.session.pop("app_locked", None)
+    request.session["app_seen_at"] = now_seconds()
+
+
+def unlock_options(request):
+    from webauthn import generate_authentication_options, options_to_json
+    from webauthn.helpers.structs import (
+        PublicKeyCredentialDescriptor,
+        UserVerificationRequirement,
+    )
+
+    if not app_lock_applies(request):
+        raise PasskeyError("Phiên này không cần mở khóa.", 409)
+    if face_scan_required(request.user):
+        raise PasskeyError("Hãy quét khuôn mặt để tiếp tục.", 403)
+    ceremony = new_ceremony(request, "unlock", user=request.user)
+    credentials = list(
+        PasskeyCredential.objects.filter(user=request.user, revoked_at__isnull=True)
+    )
+    if not credentials:
+        raise PasskeyError("Tài khoản chưa bật Face ID. " + FALLBACK)
+    options = generate_authentication_options(
+        rp_id=ceremony.rp_id,
+        challenge=bytes(ceremony.challenge),
+        timeout=TTL * 1000,
+        user_verification=UserVerificationRequirement.REQUIRED,
+        allow_credentials=[
+            PublicKeyCredentialDescriptor(id=binary(c.credential_id, maximum=1023))
+            for c in credentials
+        ],
+    )
+    return {
+        "ceremony_id": str(ceremony.pk),
+        "publicKey": json.loads(options_to_json(options)),
+    }
+
+
+def unlock_finish(request, raw_id, credential):
+    from webauthn import verify_authentication_response
+    from webauthn.helpers.structs import CredentialDeviceType
+
+    if not app_lock_applies(request):
+        raise PasskeyError("Phiên này không cần mở khóa.", 409)
+    if face_scan_required(request.user):
+        raise PasskeyError("Hãy quét khuôn mặt để tiếp tục.", 403)
+    ceremony = take_ceremony(request, raw_id, "unlock")
+    if ceremony.user_id != request.user.pk:
+        raise PasskeyError()
+    inspect_credential(credential)
+    with transaction.atomic():
+        # Same lock order as sign-in: account, then credential.
+        user = (
+            get_user_model()
+            .objects.select_for_update()
+            .filter(pk=request.user.pk, is_active=True)
+            .first()
+        )
+        current = (
+            PasskeyCredential.objects.select_for_update()
+            .filter(credential_id=credential["id"], user=user, revoked_at__isnull=True)
+            .first()
+            if user is not None
+            else None
+        )
+        identity = PasskeyIdentity.objects.filter(user=user).first()
+        if current is None or identity is None:
+            raise PasskeyError()
+        handle = credential["response"].get("userHandle")
+        if handle is not None and binary(handle, maximum=64) != identity.handle.bytes:
+            raise PasskeyError()
+        try:
+            result = verify_authentication_response(
+                credential=credential,
+                expected_challenge=bytes(ceremony.challenge),
+                expected_rp_id=ceremony.rp_id,
+                expected_origin=ceremony.origin,
+                credential_public_key=bytes(current.public_key),
+                credential_current_sign_count=0
+                if current.backup_eligible
+                else current.sign_count,
+                require_user_verification=True,
+            )
+        except Exception:
+            raise PasskeyError() from None
+        if (
+            result.credential_device_type == CredentialDeviceType.MULTI_DEVICE
+        ) != current.backup_eligible:
+            raise PasskeyError()
+        current.sign_count = max(current.sign_count, result.new_sign_count)
+        current.backed_up = result.credential_backed_up
+        current.last_used_at = timezone.now()
+        current.save(update_fields=["sign_count", "backed_up", "last_used_at"])
+        SecurityEvent.objects.create(user=user, action="unlocked")
+    mark_unlocked(request)
+
+
+def unlock_with_password(request, password):
+    """Sign back in to a locked session with the password (any account).
+
+    Wrong passwords count toward the same lockout as the login page (owner
+    rule 14/11/2026: 5 wrong passwords lock an employee until an Admin unlocks).
+    """
+    from login_guard import services as login_guard
+    from login_guard.forms import LOCK_MESSAGE
+
+    if not app_lock_applies(request):
+        raise PasskeyError("Phiên này không cần mở khóa.", 409)
+    if face_scan_required(request.user):
+        raise PasskeyError("Hãy quét khuôn mặt để tiếp tục.", 403)
+    username = request.user.get_username()
+    ip = login_guard.client_ip(request)
+    if login_guard.is_locked(username, ip):
+        raise PasskeyError(LOCK_MESSAGE, 403)
+    bump("ip", request.META.get("REMOTE_ADDR", "unknown"), 180)
+    bump("password-confirm", request.user.pk, 5)
+    if not check_password(password, request.user.password):
+        if login_guard.register_failure(username, ip):
+            raise PasskeyError(LOCK_MESSAGE, 403)
+        raise PasskeyError("Mật khẩu chưa đúng. Quên mật khẩu, liên hệ quản trị viên.")
+    login_guard.clear_account(username)
+    mark_unlocked(request)
+    # Counts as a fresh password sign-in: Face ID can be turned on right away.
+    mark_password_login(request)
+
+
 def revoke(request, pk, password):
     guard(request, "revoke", request.user)
     with transaction.atomic():
@@ -432,7 +646,7 @@ def revoke(request, pk, password):
             .first()
         )
         if key is None:
-            raise PasskeyError("Passkey không tồn tại hoặc đã được thu hồi.", 404)
+            raise PasskeyError("Thiết bị này không còn bật Face ID.", 404)
         key.revoked_at = timezone.now()
         key.save(update_fields=["revoked_at"])
         SecurityEvent.objects.create(user=user, action="revoked")

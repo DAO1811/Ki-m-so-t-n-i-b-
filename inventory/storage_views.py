@@ -13,10 +13,10 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
-from . import drive
+from . import drive, neon_usage
 from .drive_views import require_owner
 from .models import DriveConnection
-from .storage_audit import cache_key, measure_storage
+from .storage_audit import battery, cache_key, measure_storage
 from .storage_reports import export_month
 
 cache = caches["storage"]
@@ -34,6 +34,8 @@ def storage_settings(request):
     # Refresh on demand: simply visiting this page never contacts Google, scans
     # binary objects or writes any report on Drive.
     audit = cache.get(cache_key())
+    neon = neon_usage.cached()
+    account = neon["account"] if neon else None
     return private(
         render(
             request,
@@ -47,6 +49,21 @@ def storage_settings(request):
                 ).strftime("%Y-%m"),
                 "drive_usage": cache.get(cache_key() + ":drive"),
                 "last_report": cache.get(cache_key() + ":report"),
+                "neon": neon,
+                "neon_configured": neon_usage.configured(),
+                "neon_measured_at": parse_datetime(neon["measured_at"])
+                if neon
+                else None,
+                "neon_project_gauge": battery(
+                    neon["project"]["used_bytes"], neon["project"]["limit_bytes"]
+                )
+                if neon
+                else None,
+                "neon_account_gauge": battery(
+                    account["used_bytes"], account["limit_bytes"]
+                )
+                if account
+                else None,
             },
         )
     )
@@ -66,6 +83,11 @@ def storage_measure(request):
             request,
             "Chưa đo được dung lượng trong thời gian cho phép. Hoạt động kho giữ nguyên; có thể thử lại sau.",
         )
+    if neon_usage.configured():  # read-only GET requests to the Neon API
+        try:
+            neon_usage.measure(force=True)
+        except neon_usage.NeonUnavailable as exc:
+            messages.warning(request, f"Chưa đọc được số của Neon: {exc}.")
     return private(redirect("storage_settings"))
 
 
@@ -77,6 +99,8 @@ def storage_download(request):
     if report is None:
         messages.warning(request, "Bấm kiểm tra dung lượng trước khi tải báo cáo.")
         return private(redirect("storage_settings"))
+    if neon := neon_usage.cached():
+        report = {**report, "neon": neon}  # sizes and project names only
     response = HttpResponse(
         json.dumps(report, ensure_ascii=False, indent=2),
         content_type="application/json; charset=utf-8",
