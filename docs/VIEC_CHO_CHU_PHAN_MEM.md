@@ -59,7 +59,7 @@ https://github.com/DAO1811/Ki-m-so-t-n-i-b-/releases → Draft a new release →
 | `v127` | `4c1e2dd` | bỏ chọn "Set as the latest release" |
 | `v128` | `0f106c4` | bỏ chọn "Set as the latest release" |
 | `v129` | `44382f2` | bỏ chọn "Set as the latest release" |
-| `v130` | commit "feat(rental): photos on Drive and sizes S–XXXL…" trên `main` | để chọn "Set as the latest release" |
+| `v130` | `b23db97` | để chọn "Set as the latest release" |
 
 ### 6. Mô tả nghiệp vụ Nhân sự (4.1) và Quy trình (4.2)
 **Nhân sự:** thông tin cần lưu; có danh sách phòng ban/chức vụ không; nghỉ phép; chấm công; ai được xem/sửa; thông tin nào chỉ Admin xem (lương, CCCD…).
