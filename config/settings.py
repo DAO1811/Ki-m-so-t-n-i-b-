@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "foundation.apps.FoundationConfig",
     "core.apps.CoreConfig",
     "inventory",
+    "system_storage.apps.SystemStorageConfig",
     "workflows.apps.WorkflowsConfig",
     "people.apps.PeopleConfig",
     "deviations.apps.DeviationsConfig",

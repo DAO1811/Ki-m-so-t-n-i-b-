@@ -23,10 +23,7 @@ from openpyxl import load_workbook
 from psycopg import sql
 
 from config.storage_profiles import storage_profile
-
-from . import storage_reports as reports
-from .drive import API
-from .models import (
+from inventory.models import (
     Balance,
     Document,
     DriveConnection,
@@ -36,8 +33,10 @@ from .models import (
     StoredFile,
     Warehouse,
 )
-from .storage_audit import cache_key, measure_storage
-from .test_support import grant_functions
+from inventory.test_support import grant_functions
+from system_storage import storage_reports as reports
+from system_storage.drive import API
+from system_storage.storage_audit import cache_key, measure_storage
 
 cache = caches["storage"]
 
@@ -76,8 +75,8 @@ class StorageAccessTests(TestCase):
             self.employee, {"products_view", "reports_view", "tools_export"}
         )
 
-    @patch("inventory.storage_views.measure_storage")
-    @patch("inventory.storage_views.export_month")
+    @patch("system_storage.storage_views.measure_storage")
+    @patch("system_storage.storage_views.export_month")
     def test_admin_only_including_download_and_post_methods(self, export, measure):
         for name in (
             "storage_settings",
@@ -131,7 +130,7 @@ class StorageAccessTests(TestCase):
                 self.assertEqual(budget["limit_scope"], "database_budget")
                 self.assertIsNone(budget["limit_profile"])
 
-    @patch("inventory.storage_views.drive.google_request")
+    @patch("system_storage.storage_views.drive.google_request")
     def test_get_never_exports_or_requests_google_and_no_unknown_quota_guess(
         self, google
     ):
@@ -152,7 +151,7 @@ class StorageAccessTests(TestCase):
         self.assertNotIn(self.admin.password.encode(), response.content)
 
     @patch(
-        "inventory.storage_views.export_month",
+        "system_storage.storage_views.export_month",
         side_effect=ValidationError("Drive chưa kết nối"),
     )
     def test_failure_keeps_source_and_does_not_claim_success(self, _export):
@@ -164,8 +163,8 @@ class StorageAccessTests(TestCase):
         self.assertNotContains(response, "đã đối soát")
         self.assertIsNone(cache.get(cache_key() + ":report"))
 
-    @patch("inventory.storage_views.drive.access_token", return_value="test-token")
-    @patch("inventory.storage_views.drive.google_request")
+    @patch("system_storage.storage_views.drive.access_token", return_value="test-token")
+    @patch("system_storage.storage_views.drive.google_request")
     def test_google_quota_belongs_to_same_account_and_unknown_limit_is_not_zero(
         self, google, _token
     ):
@@ -313,7 +312,7 @@ class StorageReportsTests(TransactionTestCase):
         self.assertEqual(by_unit["Cái"][5], "-2.000")
         self.assertEqual(by_unit["Hộp"][5], "5.000")
 
-    @patch("inventory.storage_reports.drive.google_request")
+    @patch("system_storage.storage_reports.drive.google_request")
     def test_invalid_and_unfinished_period_never_contacts_google(self, google):
         for period in (
             "",
@@ -368,13 +367,13 @@ class StorageReportsTests(TransactionTestCase):
             self.payload()
         self.assertEqual(Movement.objects.count(), 2)
 
-    @patch("inventory.storage_reports.drive.check_connection")
+    @patch("system_storage.storage_reports.drive.check_connection")
     @patch(
-        "inventory.storage_reports.drive.folder",
+        "system_storage.storage_reports.drive.folder",
         side_effect=["reports-root", "reports-year"],
     )
-    @patch("inventory.storage_reports.drive.access_token", return_value="test-token")
-    @patch("inventory.storage_reports.require_private_folder")
+    @patch("system_storage.storage_reports.drive.access_token", return_value="test-token")
+    @patch("system_storage.storage_reports.require_private_folder")
     def test_retry_verifies_existing_without_creating_another_sheet(
         self, private_folder, _token, folder, check
     ):
@@ -400,12 +399,12 @@ class StorageReportsTests(TransactionTestCase):
         )
         check.assert_called_once()
 
-    @patch("inventory.storage_reports.drive.check_connection")
+    @patch("system_storage.storage_reports.drive.check_connection")
     @patch(
-        "inventory.storage_reports.drive.folder",
+        "system_storage.storage_reports.drive.folder",
         side_effect=["reports-root", "reports-year"],
     )
-    @patch("inventory.storage_reports.drive.access_token", return_value="test-token")
+    @patch("system_storage.storage_reports.drive.access_token", return_value="test-token")
     def test_creation_is_in_connected_folder_never_changes_sharing_and_round_trips(
         self, _token, _folder, _check
     ):
@@ -439,7 +438,7 @@ class StorageReportsTests(TransactionTestCase):
             result["url"], "https://docs.google.com/spreadsheets/d/synthetic-sheet/edit"
         )
 
-    @patch("inventory.storage_reports.drive.access_token")
+    @patch("system_storage.storage_reports.drive.access_token")
     def test_wrong_root_fails_before_google_or_export(self, token):
         self.configured.folder_id = "other-folder"
         self.configured.save()
@@ -609,7 +608,7 @@ class StorageReportsTests(TransactionTestCase):
                 )
 
     def test_battery_levels(self):
-        from inventory.storage_audit import battery
+        from system_storage.storage_audit import battery
 
         self.assertIsNone(battery(None, 100))
         self.assertIsNone(battery(10, None))

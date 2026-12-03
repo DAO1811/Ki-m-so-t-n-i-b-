@@ -12,7 +12,7 @@
   {% if audit %}
     <p class="hint">Thời điểm đo: {{ measured_at|date:'d/m/Y H:i:s' }} · Kết quả giữ tạm trong 10 phút; kiểm tra lại khi cần số mới.</p>
     {% if audit.database_bytes != None %}
-      {% if audit.battery %}{% if audit.limit_scope == 'project' %}{% include 'includes/battery.html' with gauge=audit.battery label='Dự án trên Neon đang dùng' limit_label=audit.limit_label %}{% else %}{% include 'includes/battery.html' with gauge=audit.battery label='Database đang dùng' limit_label=audit.limit_bytes|filesizeformat %}{% endif %}{% endif %}
+      {% if audit.battery %}{% if audit.limit_scope == 'project' %}{% include 'system_storage/battery.html' with gauge=audit.battery label='Dự án trên Neon đang dùng' limit_label=audit.limit_label %}{% else %}{% include 'system_storage/battery.html' with gauge=audit.battery label='Database đang dùng' limit_label=audit.limit_bytes|filesizeformat %}{% endif %}{% endif %}
       <dl class="storage-metrics"><div><dt>{% if audit.limit_scope == 'project' %}Đã dùng (database này) / Hạn mức dự án{% else %}Đã dùng / Tổng dung lượng{% endif %}</dt><dd>{{ audit.database_bytes|filesizeformat }} / {% if audit.limit_label %}{{ audit.limit_label }}{% elif audit.limit_bytes %}{{ audit.limit_bytes|filesizeformat }}{% else %}Chưa xác định{% endif %}</dd></div><div><dt>Database hiện tại</dt><dd>{{ audit.database_bytes|filesizeformat }}</dd></div>{% if audit.branch_bytes != None %}<div><dt>Database hệ thống của Neon (postgres, template…)</dt><dd>{{ audit.system_bytes|filesizeformat }}</dd></div><div><dt>Toàn nhánh chính trên Neon ({{ audit.database_count }} database)</dt><dd>{{ audit.branch_bytes|filesizeformat }}</dd></div>{% endif %}<div><dt>Bản chụp nâng cấp nằm trong database{% if audit.snapshot_count %} ({{ audit.snapshot_count }} bản){% endif %}</dt><dd>{{ audit.snapshot_bytes|filesizeformat }}</dd></div><div><dt>Nội dung tệp còn trong database</dt><dd>{{ audit.blob_bytes|filesizeformat }} · {{ audit.blob_count }} tệp</dd></div></dl>
       {% if audit.limit_scope == 'project' %}
         <p>Hạn mức <strong>{{ audit.limit_label }} cho toàn dự án</strong> theo <a href="{{ audit.limit_profile.source_url }}" target="_blank" rel="noopener noreferrer">{{ audit.limit_profile.plan }}</a>, xác nhận ngày {{ audit.limit_profile.confirmed_at }}. Cần cập nhật hạn mức khi đổi gói.</p>
@@ -39,13 +39,13 @@
   <div class="panel-title"><h2>Tổng dung lượng Neon (mọi dự án)</h2><span class="count-chip">Số của Neon</span></div>
   {% if neon %}
     <p class="hint">Neon báo lúc {{ neon_measured_at|date:'d/m/Y H:i:s' }} · Gói {% if neon.free %}Free{% else %}{{ neon.plan|default:'?' }}{% endif %}. Bấm <strong>Kiểm tra dung lượng</strong> ở mục 1 để lấy số mới.</p>
-    {% if neon_account_gauge %}{% include 'includes/battery.html' with gauge=neon_account_gauge label='Tổng mọi dự án đang dùng' limit_label='20 GB cho cả tài khoản' %}{% endif %}
+    {% if neon_account_gauge %}{% include 'system_storage/battery.html' with gauge=neon_account_gauge label='Tổng mọi dự án đang dùng' limit_label='20 GB cho cả tài khoản' %}{% endif %}
     {% if neon.account %}
       <div class="table-scroll"><table class="neon-projects"><thead><tr><th>Dự án Neon</th><th>Đang dùng</th><th>Hạn mức</th><th>Đã dùng</th><th>Nhánh</th></tr></thead><tbody>
       {% for row in neon.account.projects %}<tr{% if row.current %} class="is-current"{% endif %}><td>{{ row.name }}{% if row.current %} <span class="count-chip">phần mềm này</span>{% endif %}{% if row.archived %} <span class="muted">(đang ngủ)</span>{% endif %}</td><td>{{ row.used_bytes|filesizeformat }}</td><td>{% if row.limit_bytes %}{{ row.limit_bytes|filesizeformat }}{% else %}?{% endif %}</td><td>{% if row.percent != None %}{{ row.percent }}%{% else %}?{% endif %}</td><td>{{ row.branches }}{% if neon.branches_limit %} / {{ neon.branches_limit }}{% endif %}</td></tr>{% endfor %}
       </tbody><tfoot><tr><th>Tổng {{ neon.account.count }} dự án</th><th>{{ neon.account.used_bytes|filesizeformat }}</th><th>{% if neon.account.limit_bytes %}{{ neon.account.limit_bytes|filesizeformat }}{% else %}Không giới hạn cố định{% endif %}</th><th>{% if neon_account_gauge %}{{ neon_account_gauge.percent }}%{% endif %}</th><th></th></tr></tfoot></table></div>
     {% else %}
-      {% if neon_project_gauge %}{% include 'includes/battery.html' with gauge=neon_project_gauge label='Dự án này đang dùng' limit_label=neon.project.limit_bytes|filesizeformat %}{% endif %}
+      {% if neon_project_gauge %}{% include 'system_storage/battery.html' with gauge=neon_project_gauge label='Dự án này đang dùng' limit_label=neon.project.limit_bytes|filesizeformat %}{% endif %}
       <p class="notice warning">Chỉ đọc được dự án của phần mềm{% if neon.account_error %} ({{ neon.account_error }}){% endif %}. Khóa Neon hiện tại là khóa theo dự án nên không thấy các dự án khác. Tổng cả tài khoản xem trên Neon Console → Projects.</p>
     {% endif %}
     <dl class="storage-metrics">

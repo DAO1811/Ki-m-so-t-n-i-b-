@@ -23,6 +23,7 @@ class RegistryTests(TestCase):
                 "processes",
                 "human_resources",
                 "administration",
+                "system_storage",
                 "assistant",
             ],
         )
@@ -38,6 +39,7 @@ class RegistryTests(TestCase):
         self.assertEqual(owner("chat.views").key, "chat")
         self.assertEqual(owner("deviations.views").key, "deviations")
         self.assertEqual(owner("core.views").key, "administration")
+        self.assertEqual(owner("system_storage.drive_views").key, "system_storage")
         self.assertIsNone(owner("rental.views"))  # rental checks its own rights
         self.assertIsNone(owner("passkeys.views"))
 

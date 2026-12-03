@@ -286,7 +286,7 @@ ARTICLES = (
             "access_denied",
         ),
         "Admin mở Google Drive trong phần cài đặt:\n1. Kết nối đúng tài khoản Google và đồng ý quyền của ứng dụng.\n2. Chọn đúng thư mục lưu trữ qua bộ chọn Google; đăng nhập thành công chưa có nghĩa là đã chọn thư mục.\n3. Kiểm tra quyền truy cập, sau đó thử tải ảnh tại hàng hóa và PDF tại phiếu nhập rồi mở lại để kiểm tra.\nNếu báo API developer key is invalid: kiểm tra khóa Google Picker, dự án và giới hạn website khớp địa chỉ phần mềm. Nếu invalid_client: kiểm tra Client ID và Client secret là hai giá trị riêng. Nếu access_denied khi đang thử nghiệm: thêm đúng tài khoản vào người kiểm thử OAuth. Không gửi khóa, mật khẩu hoặc token trong khung này.",
-        ("inventory/drive_views.py", "inventory/drive.py"),
+        ("system_storage/drive_views.py", "system_storage/drive.py"),
     ),
     Article(
         "storage",
@@ -294,7 +294,7 @@ ARTICLES = (
         "Dung lượng database và tệp",
         ("dung luong", "database", "neon", "luu tru", "trang tinh", "sheet"),
         "Admin mở Lưu trữ để kiểm tra dung lượng mới nhất. Số dung lượng PostgreSQL đo trong phần mềm khác với Storage/History của Neon; không tự dùng một con số thay cho cả hai. Hạn mức tổng phải đối chiếu đúng gói của tài khoản Neon, không suy ra chỉ từ số MB đã dùng. Ảnh/PDF dùng Drive theo kết nối; dữ liệu nghiệp vụ cần giao dịch và phân quyền vẫn ở database. Trợ lý không xóa dữ liệu hoặc tự chuyển sổ kho sang trang tính.",
-        ("inventory/storage_views.py", "inventory/storage_reports.py"),
+        ("system_storage/storage_views.py", "system_storage/storage_reports.py"),
     ),
     Article(
         "chat",

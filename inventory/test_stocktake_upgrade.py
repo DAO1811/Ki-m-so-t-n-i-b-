@@ -4,7 +4,8 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 from psycopg import sql
 
-from . import release_backup as backup
+from system_storage import release_backup as backup
+
 from .models import Balance, Product, StocktakeSession
 from .stocktakes import product_from_scan
 

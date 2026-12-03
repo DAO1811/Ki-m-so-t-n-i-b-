@@ -9,8 +9,8 @@ from django.db import connection
 from django.test import TransactionTestCase, override_settings
 from psycopg import sql
 
-from . import release_backup as backup
-from .models import Balance, Product, Warehouse
+from inventory.models import Balance, Product, Warehouse
+from system_storage import release_backup as backup
 
 
 @skipUnless(connection.vendor == "postgresql", "PostgreSQL release snapshots")
@@ -159,11 +159,11 @@ class ReleaseBackupTests(TransactionTestCase):
 
     def test_failed_or_corrupted_snapshot_prevents_migration(self):
         with patch(
-            "inventory.management.commands.safe_migrate.ensure_snapshot",
+            "system_storage.management.commands.safe_migrate.ensure_snapshot",
             side_effect=RuntimeError("private credential marker"),
         ):
             with patch(
-                "inventory.management.commands.safe_migrate.call_command"
+                "system_storage.management.commands.safe_migrate.call_command"
             ) as migrate:
                 with self.assertRaises(CommandError) as error:
                     call_command("safe_migrate", stdout=StringIO())
@@ -177,7 +177,7 @@ class ReleaseBackupTests(TransactionTestCase):
                 )
             )
         with patch(
-            "inventory.management.commands.safe_migrate.call_command"
+            "system_storage.management.commands.safe_migrate.call_command"
         ) as migrate:
             with self.assertRaises(CommandError):
                 call_command("safe_migrate", stdout=StringIO())
@@ -186,7 +186,7 @@ class ReleaseBackupTests(TransactionTestCase):
     def test_overlapping_deployment_is_rejected_before_migration(self):
         with backup.deploy_connection():
             with patch(
-                "inventory.management.commands.safe_migrate.call_command"
+                "system_storage.management.commands.safe_migrate.call_command"
             ) as migrate:
                 with self.assertRaises(CommandError):
                     call_command("safe_migrate", stdout=StringIO())
@@ -198,7 +198,7 @@ class ReleaseBackupTests(TransactionTestCase):
             "HOST": "ep-example-pooler.ap-southeast-1.aws.neon.tech",
         }
         with patch.object(connection, "settings_dict", config):
-            with patch("inventory.release_backup.psycopg.connect") as connect:
+            with patch("system_storage.release_backup.psycopg.connect") as connect:
                 backup.direct_connection()
         self.assertEqual(
             connect.call_args.kwargs["host"], "ep-example.ap-southeast-1.aws.neon.tech"

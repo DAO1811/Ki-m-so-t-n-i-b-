@@ -3,7 +3,7 @@ import json
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 
-from inventory.storage_audit import measure_storage
+from system_storage.storage_audit import measure_storage
 
 
 class Command(BaseCommand):

@@ -199,7 +199,7 @@ def private_file(request, pk):
     file = get_object_or_404(StoredFile, pk=pk)
     try:
         if file.provider == "drive":
-            from .drive import download
+            from system_storage.drive import download
 
             content = download(file)
         else:

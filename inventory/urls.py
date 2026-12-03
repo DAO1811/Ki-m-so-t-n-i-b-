@@ -1,36 +1,15 @@
 from django.urls import path
 
 from . import (
-    drive_views,
     issue_import_views,
     loan_views,
     product_import_views,
-    storage_views,
     views,
 )
 from . import records_views as records
 from . import stocktake_views as counts
 
 urlpatterns = [
-    path("settings/storage/", storage_views.storage_settings, name="storage_settings"),
-    path(
-        "settings/storage/measure/",
-        storage_views.storage_measure,
-        name="storage_measure",
-    ),
-    path(
-        "settings/storage/download/",
-        storage_views.storage_download,
-        name="storage_download",
-    ),
-    path(
-        "settings/storage/drive-usage/",
-        storage_views.storage_drive_usage,
-        name="storage_drive_usage",
-    ),
-    path(
-        "settings/storage/export/", storage_views.storage_export, name="storage_export"
-    ),
     path("operations/out/excel/", issue_import_views.issue_import, name="issue_import"),
     path(
         "operations/out/excel/template/",
@@ -80,16 +59,6 @@ urlpatterns = [
     path(
         "stocktakes/<int:pk>/report/", counts.stocktake_report, name="stocktake_report"
     ),
-    path("settings/drive/", drive_views.drive_settings, name="drive_settings"),
-    path("settings/drive/connect/", drive_views.drive_connect, name="drive_connect"),
-    path("settings/drive/callback/", drive_views.drive_callback, name="drive_callback"),
-    path(
-        "settings/drive/picker-token/",
-        drive_views.drive_picker_token,
-        name="drive_picker_token",
-    ),
-    path("settings/drive/folder/", drive_views.drive_folder, name="drive_folder"),
-    path("settings/drive/check/", drive_views.drive_check, name="drive_check"),
     path("workspace/warehouse/", views.warehouse_scope, name="warehouse_scope"),
     path("api/availability/", views.availability, name="availability"),
     path("operations/<str:kind>/", views.document_new, name="operation_new"),

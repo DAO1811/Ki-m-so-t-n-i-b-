@@ -293,7 +293,7 @@ class HierarchyTests(TestCase):
 
 class HierarchyMigrationTests(TransactionTestCase):
     def test_schema_0016_accounts_documents_drive_and_values_survive(self):
-        from . import release_backup as backup
+        from system_storage import release_backup as backup
 
         old = [("inventory", "0016_preserve_assigned_function_access")]
         latest = sorted(

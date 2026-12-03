@@ -13,9 +13,10 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_GET, require_POST
 
+from inventory.models import DriveConnection
+
 from . import drive, neon_usage
 from .drive_views import require_owner
-from .models import DriveConnection
 from .storage_audit import battery, cache_key, measure_storage
 from .storage_reports import export_month
 
@@ -39,7 +40,7 @@ def storage_settings(request):
     return private(
         render(
             request,
-            "storage_settings.html",
+            "system_storage/storage_settings.html",
             {
                 "audit": audit,
                 "measured_at": parse_datetime(audit["measured_at"]) if audit else None,

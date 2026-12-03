@@ -6,8 +6,8 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase, override_settings
 
-from . import drive
-from .models import DriveConnection
+from inventory.models import DriveConnection
+from system_storage import drive
 
 
 @override_settings(
@@ -61,8 +61,8 @@ class DriveConnectionTests(TestCase):
                 "same-origin",
             )
 
-    @patch("inventory.drive.google_request")
-    @patch("inventory.drive.exchange_token")
+    @patch("system_storage.drive.google_request")
+    @patch("system_storage.drive.exchange_token")
     def test_check_refreshes_cached_token_and_only_reads_metadata(
         self, exchange, google
     ):
@@ -81,8 +81,8 @@ class DriveConnectionTests(TestCase):
             self.assertEqual(call.kwargs["token"], "renewed-review")
         self.assertNotContains(response, "renewed-review")
 
-    @patch("inventory.drive.access_token", return_value="review-access")
-    @patch("inventory.drive.google_request")
+    @patch("system_storage.drive.access_token", return_value="review-access")
+    @patch("system_storage.drive.google_request")
     def test_check_rejects_wrong_account_and_lost_folder_permissions(
         self, google, _token
     ):
@@ -101,7 +101,7 @@ class DriveConnectionTests(TestCase):
             with self.assertRaises(ValidationError):
                 drive.check_connection()
 
-    @patch("inventory.drive.access_token")
+    @patch("system_storage.drive.access_token")
     def test_wrong_root_rejected_without_google_call(self, token):
         self.connection.folder_id = "wrong-root"
         self.connection.save()
@@ -109,7 +109,7 @@ class DriveConnectionTests(TestCase):
             drive.check_connection()
         token.assert_not_called()
 
-    @patch("inventory.drive.check_connection")
+    @patch("system_storage.drive.check_connection")
     def test_check_requires_admin_post_and_csrf(self, check):
         self.assertEqual(self.client.get("/settings/drive/check/").status_code, 405)
         csrf_client = Client(enforce_csrf_checks=True)
@@ -120,7 +120,7 @@ class DriveConnectionTests(TestCase):
         self.assertEqual(self.client.post("/settings/drive/check/").status_code, 403)
         check.assert_not_called()
 
-    @patch("inventory.drive.exchange_token")
+    @patch("system_storage.drive.exchange_token")
     def test_changing_credentials_cannot_reuse_previous_cached_token(self, exchange):
         exchange.return_value = {"access_token": "first-review"}
         self.assertEqual(drive.access_token(self.connection), "first-review")
@@ -129,8 +129,8 @@ class DriveConnectionTests(TestCase):
             self.assertEqual(drive.access_token(self.connection), "second-review")
         self.assertEqual(exchange.call_count, 2)
 
-    @patch("inventory.drive.google_request")
-    @patch("inventory.drive.exchange_token")
+    @patch("system_storage.drive.google_request")
+    @patch("system_storage.drive.exchange_token")
     def test_account_change_without_files_requires_selecting_folder_again(
         self, exchange, google
     ):

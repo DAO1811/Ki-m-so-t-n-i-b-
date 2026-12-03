@@ -413,7 +413,7 @@ class ProductPhotoForm(forms.Form):
     def clean_image(self):
         upload = self.cleaned_data.get("image")
         if upload:
-            from .media import validate_upload
+            from system_storage.files import validate_upload
 
             self.validated_image = validate_upload(upload, photo=True)
         return upload
@@ -443,7 +443,7 @@ class ReceiptAttachmentForm(forms.ModelForm):
         return day
 
     def clean_file(self):
-        from .media import validate_upload
+        from system_storage.files import validate_upload
 
         upload = self.cleaned_data["file"]
         self.validated_file = validate_upload(upload)

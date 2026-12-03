@@ -243,9 +243,9 @@ class StagingPresentationTests(TestCase):
         )
 
     def test_drive_requests_are_blocked_before_any_network_call(self):
-        from inventory import drive
+        from system_storage import drive
 
-        with patch("inventory.drive.urllib.request.urlopen") as urlopen:
+        with patch("system_storage.drive.urllib.request.urlopen") as urlopen:
             with self.assertRaisesMessage(
                 ValidationError, environment.STAGING_BLOCKED_MESSAGE
             ):

@@ -13,9 +13,8 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from config.tests import settings_in_subprocess
-
-from . import neon_usage
-from .storage_audit import cache_key
+from system_storage import neon_usage
+from system_storage.storage_audit import cache_key
 
 KEY = "napi_test_secret_never_rendered"
 PID = "bold-resonance-26000114"

@@ -9,7 +9,7 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from .models import StoredFile
+from inventory.models import StoredFile
 
 cache = caches["storage"]
 

@@ -271,7 +271,7 @@ class AttachmentTests(DeviationTestCase):
         before = case.events.count()
         with (
             patch(
-                "inventory.drive.upload",
+                "system_storage.drive.upload",
                 side_effect=ValidationError("Chưa chọn thư mục Drive"),
             ),
             self.assertRaises(ValidationError),
@@ -347,8 +347,8 @@ class ConfigurationAndStorageIntegrationTests(DeviationTestCase):
         self.assertEqual(PolicyEvent.objects.count(), 1)
 
     def test_drive_deviation_namespace_keeps_existing_product_and_receipt_paths(self):
-        from inventory import drive
         from inventory.models import DriveConnection
+        from system_storage import drive
 
         DriveConnection.objects.create(
             pk=1,
@@ -373,12 +373,12 @@ class ConfigurationAndStorageIntegrationTests(DeviationTestCase):
         for kind, expected in expectations.items():
             with (
                 self.subTest(kind=kind),
-                patch("inventory.drive.access_token", return_value="fake-test-token"),
+                patch("system_storage.drive.access_token", return_value="fake-test-token"),
                 patch(
-                    "inventory.drive.folder", return_value="fake-subfolder"
+                    "system_storage.drive.folder", return_value="fake-subfolder"
                 ) as folders,
                 patch(
-                    "inventory.drive.google_request",
+                    "system_storage.drive.google_request",
                     return_value={"files": [{"id": "fake-file", "size": 3}]},
                 ),
             ):

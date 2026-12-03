@@ -25,8 +25,7 @@ from django.utils import timezone
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
 
-from . import drive
-from .models import (
+from inventory.models import (
     Balance,
     Document,
     DriveConnection,
@@ -34,6 +33,8 @@ from .models import (
     Movement,
     StocktakeItem,
 )
+
+from . import drive
 from .release_backup import direct_connection
 
 SHEET_MIME = "application/vnd.google-apps.spreadsheet"

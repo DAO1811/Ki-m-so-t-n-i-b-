@@ -13,9 +13,9 @@ from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from config.environment import STAGING, STAGING_BLOCKED_MESSAGE
+from inventory.models import DriveConnection, StoredFile
 
 from . import drive
-from .models import DriveConnection, StoredFile
 
 
 def require_owner(user):
@@ -42,7 +42,7 @@ def drive_settings(request):
     ]
     response = render(
         request,
-        "drive_settings.html",
+        "system_storage/drive_settings.html",
         {
             "connection": DriveConnection.objects.first(),
             "missing": missing,

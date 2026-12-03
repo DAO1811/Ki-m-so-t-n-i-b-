@@ -316,7 +316,7 @@ def file(request, file_id):
     stored = StoredFile.objects.defer("data").get(pk=attachment.file_id)
     try:
         if stored.provider == "drive":
-            from inventory.drive import download
+            from system_storage.drive import download
 
             content = download(stored)
         else:

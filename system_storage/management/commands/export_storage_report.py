@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError
 from django.utils import timezone
 
-from inventory.storage_reports import export_month
+from system_storage.storage_reports import export_month
 
 
 class Command(BaseCommand):

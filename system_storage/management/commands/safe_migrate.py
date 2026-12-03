@@ -3,7 +3,11 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connection
 
-from inventory.release_backup import SNAPSHOT_SCHEMA, deploy_connection, ensure_snapshot
+from system_storage.release_backup import (
+    SNAPSHOT_SCHEMA,
+    deploy_connection,
+    ensure_snapshot,
+)
 
 
 class Command(BaseCommand):

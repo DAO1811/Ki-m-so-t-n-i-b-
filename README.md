@@ -22,10 +22,16 @@ Phiếu đã ghi sổ không được sửa nội dung hoặc xóa. Phiếu liê
 
 ```text
 config/                  Cấu hình, URL gốc và health check
-core/                    Tài khoản, quản trị dùng chung, tiện ích xuất dữ liệu
+foundation/              Nền tảng: danh mục quyền, sổ đăng ký phân hệ, menu, chặn quyền
+core/                    Quản trị hệ thống: tài khoản, phân quyền, menu quản trị
+system_storage/          Lưu tệp dùng chung, Google Drive, dung lượng, sao lưu
 inventory/               Mô hình dữ liệu và nghiệp vụ kho
   views/                 Màn hình tách theo nghiệp vụ
   migrations/            Lịch sử thay đổi cấu trúc dữ liệu
+deviations/ chat/ rental/ Các phân hệ nghiệp vụ, mỗi phân hệ có module.py riêng
+ai_assistant/            Trợ lý AI trong phần mềm
+passkeys/ face_login/ login_guard/ device_sessions/ activity_log/
+                         Đăng nhập, khóa đăng nhập, thiết bị và nhật ký hoạt động
 workflows/               Điểm vào phân hệ Quy trình
 people/                  Điểm vào phân hệ Nhân sự
 assets/styles/           CSS nguồn: màu sắc, bố cục, thành phần và nghiệp vụ
@@ -36,7 +42,7 @@ templates/              Các màn hình Django
 docs/                   Kiến trúc, quy trình nghiệp vụ và phát hành
 ```
 
-`inventory.views` giữ các tên hàm cũ để tương thích; code màn hình nằm trong `inventory/views/`. Các bảng và lịch sử migration vẫn thuộc `inventory`, kể cả những dữ liệu hiện được dùng chung. Tách giao diện/phân hệ trong đợt này không chuyển bảng hoặc ghi lại dữ liệu. Chi tiết tại [kiến trúc](docs/ARCHITECTURE.md).
+`inventory.views` giữ các tên hàm cũ để tương thích; code màn hình nằm trong `inventory/views/`. Các bảng và lịch sử migration vẫn thuộc `inventory`, kể cả những dữ liệu hiện được dùng chung. Tách giao diện/phân hệ không chuyển bảng hoặc ghi lại dữ liệu. Mỗi phân hệ tự khai báo menu, tên trang và quy tắc quyền trong `<app>/module.py`; xem mục "Đóng gói phân hệ" trong [kiến trúc](docs/ARCHITECTURE.md).
 
 ## Khởi chạy ở máy phát triển
 

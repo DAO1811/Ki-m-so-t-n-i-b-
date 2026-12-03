@@ -8,8 +8,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from foundation.permissions import has_function, is_admin
-from inventory.media import store_file, validate_upload
 from inventory.models import StoredFile
+from system_storage.files import store_file, validate_upload
 
 from . import access
 from .constants import CaseStatus
@@ -159,7 +159,7 @@ def void_attachment(pk, user, revision, attachment_id, reason):
 def content(file_id):
     file = StoredFile.objects.get(pk=file_id)
     if file.provider == "drive":
-        from inventory.drive import download
+        from system_storage.drive import download
 
         return file, download(file)
     data = bytes(file.data or b"")

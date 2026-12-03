@@ -15,8 +15,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from config.environment import STAGING, STAGING_BLOCKED_MESSAGE
-
-from .models import DriveConnection
+from inventory.models import DriveConnection
 
 SCOPE = "https://www.googleapis.com/auth/drive.file"
 API = "https://www.googleapis.com/drive/v3/files"
@@ -179,7 +178,7 @@ def choose_folder(folder_id):
         )
     ):
         raise ValidationError("Mã thư mục Drive không hợp lệ.")
-    from .models import MediaQuota
+    from inventory.models import MediaQuota
 
     MediaQuota.objects.get_or_create(pk=1)
     MediaQuota.objects.select_for_update().get(pk=1)
@@ -201,7 +200,7 @@ def choose_folder(folder_id):
         raise ValidationError(
             "Chọn thư mục do tài khoản Google của bạn sở hữu và có quyền thêm tệp."
         )
-    from .models import StoredFile
+    from inventory.models import StoredFile
 
     if (
         connection.folder_id

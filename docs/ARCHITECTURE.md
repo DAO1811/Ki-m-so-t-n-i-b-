@@ -9,7 +9,8 @@ Cập nhật cấu trúc ngày 21/10/2026. Đây là một ứng dụng Django c
 | `config/` | Cấu hình môi trường, URL gốc, health, WSGI và Django Admin |
 | `foundation/` | Nền tảng dùng chung: danh mục quyền (`permissions.py`), sổ đăng ký phân hệ (`modules.py`), menu (`navigation.py`), ngữ cảnh giao diện (`context.py`) và middleware chặn quyền (`middleware.py`). Không có model |
 | `core/` | Phân hệ Quản trị hệ thống: tài khoản/phân quyền ở giao diện, đổi mật khẩu, menu quản trị, xuất CSV an toàn, trang chuẩn bị dùng chung |
-| `inventory/` | Mô hình dữ liệu, giao dịch kho, quy tắc quyền màn hình kho (`guards.py`), Drive, Excel, QR và kiểm kê |
+| `inventory/` | Mô hình dữ liệu, giao dịch kho, quy tắc quyền màn hình kho (`guards.py`), ảnh hàng hóa và hồ sơ phiếu nhập (`media.py`), Excel, QR và kiểm kê |
+| `system_storage/` | Lưu trữ hệ thống: kiểm tra và lưu tệp dùng chung (`files.py`), Google Drive, đo dung lượng, báo cáo dung lượng, sao lưu trước nâng cấp và lệnh `safe_migrate`, `storage_audit`, `export_storage_report`. Chỉ Admin vào được các màn hình |
 | `workflows/` | App/URL riêng cho Quy trình; hiện chỉ là trang chuẩn bị |
 | `people/` | App/URL riêng cho Nhân sự; hiện chỉ là trang chuẩn bị |
 | `assets/styles/` | Nguồn CSS theo thành phần và nghiệp vụ |
@@ -51,8 +52,9 @@ Mỗi phân hệ tự mô tả mình trong `<app>/module.py` và gọi `foundati
 | Quy trình, Nhân sự | `workflows/module.py`, `people/module.py` | chỉ Admin |
 | Quản trị hệ thống | `core/module.py`, menu ở `core/navigation.py` | `core/module.py` |
 | Trợ lý AI | `ai_assistant/module.py` (không có menu) | quyền `assistant_use` |
+| Lưu trữ hệ thống | `system_storage/module.py` (liên kết từ menu Quản trị) | chỉ Admin |
 
-Bảng quyền `FunctionAccess` vẫn nằm ở bảng `inventory_functionaccess`; chỉ mã kiểm tra quyền chuyển sang `foundation`, không đổi dữ liệu.
+Bảng quyền `FunctionAccess` vẫn nằm ở bảng `inventory_functionaccess`; các bảng tệp và Drive (`StoredFile`, `DriveConnection`, `MediaQuota`) vẫn thuộc `inventory`. Chỉ mã được chuyển sang `foundation` và `system_storage`, không đổi dữ liệu, đường dẫn web hay tên route. Chuyển model sang app mới cần một đợt migration riêng có kiểm thử dữ liệu.
 
 `FunctionAccessMiddleware` (`foundation/middleware.py`) áp dụng cho mọi phân hệ khai báo `view_prefixes` và `guard`. Tài khoản thường bị từ chối khi truy cập một route mà guard không cho phép; hai route chuẩn bị chỉ Admin xem được. Thêm endpoint ở app mới không được tự bỏ kiểm tra quyền. View phải bảo vệ truy cập chưa đăng nhập; nghiệp vụ tiếp tục kiểm tra quyền, cấp duyệt, phạm vi kho và trạng thái chứng từ tại máy chủ.
 

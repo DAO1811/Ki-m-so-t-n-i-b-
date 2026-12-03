@@ -39,19 +39,6 @@ VIEW_KEYS = {
     "loan_return": "returns_create",
     "loan_return_edit": "returns_create",
 }
-ADMIN_VIEWS = {
-    "storage_settings",
-    "storage_measure",
-    "storage_download",
-    "storage_drive_usage",
-    "storage_export",
-    "drive_settings",
-    "drive_connect",
-    "drive_callback",
-    "drive_picker_token",
-    "drive_folder",
-    "drive_check",
-}
 
 
 
@@ -59,8 +46,6 @@ def warehouse_guard(request, name, kwargs, codes):
     allowed = False
     if name in {"dashboard", "warehouse_scope"}:
         allowed = True
-    elif name in ADMIN_VIEWS:
-        allowed = False
     elif name in VIEW_KEYS:
         allowed = VIEW_KEYS[name] in codes
         if name == "documents" and request.GET.get("kind") in KIND_MODULES:

@@ -22,6 +22,7 @@ urlpatterns = [
     path("assistant/", include("ai_assistant.urls")),
     path("", include("activity_log.urls")),
     path("", include("rental.urls")),
+    path("", include("system_storage.urls")),
     path("", include("inventory.urls")),
 ]
 admin.site.site_header = "Kho Việt · Quản trị hệ thống"

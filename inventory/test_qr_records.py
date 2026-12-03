@@ -14,7 +14,9 @@ from django.utils import timezone
 from PIL import Image
 from pypdf import PdfWriter
 
-from .media import add_product_photo, add_receipt_attachment, validate_upload
+from system_storage.files import validate_upload
+
+from .media import add_product_photo, add_receipt_attachment
 from .models import (
     Balance,
     Document,
@@ -438,7 +440,7 @@ class RecordMediaTests(TestCase):
         self.assertFalse(self.p.photos.exists())
 
     @override_settings(PRIVATE_MEDIA_PROVIDER="drive")
-    @patch("inventory.drive.upload", return_value="private-drive-file-id")
+    @patch("system_storage.drive.upload", return_value="private-drive-file-id")
     def test_drive_provider_stores_only_pointer_and_verified_hash(self, upload_mock):
         photo = add_product_photo(
             self.p, self.admin, validate_upload(self.image(), photo=True)
@@ -449,7 +451,7 @@ class RecordMediaTests(TestCase):
         self.assertEqual(upload_mock.call_args.args[3]["kind"], "product")
 
     @override_settings(PRIVATE_MEDIA_PROVIDER="drive")
-    @patch("inventory.drive.upload", side_effect=ValidationError("Drive hết quyền"))
+    @patch("system_storage.drive.upload", side_effect=ValidationError("Drive hết quyền"))
     def test_drive_error_never_falls_back_to_database(self, _upload):
         with self.assertRaises(ValidationError):
             add_product_photo(
@@ -471,12 +473,12 @@ class RecordMediaTests(TestCase):
     @override_settings(
         GOOGLE_DRIVE_CLIENT_ID="client", GOOGLE_DRIVE_CLIENT_SECRET="secret"
     )
-    @patch("inventory.drive.google_request")
-    @patch("inventory.drive.exchange_token")
+    @patch("system_storage.drive.google_request")
+    @patch("system_storage.drive.exchange_token")
     def test_oauth_stores_encrypted_refresh_and_never_exposes_it_in_page(
         self, exchange, request_mock
     ):
-        from .drive import SCOPE, token_cipher
+        from system_storage.drive import SCOPE, token_cipher
 
         exchange.return_value = {
             "access_token": "access-secret",
@@ -501,12 +503,12 @@ class RecordMediaTests(TestCase):
     @override_settings(
         GOOGLE_DRIVE_CLIENT_ID="client", GOOGLE_DRIVE_CLIENT_SECRET="secret"
     )
-    @patch("inventory.drive.google_request")
-    @patch("inventory.drive.access_token", return_value="short-lived")
+    @patch("system_storage.drive.google_request")
+    @patch("system_storage.drive.access_token", return_value="short-lived")
     def test_drive_selects_only_approved_private_folder(self, _token, google):
         from django.conf import settings
 
-        from .drive import choose_folder
+        from system_storage.drive import choose_folder
 
         DriveConnection.objects.create(
             account_email="owner@example.test",
@@ -529,13 +531,13 @@ class RecordMediaTests(TestCase):
             settings.GOOGLE_DRIVE_EXPECTED_FOLDER_ID,
         )
 
-    @patch("inventory.drive.folder", side_effect=["products-folder", "sku-folder"])
-    @patch("inventory.drive.access_token", return_value="short-lived")
-    @patch("inventory.drive.google_request")
+    @patch("system_storage.drive.folder", side_effect=["products-folder", "sku-folder"])
+    @patch("system_storage.drive.access_token", return_value="short-lived")
+    @patch("system_storage.drive.google_request")
     def test_drive_upload_creates_path_and_metadata_without_public_sharing(
         self, google, _token, folders
     ):
-        from .drive import upload
+        from system_storage.drive import upload
 
         DriveConnection.objects.create(
             account_email="owner@example.test",
@@ -560,10 +562,10 @@ class RecordMediaTests(TestCase):
         self.assertIn(b'"parents": ["sku-folder"]', google.call_args.kwargs["payload"])
         self.assertNotIn(b"permissions", google.call_args.kwargs["payload"])
 
-    @patch("inventory.drive.access_token", return_value="short-lived")
-    @patch("inventory.drive.google_request", return_value=b"tampered")
+    @patch("system_storage.drive.access_token", return_value="short-lived")
+    @patch("system_storage.drive.google_request", return_value=b"tampered")
     def test_drive_content_change_is_detected(self, _request, _token):
-        from .drive import download
+        from system_storage.drive import download
 
         file = StoredFile.objects.create(
             sha256="0" * 64,

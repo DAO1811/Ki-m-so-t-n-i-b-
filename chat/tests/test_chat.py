@@ -480,8 +480,8 @@ class ChatTests(TestCase):
         self.assertEqual(len(filtered["files"]), 3)
 
     def test_chat_upload_uses_private_drive_chat_namespace(self):
-        from inventory import drive
         from inventory.models import DriveConnection
+        from system_storage import drive
 
         DriveConnection.objects.create(
             connected_by=self.admin,
@@ -497,10 +497,10 @@ class ChatTests(TestCase):
             return "folder-" + str(len(parents))
 
         with (
-            patch("inventory.drive.access_token", return_value="fake-token"),
-            patch("inventory.drive.folder", side_effect=folder),
+            patch("system_storage.drive.access_token", return_value="fake-token"),
+            patch("system_storage.drive.folder", side_effect=folder),
             patch(
-                "inventory.drive.google_request",
+                "system_storage.drive.google_request",
                 side_effect=[{"files": []}, {"id": "fake-file", "size": "3"}],
             ),
         ):

@@ -14,7 +14,7 @@ from django.utils import timezone
 from PIL import Image, ImageOps
 
 from foundation.permissions import has_function
-from inventory.media import store_file, validate_upload
+from system_storage.files import store_file, validate_upload
 
 from . import access
 from .models import Attachment, Member, Message, Reaction, Room
