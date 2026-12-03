@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": ["mcp__Neon"],
+    "deny": [
+      "mcp__Neon__delete_project",
+      "mcp__Neon__delete_branch",
+      "mcp__Neon__reset_from_parent",
+      "mcp__Neon__restore_snapshot",
+      "mcp__Neon__finalize_branch_restore"
+    ]
+  }
+}
