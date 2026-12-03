@@ -2,6 +2,26 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v131 – 03/12/2026
+
+Sửa gấp theo yêu cầu của chủ phần mềm ngày 03/12/2026: "kiểm tra gấp lại chức năng đăng nhập bằng faceid đang bị lỗi", "làm thật kỹ rồi đóng gói lại". Không đổi database, không đổi cách nhận diện, ngưỡng so khớp hay chống giả mạo khuôn mặt; chỉ sửa trang đăng nhập (`login_guard/views.py`, chỉ khi mở trang) và cách khung quét xử lý câu trả lời của máy chủ (`static/face/scan.js`). Bản thử từ nay mang nhãn `v132-thu`.
+
+### Nguyên nhân (đối chiếu nhật ký bản chính)
+- 03/12 13:58–14:02 (và 01/12 15:53): phần mềm được mở ở **trang đăng nhập trong khi phiên đăng nhập vẫn còn** (biểu tượng app hoặc dấu trang lưu ở trang đăng nhập, tab cũ, nút Quay lại). Khung quét tự chạy và máy chủ trả "Bạn đã đăng nhập." 19 lần liên tiếp; bấm "Quét lại" bao nhiêu lần cũng vậy. Lỗi có từ v125, không do v130.
+- Tab đăng nhập để mở, rồi đăng nhập ở tab khác: mã bảo mật của tab cũ hết hiệu lực, khung quét chỉ báo "Chưa xác minh được. Vui lòng thử lại." mãi.
+- Màn hình quét khuôn mặt để mở khi phiên đã hết (đăng xuất ở tab khác, hết hạn): báo "Phiên đăng nhập đã hết. Hãy đăng nhập lại." và nút "Quét lại" không có tác dụng (01/12 12:02).
+
+### Sửa
+- Đang đăng nhập mà mở trang đăng nhập: **vào thẳng phần mềm** (hoặc trang đang cần mở). Khóa ứng dụng và bước quét khuôn mặt vẫn áp dụng như cũ; không chuyển về trang đăng nhập/khóa/quét mặt hay sang trang web khác.
+- Khung quét luôn dùng mã bảo mật mới nhất, nên tab cũ vẫn gửi được; máy chủ báo "Bạn đã đăng nhập" thì tự mở phần mềm thay vì báo lỗi.
+- Phiên đã hết khi đang ở màn hình quét: tự mở trang đăng nhập; đăng nhập xong quay lại đúng bước đang dở.
+- Trang quá cũ (mất mã bảo mật): tự mở lại trang một lần rồi quét tiếp; nếu trong 1 phút vẫn lỗi thì báo "Trang đã cũ. Vui lòng tải lại trang rồi quét lại." (không lặp vô hạn, không gửi lại mật khẩu đã nhập).
+- Gửi mật khẩu từ trang đăng nhập vẫn như trước (kể cả đăng nhập tài khoản khác, khóa sau 5 lần sai).
+
+### Kiểm chứng
+- 10 kiểm thử mới: 7 cho trang đăng nhập khi đang đăng nhập (5 kiểm thử hỏng trên mã v130 đúng lỗi, đạt trên mã mới; 2 kiểm thử xác nhận phần không đổi), 3 cho câu trả lời của máy chủ mà khung quét dựa vào (409 kèm trang chuyển tới, 401 khi phiên hết, mã bảo mật cũ/mới). Toàn bộ kiểm thử cũ đạt.
+- Chạy thử trên máy (database thử, tài khoản thử, camera giả của Chromium, giao diện điện thoại): bản v130 tái hiện đủ 4 tình huống kẹt; bản v131-thu cả 4 tình huống đều vào phần mềm hoặc về trang đăng nhập rồi quay lại đúng chỗ. Quét bình thường không đổi (máy chủ nhận đủ yêu cầu quét; ảnh tĩnh vẫn bị từ chối).
+
 ## v130 – 03/12/2026
 
 Theo yêu cầu của chủ phần mềm ngày 03/12/2026: "phần sản phẩm thêm phần hình ảnh cho sản phẩm và size sản phẩm cho chọn từ S đến XXXL" và "phần ảnh này lưu lên folder Drive đã kết nối". Chỉ thay đổi phân hệ Cho thuê đồ (bảng mới `rental_design`, `rental_designphoto`; bảng `rental_item` thêm cột mẫu) và thêm một nhánh nhỏ trong `inventory/drive.py` để tạo thư mục "Cho thuê đồ" trên Drive; cách lưu tệp của kho, sai lệch, nhắn tin giữ nguyên. Bản chính chưa có dữ liệu cho thuê nên không phải chuyển dữ liệu (đồ cũ nếu có tự thành mẫu một size). Bản thử từ nay mang nhãn `v131-thu`.

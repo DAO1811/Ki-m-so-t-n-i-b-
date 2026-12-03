@@ -43,6 +43,8 @@ Mỗi khuôn mặt chỉ đăng ký được **một tài khoản**.
 
 ### Khi không quét được
 - Thông báo "Khuôn mặt không khớp": quét lại nơi sáng hơn, nhìn thẳng.
+- Mở trang đăng nhập khi vẫn đang đăng nhập (biểu tượng app lưu ở trang đăng nhập, tab cũ, nút Quay lại): phần mềm tự vào thẳng, cần quét thì hỏi quét như bình thường (từ v131; trước đây báo "Bạn đã đăng nhập." mãi).
+- Phiên đã hết khi đang ở màn hình quét: phần mềm tự mở trang đăng nhập; đăng nhập xong quay lại đúng chỗ.
 - Sai **5 lần** liên tiếp: tài khoản bị khóa quét mặt → liên hệ Admin (Admin tự mở sau 15 phút với tài khoản Admin).
 - Máy không có camera, camera hỏng hoặc chưa kịp đăng ký: Admin cho **miễn quét khuôn mặt tạm thời** (mặc định 24 giờ) – người đó đăng nhập bằng mật khẩu trong thời gian này.
 - Quên mật khẩu: liên hệ quản trị viên.

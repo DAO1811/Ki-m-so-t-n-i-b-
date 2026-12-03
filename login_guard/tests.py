@@ -202,3 +202,100 @@ class ClientIpTests(TestCase):
     def test_invalid_or_missing_header_falls_back_to_remote_addr(self):
         self.assertEqual(services.client_ip(self.request(xff="not-an-ip")), "10.0.0.1")
         self.assertEqual(services.client_ip(self.request()), "10.0.0.1")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", "localhost"])
+class SignedInSignInPageTests(TestCase):
+    """v131: a session that is still signed in and opens the sign-in page (app
+    icon saved on that page, an old tab, the Back button) goes on into the app,
+    instead of a face scan that can only answer "Bạn đã đăng nhập." forever."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_user("nv_vao_lai", password=PASSWORD)
+        cls.other = User.objects.create_user("nv_khac", password=PASSWORD)
+
+    def test_signed_out_still_gets_the_sign_in_page(self):
+        response = self.client.get("/login/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="password"')
+        response = self.client.get("/login/", {"next": "/rental/"})
+        self.assertContains(response, 'name="next" value="/rental/"')
+
+    def test_signed_in_goes_on_into_the_app(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/login/")
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        response = self.client.head("/login/")
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_signed_in_keeps_a_safe_next_page(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/login/", {"next": "/rental/bookings/?q=1"})
+        self.assertRedirects(
+            response, "/rental/bookings/?q=1", fetch_redirect_response=False
+        )
+        # Only whole path parts count: these are not the sign-in/lock pages.
+        for value in ("/loginhistory/", "/faces/", "/unlocked/"):
+            with self.subTest(next=value):
+                response = self.client.get("/login/", {"next": value})
+                self.assertRedirects(response, value, fetch_redirect_response=False)
+
+    def test_never_back_to_sign_in_lock_or_face_pages_nor_another_site(self):
+        self.client.force_login(self.user)
+        for value in (
+            "/login/",
+            "/login/?next=/login/",
+            "/login",
+            "/logout/",
+            "/face/?next=/rental/",
+            "/face/api/login/",
+            "/unlock/?next=/",
+            "https://evil.example/",
+            "//evil.example/",
+            "/\\evil.example/",
+            "javascript:alert(1)",
+            "",
+        ):
+            with self.subTest(next=value):
+                response = self.client.get("/login/", {"next": value})
+                self.assertRedirects(response, "/", fetch_redirect_response=False)
+
+    def test_lock_still_applies_on_the_way(self):
+        self.client.force_login(self.user)
+        session = self.client.session
+        session["app_locked"] = True
+        session.save()
+        response = self.client.get("/login/", follow=True)
+        self.assertEqual(
+            response.redirect_chain[:2], [("/", 302), ("/unlock/?next=/", 302)]
+        )
+        self.assertTrue(self.client.session["app_locked"])
+
+    @override_settings(FACE_LOGIN_ENABLED=True)
+    def test_face_check_still_applies_on_the_way(self):
+        self.client.force_login(self.user)
+        response = self.client.get("/login/", {"next": "/rental/"}, follow=True)
+        self.assertEqual(
+            response.redirect_chain[:2],
+            [("/rental/", 302), ("/face/?next=/rental/", 302)],
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "face_login/scan.html")
+
+    def test_sign_in_form_on_an_old_page_still_works(self):
+        # Only opening the page changed: sending the form still signs in,
+        # also as another account, with the same lockout rules.
+        self.client.force_login(self.user)
+        response = self.client.post(
+            "/login/", {"username": "nv_khac", "password": PASSWORD}
+        )
+        self.assertRedirects(response, "/", fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.other.pk)
+        self.client.force_login(self.user)
+        response = self.client.post(
+            "/login/", {"username": "nv_khac", "password": WRONG}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "auth-error")

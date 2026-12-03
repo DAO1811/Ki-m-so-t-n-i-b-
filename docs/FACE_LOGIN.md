@@ -9,6 +9,7 @@ Yêu cầu của chủ phần mềm (30/11/2026): phần mềm tự nhận diệ
 | Máy đã đăng ký | Trang đăng nhập tự quét → `/face/api/login/` → vào thẳng, không mật khẩu |
 | Máy mới | Mật khẩu → `/face/` (xác minh) → máy được ghi nhận |
 | Phiên bị khóa (rời 5 giây, để yên 5 phút, mất kết nối 2 phút) | Màn hình khóa trong trang quét lại; `/unlock/` chuyển tới `/face/`; mở bằng mật khẩu/Face ID của Apple bị chặn (403) |
+| Đang đăng nhập mà mở `/login/` (từ v131: biểu tượng app lưu ở trang đăng nhập, tab cũ, nút Quay lại) | Không hiện trang đăng nhập: chuyển tới `next` an toàn hoặc `/` (không bao giờ về `/login`, `/logout`, `/face`, `/unlock` hay trang ngoài); khóa và quét mặt vẫn áp dụng trên đường đi (`login_guard/views.py`) |
 
 `FaceGateMiddleware` chặn mọi trang (423 cho lời gọi dữ liệu) tới khi phiên có `face_ok_at`. `AppLockMiddleware` (passkeys) xử lý khóa theo thời gian như v124; `/face/` được mở khi đang khóa.
 
@@ -27,6 +28,7 @@ Ngưỡng đổi được qua `FACE_THRESHOLDS` trong settings. Trên 40 ảnh m
 ## Bộ nhận diện trong trình duyệt (`static/face/`)
 - `engine.js`: YuNet (2023mar, MIT) tìm mặt + 5 điểm; căn mặt 112×112 giống OpenCV `alignCrop`; SFace (2021dec, int8 theo khối, Apache-2.0) → 128 số. Chạy bằng onnxruntime-web 1.31.1 (WebAssembly). Đã đối chiếu với OpenCV: điểm mốc trùng khớp, độ giống đặc trưng ≥ 0,999.
 - `scan.js`: camera, hướng dẫn trực tiếp, vòng tròn kiểu Apple sáng dần theo số khung đã quét, ký và gửi. `login-page.js`: trang đăng nhập.
+- Trang để lâu (từ v131, `scan.js`): mã CSRF lấy từ cookie trước (đăng nhập ở tab khác đổi mã, bản ghi trong trang thành cũ); 409 kèm `redirect` ("Bạn đã đăng nhập.") → mở trang đó; 401 (phiên đã hết) → `/login/?next=<trang hiện tại>`; 403 không phải JSON (Django từ chối mã bảo mật) → mở lại địa chỉ trang bằng GET tối đa một lần mỗi phút, không `reload()` để không gửi lại biểu mẫu mật khẩu.
 - Tệp mô hình/runtime **không nằm trong git**: `scripts/fetch_face_assets.py` tải (kiểm sha256) và chỉnh đồ thị khi build Docker (giai đoạn `face-assets`, thiếu tệp thì build thất bại). Chạy tay khi phát triển: `pip install onnx==1.23.2 && python scripts/fetch_face_assets.py`.
 - Lần đầu tải khoảng 12 MB (đã nén gzip), sau đó trình duyệt giữ lại.
 

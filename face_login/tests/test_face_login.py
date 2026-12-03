@@ -327,6 +327,67 @@ class FaceLoginTests(TestCase):
         laptop = self.password_login(self.alice)
         self.assertEqual(laptop.get("/account/password/", **HOST).status_code, 200)
 
+    # --- Old pages (v131) --------------------------------------------------------
+    def test_signed_in_session_is_told_where_to_go(self):
+        # static/face/scan.js follows this answer instead of repeating it.
+        client = self.password_login(self.alice)
+        for path in ("/face/api/login/challenge/", "/face/api/login/"):
+            with self.subTest(path=path):
+                response = post(client, path, {"username": "alice"})
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(
+                    response.json(), {"error": "Bạn đã đăng nhập.", "redirect": "/"}
+                )
+
+    def test_scan_after_the_session_ended_answers_401(self):
+        # static/face/scan.js then opens the sign-in page instead.
+        for path, data in (
+            ("/face/api/challenge/", {"purpose": "verify"}),
+            ("/face/api/verify/", {}),
+            ("/face/api/enroll/", {}),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(post(Client(), path, data).status_code, 401)
+
+    def test_page_left_open_while_signing_in_elsewhere(self):
+        """Signing in renews the security token. A page opened before it sends
+        the old copy and is refused; the cookie, which scan.js now reads first,
+        always carries the current one."""
+        from django.conf import settings
+
+        self.assertFalse(settings.CSRF_COOKIE_HTTPONLY)
+        self.assertFalse(settings.CSRF_USE_SESSIONS)
+        browser = Client(enforce_csrf_checks=True)
+        page = browser.get("/login/", **HOST)
+        old_copy = str(page.context["csrf_token"])
+        other_tab = browser.post(
+            "/login/",
+            {
+                "username": "alice",
+                "password": PASSWORD,
+                "csrfmiddlewaretoken": old_copy,
+            },
+            **HOST,
+        )
+        self.assertEqual(other_tab.status_code, 302)
+        url = "/face/api/login/challenge/"
+        body = json.dumps({"username": "alice"})
+        stale = browser.post(
+            url,
+            body,
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=old_copy,
+            **HOST,
+        )
+        self.assertEqual(stale.status_code, 403)
+        self.assertNotEqual(stale["Content-Type"], "application/json")
+        cookie = browser.cookies["csrftoken"].value
+        fresh = browser.post(
+            url, body, content_type="application/json", HTTP_X_CSRFTOKEN=cookie, **HOST
+        )
+        self.assertEqual(fresh.status_code, 409)
+        self.assertEqual(fresh.json()["redirect"], "/")
+
 
 class GeometryTests(TestCase):
     def test_real_face_turning_shows_nose_parallax_and_photo_does_not(self):

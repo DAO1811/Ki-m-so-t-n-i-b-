@@ -6,8 +6,8 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
-| Bản chính https://kiemsoatnoibolemon.onrender.com | `v130` (03/12/2026) | Cho thuê đồ: mẫu đồ có ảnh (lưu vào Google Drive đã kết nối, thư mục "Cho thuê đồ") và size S đến XXXL; v129: kho đồ (sẵn sàng/đang thuê/chờ giặt/hỏng), làm theo 5 bước, tự tính tiền; v128: nhật ký hoạt động, phân hệ Cho thuê đồ (cọc online VietQR, thế chân, sổ quỹ, báo cáo); v127: trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v131-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo. Bản thử không nối Drive nên không lưu ảnh mẫu đồ |
+| Bản chính https://kiemsoatnoibolemon.onrender.com | `v131` (03/12/2026) | Sửa lỗi đăng nhập bằng khuôn mặt bị kẹt "Bạn đã đăng nhập." (mở trang đăng nhập khi phiên còn thì vào thẳng; tab cũ, phiên đã hết, trang quá cũ tự xử lý); v130: Cho thuê đồ: mẫu đồ có ảnh (lưu vào Google Drive đã kết nối, thư mục "Cho thuê đồ") và size S đến XXXL; v129: kho đồ (sẵn sàng/đang thuê/chờ giặt/hỏng), làm theo 5 bước, tự tính tiền; v128: nhật ký hoạt động, phân hệ Cho thuê đồ (cọc online VietQR, thế chân, sổ quỹ, báo cáo); v127: trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v132-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo. Bản thử không nối Drive nên không lưu ảnh mẫu đồ |
 
 Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201`, `khoi-phuc-truoc-v128-20261202` (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **7/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
 
@@ -59,7 +59,7 @@ https://github.com/DAO1811/Ki-m-so-t-n-i-b-/releases → Draft a new release →
 | `v127` | `4c1e2dd` | bỏ chọn "Set as the latest release" |
 | `v128` | `0f106c4` | bỏ chọn "Set as the latest release" |
 | `v129` | `44382f2` | bỏ chọn "Set as the latest release" |
-| `v130` | `b23db97` | để chọn "Set as the latest release" |
+| `v130` | `b23db97` | bỏ chọn "Set as the latest release" |
 
 ### 6. Mô tả nghiệp vụ Nhân sự (4.1) và Quy trình (4.2)
 **Nhân sự:** thông tin cần lưu; có danh sách phòng ban/chức vụ không; nghỉ phép; chấm công; ai được xem/sửa; thông tin nào chỉ Admin xem (lương, CCCD…).
