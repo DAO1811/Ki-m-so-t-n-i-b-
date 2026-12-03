@@ -30,8 +30,9 @@ from .forms import (
     SettingsForm,
     SettleForm,
     VoidForm,
+    item_choices,
 )
-from .models import Booking, Customer, Item, Payment, Settings
+from .models import Booking, Customer, Design, Item, Payment, Settings
 
 
 def errors_of(exc):
@@ -204,24 +205,31 @@ def bookings(request):
     )
 
 
-def item_defaults():
-    return json.dumps(
-        {
-            str(item.pk): {
-                "price": item.rental_price,
-                "security": item.security_deposit,
-                "quantity": item.quantity,
-            }
-            for item in Item.objects.filter(active=True)
+def item_defaults(keep=()):
+    """Default prices and the design's photo of every size, for the form."""
+    covers = {
+        design.pk: design.cover for design in Design.objects.prefetch_related("photos")
+    }
+    data = {}
+    for item in Item.objects.filter(Q(active=True) | Q(pk__in=list(keep))):
+        cover = covers.get(item.design_id)
+        data[str(item.pk)] = {
+            "price": item.rental_price,
+            "security": item.security_deposit,
+            "quantity": item.quantity,
+            "photo": reverse("rental_photo", args=[cover.pk, "thumb"]) if cover else "",
         }
-    )
+    return json.dumps(data)
 
 
 def booking_form_page(request, booking=None):
     settings_row = Settings.load()
+    keep = set(booking.lines.values_list("item_id", flat=True)) if booking else set()
+    choices = item_choices(keep)
+    line_kwargs = {"item_choices": choices, "keep": keep}
     if request.method == "POST":
         form = BookingForm(request.POST)
-        lines = LineFormSet(request.POST, prefix="lines")
+        lines = LineFormSet(request.POST, prefix="lines", form_kwargs=line_kwargs)
         if form.is_valid() and lines.is_valid():
             data = form.cleaned_data
             chosen = [line for f in lines.forms if (line := f.line())]
@@ -290,7 +298,9 @@ def booking_form_page(request, booking=None):
             initial = {"pickup_date": today, "return_date": today + timedelta(2)}
             line_initial = []
         form = BookingForm(initial=initial)
-        lines = LineFormSet(prefix="lines", initial=line_initial + [{}] * 3)
+        lines = LineFormSet(
+            prefix="lines", initial=line_initial + [{}] * 3, form_kwargs=line_kwargs
+        )
     return render(
         request,
         "rental/booking_form.html",
@@ -298,7 +308,7 @@ def booking_form_page(request, booking=None):
             "form": form,
             "lines": lines,
             "booking": booking,
-            "item_defaults": item_defaults(),
+            "item_defaults": item_defaults(keep),
             "deposit_percent": settings_row.deposit_percent,
             "free_url": reverse("rental_free"),
             "washing_days": settings_row.prepare_days,
@@ -336,7 +346,11 @@ def booking_detail(request, pk):
         max((today - booking.return_date).days, 0) if booking.status == "out" else 0
     )
     revision = {"revision": booking.revision}
-    lines = list(booking.lines.select_related("item"))
+    lines = list(
+        booking.lines.select_related("item__design").prefetch_related(
+            "item__design__photos"
+        )
+    )
     steps = [
         ("pending", "Tạo đơn · chờ cọc"),
         ("reserved", "Đã cọc · giữ đồ"),
@@ -744,7 +758,9 @@ def public_pay(request, token):
         {
             "booking": booking,
             "who": masked(booking.customer),
-            "lines": booking.lines.select_related("item"),
+            "lines": booking.lines.select_related("item__design").prefetch_related(
+                "item__design__photos"
+            ),
             "p": position,
             "settings_row": settings_row,
             "bank": bank_name(settings_row.bank_bin),

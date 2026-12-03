@@ -3,9 +3,11 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from .banks import BANKS
-from .models import Charge, Customer, Item, Payment, Settings, StockMove
+from .models import SIZES, Charge, Customer, Design, Item, Payment, Settings, StockMove
+from .photos import MAX_PHOTOS
 
 PAY_METHODS = [m for m in Payment.METHODS if m[0] != "offset"]
 
@@ -87,6 +89,24 @@ class BookingForm(forms.Form):
         return data
 
 
+def item_choices(keep=()):
+    """Sizes grouped by design for the booking form (one query per page).
+
+    keep: items already on the booking, listed even if no longer rented out,
+    so editing never drops a line silently."""
+    items = Item.objects.filter(Q(active=True) | Q(pk__in=list(keep)))
+    groups = {}
+    for item in sorted(
+        items.select_related("design"),
+        key=lambda i: (i.design.code if i.design else "~", i.size_rank, i.code),
+    ):
+        design = item.design
+        group = f"{design.code} · {design.name}" if design else "Khác"
+        label = str(item) if item.active else f"{item} (ngừng cho thuê)"
+        groups.setdefault(group, []).append((item.pk, label))
+    return [("", "— Chọn mẫu và size —")] + list(groups.items())
+
+
 class LineForm(forms.Form):
     item = forms.ModelChoiceField(
         label="Đồ cho thuê",
@@ -94,12 +114,22 @@ class LineForm(forms.Form):
         required=False,
         empty_label="— Chọn đồ —",
     )
+
     quantity = forms.IntegerField(
         label="Số bộ", min_value=1, max_value=500, initial=1, required=False
     )
     unit_price = MoneyField(label="Giá thuê / bộ", required=False)
     unit_security = MoneyField(label="Thế chân / bộ", required=False)
     note = forms.CharField(label="Ghi chú", max_length=200, required=False)
+
+    def __init__(self, *args, item_choices=None, keep=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        if keep:
+            self.fields["item"].queryset = Item.objects.filter(
+                Q(active=True) | Q(pk__in=list(keep))
+            )
+        if item_choices is not None:
+            self.fields["item"].choices = item_choices
 
     def line(self):
         data = self.cleaned_data
@@ -189,34 +219,108 @@ class VoidForm(forms.Form):
     reason = forms.CharField(label="Lý do hủy dòng", max_length=200)
 
 
-class ItemForm(forms.ModelForm):
-    """The number of sets is set once here; later changes go through the
-    stock card (nhập thêm, hỏng, sửa xong, mất, thanh lý)."""
+class MultiplePhotoInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class PhotosField(forms.FileField):
+    """Several photos in one go (phone gallery or camera)."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault(
+            "widget",
+            MultiplePhotoInput(
+                attrs={"accept": "image/jpeg,image/png,image/webp", "multiple": True}
+            ),
+        )
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        files = data if isinstance(data, (list, tuple)) else ([data] if data else [])
+        files = [super(PhotosField, self).clean(one, initial) for one in files]
+        if len(files) > MAX_PHOTOS:
+            raise ValidationError(f"Mỗi lần chọn tối đa {MAX_PHOTOS} ảnh.")
+        return [one for one in files if one]
+
+
+class DesignForm(forms.ModelForm):
+    """A design with its prices; a new design also gets its sizes (number of
+    sets per size) and photos. Later changes of sets go through the stock
+    card of each size."""
 
     rental_price = MoneyField(label="Giá thuê mặc định (đ/bộ)")
     security_deposit = MoneyField(label="Tiền thế chân mặc định (đ/bộ)")
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if self.instance.pk:
-            self.fields.pop("quantity")
-        else:
-            self.fields["quantity"].label = "Số bộ ban đầu"
+    photos = PhotosField(
+        label=f"Ảnh mẫu (chọn nhiều ảnh, tối đa {MAX_PHOTOS})", required=False
+    )
 
     class Meta:
-        model = Item
+        model = Design
         fields = [
             "code",
             "name",
             "category",
-            "size",
             "color",
             "rental_price",
             "security_deposit",
-            "quantity",
             "active",
             "note",
         ]
+        widgets = {
+            "code": forms.TextInput(
+                attrs={"placeholder": "VD: AD-DO", "autocapitalize": "characters"}
+            ),
+            "name": forms.TextInput(attrs={"placeholder": "VD: Áo dài đỏ thêu sen"}),
+            "category": forms.TextInput(
+                attrs={"placeholder": "VD: Áo dài, Vest, Váy cưới"}
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .designs import missing_sizes
+
+        self.size_fields = []
+        for code, label in missing_sizes(self.instance):
+            name = f"size_{code}"
+            self.fields[name] = forms.IntegerField(
+                label=label,
+                min_value=0,
+                max_value=500,
+                required=False,
+                widget=forms.NumberInput(
+                    attrs={"placeholder": "0", "inputmode": "numeric"}
+                ),
+            )
+            self.size_fields.append(self[name])
+
+    def clean_code(self):
+        return self.cleaned_data["code"].strip().upper()
+
+    def design_fields(self):
+        return {name: self.cleaned_data[name] for name in self.Meta.fields}
+
+    def sizes(self):
+        return {
+            field.name[len("size_") :]: self.cleaned_data.get(field.name) or 0
+            for field in self.size_fields
+        }
+
+
+class PhotoForm(forms.Form):
+    photos = PhotosField(label="Chọn ảnh (được chọn nhiều ảnh)")
+
+
+class SizeForm(forms.Form):
+    size = forms.ChoiceField(label="Size", choices=SIZES)
+    sets = forms.IntegerField(label="Số bộ", min_value=1, max_value=500, initial=1)
+
+    def __init__(self, *args, design=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if design is not None:
+            from .designs import missing_sizes
+
+            self.fields["size"].choices = missing_sizes(design)
 
 
 class CustomerForm(forms.ModelForm):

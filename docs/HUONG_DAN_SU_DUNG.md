@@ -87,14 +87,16 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 
 **Chuẩn bị (quản lý, làm một lần):**
 1. **Cài đặt**: tên cửa hàng, số điện thoại; ngân hàng, số tài khoản, tên chủ tài khoản (không dấu) để nhận cọc online → Lưu → **quét thử mã QR** trên trang bằng app ngân hàng (không cần chuyển). Chỉnh % cọc mặc định (50 %), số ngày giặt/ủi sau ngày trả (1), phí trễ hạn gợi ý (% tiền thuê mỗi ngày, 50 %).
-2. **Kho đồ → Thêm đồ**: mã, tên, size, màu, giá thuê/bộ, tiền thế chân/bộ, số bộ ban đầu.
+2. **Kho đồ → Thêm mẫu đồ** (từ v130): mã mẫu, tên, loại, màu, giá thuê/bộ, tiền thế chân/bộ (một lần cho cả mẫu); ô **Size và số bộ**: gõ số bộ đang có của từng size **S, M, L, XL, XXL, XXXL** (để trống = cửa hàng không có size đó); **Chọn ảnh mẫu** (chụp bằng điện thoại hoặc chọn nhiều ảnh trong thư viện, tối đa 8 ảnh) → **Lưu mẫu**.
 
-**Kho đồ** cho biết mỗi mẫu: tổng bộ, **sẵn sàng**, **khách đang thuê**, **chờ giặt**, **đang hỏng**, **đã giữ cho đơn tới**; chọn khoảng ngày để xem còn bao nhiêu bộ trống. Bấm tên đồ để xem lịch thuê và **thẻ kho**. Mua thêm bộ, phát hiện hỏng, sửa xong, mất tại cửa hàng, thanh lý: quản lý ghi ở **Điều chỉnh kho** (số bộ không sửa tay).
+**Ảnh mẫu** được thu nhỏ, xóa thông tin vị trí rồi lưu vào Google Drive đã kết nối, thư mục **Database phần mềm KSNB → Cho thuê đồ → "mã · tên mẫu"**. Ảnh đầu tiên là ảnh đại diện (bấm **Làm ảnh đại diện** ở ảnh khác để đổi); **Gỡ** chỉ gỡ ảnh khỏi mẫu, tệp gốc vẫn còn trong Drive. Bản thử không lưu ảnh vì không nối Drive.
+
+**Kho đồ** gom theo mẫu: mỗi mẫu có ảnh, tổng bộ, **sẵn sàng**, **khách đang thuê**, **chờ giặt**, **đang hỏng**, **đã giữ cho đơn tới**, và từng dòng size bên dưới; chọn khoảng ngày để xem còn bao nhiêu bộ trống. Bấm tên mẫu để xem ảnh, các size, **Thêm size** (size chưa có) và **Sửa mẫu** (tên, giá, trạng thái cho mọi size; đơn đã tạo giữ giá cũ). Bấm một size để xem lịch thuê và **thẻ kho** của size đó. Mua thêm bộ, phát hiện hỏng, sửa xong, mất tại cửa hàng, thanh lý: quản lý ghi ở **Điều chỉnh kho** của size đó (số bộ không sửa tay).
 
 **Mỗi đơn đi qua 5 bước** (trang đơn chỉ hiện việc cần làm tiếp theo):
 | Bước | Làm gì | Tiền |
 |---|---|---|
-| 1. Tạo đơn | Đơn thuê → Tạo đơn: khách (tên, số điện thoại), ngày lấy, ngày trả, chọn đồ (cột "Còn trống" cho biết đủ bộ không), số bộ; giá/thế chân điền sẵn, sửa được | Tự tính tiền thuê, cọc giữ đồ (50 %), tiền thế chân = thế chân/bộ × số bộ |
+| 1. Tạo đơn | Đơn thuê → Tạo đơn: khách (tên, số điện thoại), ngày lấy, ngày trả, chọn "mẫu · size" (có ảnh nhỏ; cột "Còn trống" cho biết size đó đủ bộ không), số bộ; giá/thế chân điền sẵn, sửa được | Tự tính tiền thuê, cọc giữ đồ (50 %), tiền thế chân = thế chân/bộ × số bộ |
 | 2. Nhận cọc | Gửi link/QR cho khách (mục "Cho khách chuyển khoản online"); khách bấm "Tôi đã chuyển khoản" → kiểm tra ngân hàng → **Xác nhận đã nhận cọc** (tiền mặt cũng ghi ở đây) | Đơn được giữ đồ, không ai đặt trùng được |
 | 3. Giao đồ | Chọn thu tiền mặt hay chuyển khoản → **Đã thu đủ tiền · giao đồ** | Phần mềm tự thu: tiền thuê còn lại + tiền thế chân (ví dụ áo 200k, đã cọc 100k: 100k + 500k) |
 | 4. Nhận lại đồ | Ghi mỗi dòng: số bộ trả tốt / hỏng / mất; phí trễ hạn được gợi ý sẵn, đền bù mất đồ tự điền = thế chân của bộ mất; xem ngay "Hoàn lại cho khách" hoặc "Khách trả thêm" → **Xác nhận** | Phụ thu trừ vào thế chân, hoàn phần còn lại; bộ hỏng chuyển "đang sửa", bộ mất trừ khỏi kho |

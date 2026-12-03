@@ -253,6 +253,12 @@ def upload(content, content_type, sha, context, filename):
         parent = folder(token, connection.folder_id, "NhanTinNoiBo", "chat")
         parent = folder(token, parent, context["year"], "chat-year-" + context["year"])
         parent = folder(token, parent, context["name"], "chat-" + context["key"])
+    elif context["kind"] == "rental":
+        # Photos of the clothes rental module (owner request 03/12/2026).
+        parent = folder(token, connection.folder_id, "Cho thuê đồ", "rental")
+        parent = folder(
+            token, parent, context["name"], "rental-design-" + context["key"]
+        )
     elif context["kind"] == "deviation":
         parent = folder(token, connection.folder_id, "XuLySaiLech", "deviations")
         parent = folder(

@@ -14,10 +14,30 @@ Phân hệ này **tách riêng** để sau này có thể chuyển thành phần
 - Điểm nối với phần mềm hiện tại: `INSTALLED_APPS`, một dòng `include` trong
   `config/urls.py`, mục menu (`navigation.modules`) và nhãn cho nhật ký hoạt động
   (đăng ký mềm trong `apps.py`, bỏ qua nếu không có phân hệ nhật ký).
+- Ảnh mẫu đồ (v130) dùng dịch vụ tệp riêng tư của phần mềm (`inventory.media`,
+  `inventory.drive`, bảng `inventory_storedfile`) **chỉ qua `photos.py`**; `inventory/drive.py`
+  có thêm nhánh `kind == "rental"` để tạo thư mục "Cho thuê đồ" trên Drive.
 
 Tách ra phần mềm riêng: chép thư mục `rental/`, thêm `rental` vào `INSTALLED_APPS`,
 `include("rental.urls")`, một `base.html` có `{% block content %}` và `{% block scripts %}`,
-rồi `python manage.py migrate`.
+viết lại `photos.py` cho nơi lưu ảnh mới (và khóa ngoại `DesignPhoto.file`), rồi
+`python manage.py migrate`.
+
+## Mẫu đồ, size và ảnh (v130; `designs.py`, `photos.py`, `design_views.py`)
+
+- `Design` (mẫu đồ): mã, tên, loại, màu, giá thuê, thế chân, trạng thái. Mỗi size
+  S…XXXL là một `Item` (mã `MÃMẪU-SIZE`), là đơn vị được đếm trên thẻ kho, giữ chỗ và
+  cho thuê. Tên, loại, màu, giá, trạng thái của mẫu được chép xuống các size khi lưu
+  mẫu; đơn đã tạo giữ giá của dòng đơn.
+- `designs.save_design` tạo/sửa mẫu và tạo size mới (mỗi size ghi thẻ kho "Bộ ban đầu");
+  đổi mã mẫu thì đổi mã các size theo. `designs.add_size` thêm size chưa có.
+- `DesignPhoto`: tối đa 8 ảnh mỗi mẫu, ảnh đầu (`position` nhỏ nhất) là ảnh đại diện.
+  Bản chính lưu vào Drive đã kết nối: `<thư mục gốc>/Cho thuê đồ/<mã · tên mẫu>`;
+  máy phát triển (`DEBUG`) lưu vào database; bản thử online không lưu ảnh. Ảnh nhỏ
+  (360 px, 900 px) giữ tạm trong thư mục tạm của máy chủ, không vào database.
+- Gỡ ảnh chỉ xóa dòng `DesignPhoto`; tệp trên Drive và `StoredFile` được giữ để đối chiếu.
+- Trang đặt cọc của khách chỉ trả ảnh của các mẫu có trong đơn đó (`public_photo`).
+- Migration `0003` tạo một mẫu cho mỗi đồ cũ (size viết hoa, chỉ giữ nếu thuộc S…XXXL).
 
 ## Kho đồ (xem `availability.py`)
 

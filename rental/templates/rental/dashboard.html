@@ -7,7 +7,7 @@
   <div class="heading-actions"><a class="button" href="{% url 'rental_booking_new' %}">{% icon 'plus' %}Tạo đơn thuê</a></div>
 </div>
 {% if not settings_row.online_ready and user.is_superuser %}<p class="notice warning">Chưa cài tài khoản ngân hàng nhận cọc online. <a href="{% url 'rental_settings' %}">Cài đặt ngay</a> để khách quét mã QR chuyển khoản.</p>{% endif %}
-{% for row in shortages %}<p class="notice warning">Thiếu {{ row.shortage.1 }} bộ <a href="{% url 'rental_item_detail' row.item.pk %}">{{ row.item.code }} · {{ row.item.name }}</a> cho đơn đã cọc ngày {{ row.shortage.0|date:'d/m/Y' }}.</p>{% endfor %}
+{% for row in shortages %}<p class="notice warning">Thiếu {{ row.shortage.1 }} bộ <a href="{% url 'rental_item_detail' row.item.pk %}">{{ row.item }}</a> cho đơn đã cọc ngày {{ row.shortage.0|date:'d/m/Y' }}.</p>{% endfor %}
 {% if agenda.reported %}<section class="panel rental-agenda is-alert"><div class="panel-title"><h2>Khách báo đã chuyển khoản – kiểm tra tài khoản rồi xác nhận</h2></div>{% include 'rental/_agenda.html' with rows=agenda.reported %}</section>{% endif %}
 {% if agenda.overdue %}<section class="panel rental-agenda is-alert"><div class="panel-title"><h2>Quá hạn trả đồ</h2></div>{% include 'rental/_agenda.html' with rows=agenda.overdue show='return' %}</section>{% endif %}
 <section class="panel rental-agenda"><div class="panel-title"><h2>Lấy đồ hôm nay và ngày mai</h2></div>{% include 'rental/_agenda.html' with rows=agenda.pickups show='pickup' %}</section>

@@ -372,6 +372,7 @@ class ScreensTests(RentalTestCase):
             "rental_reports",
             "rental_settings",
             "rental_item_new",
+            "rental_design_new",
         ):
             self.assertEqual(self.client.get(reverse(name)).status_code, 403, name)
         adjust = self.client.post(
@@ -384,9 +385,13 @@ class ScreensTests(RentalTestCase):
             "rental_cashbook",
             "rental_reports",
             "rental_settings",
-            "rental_item_new",
+            "rental_design_new",
         ):
             self.assertEqual(self.client.get(reverse(name)).status_code, 200, name)
+        # The old "Thêm đồ" link now opens the design form (sizes + photos).
+        self.assertRedirects(
+            self.client.get(reverse("rental_item_new")), reverse("rental_design_new")
+        )
 
     def test_whole_flow_through_the_screens(self):
         self.client.force_login(self.staff)
@@ -476,18 +481,18 @@ class ScreensTests(RentalTestCase):
     def test_new_item_stock_is_written_on_the_stock_card(self):
         self.client.force_login(self.manager)
         self.client.post(
-            reverse("rental_item_new"),
+            reverse("rental_design_new"),
             {
                 "code": "AD-02",
                 "name": "Áo dài xanh",
                 "rental_price": "150k",
                 "security_deposit": "400k",
-                "quantity": "3",
+                "size_M": "3",
                 "active": "on",
             },
         )
-        item = Item.objects.get(code="AD-02")
-        self.assertEqual(item.quantity, 3)
+        item = Item.objects.get(code="AD-02-M")
+        self.assertEqual((item.quantity, item.size, item.name), (3, "M", "Áo dài xanh"))
         self.assertEqual(StockMove.objects.get(item=item).kind, "add")
         self.client.post(
             reverse("rental_stock_adjust", args=[item.pk]),

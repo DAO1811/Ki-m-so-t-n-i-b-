@@ -119,7 +119,7 @@ def conflicts(booking, prepare_days=None):
 
 def describe(problems):
     return "; ".join(
-        f"{item.code} · {item.name}: cần {wanted} bộ nhưng chỉ còn {free} bộ trống "
+        f"{item}: cần {wanted} bộ nhưng chỉ còn {free} bộ trống "
         "trong những ngày này (đã tính ngày giặt)"
         for item, wanted, free in problems
     )

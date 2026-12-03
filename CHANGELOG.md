@@ -2,6 +2,28 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v130 – 03/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 03/12/2026: "phần sản phẩm thêm phần hình ảnh cho sản phẩm và size sản phẩm cho chọn từ S đến XXXL" và "phần ảnh này lưu lên folder Drive đã kết nối". Chỉ thay đổi phân hệ Cho thuê đồ (bảng mới `rental_design`, `rental_designphoto`; bảng `rental_item` thêm cột mẫu) và thêm một nhánh nhỏ trong `inventory/drive.py` để tạo thư mục "Cho thuê đồ" trên Drive; cách lưu tệp của kho, sai lệch, nhắn tin giữ nguyên. Bản chính chưa có dữ liệu cho thuê nên không phải chuyển dữ liệu (đồ cũ nếu có tự thành mẫu một size). Bản thử từ nay mang nhãn `v131-thu`.
+
+### Mẫu đồ nhiều size (S đến XXXL)
+- **Kho đồ → Thêm mẫu đồ**: nhập mã, tên, loại, màu, giá thuê/bộ, tiền thế chân/bộ một lần cho cả mẫu, rồi số bộ của từng size **S, M, L, XL, XXL, XXXL** (để trống = không có size đó).
+- Mỗi size có số bộ, lịch thuê và thẻ kho riêng (mã tự đặt, ví dụ `AD-DO-M`); khách đặt size nào thì giữ bộ của size đó.
+- Trang mẫu: ảnh, bảng các size (tổng, sẵn sàng, đang thuê, chờ giặt, hỏng, đã giữ), thêm size mới. Sửa mẫu (tên, giá, trạng thái) áp dụng cho mọi size và cho đơn tạo sau; đơn đã tạo giữ giá đã thỏa thuận.
+- Kho đồ gom theo mẫu: ảnh đại diện, tổng của mẫu và từng dòng size bên dưới. Form tạo đơn chọn "Tên mẫu · size" (nhóm theo mẫu) kèm ảnh nhỏ; báo cáo "đồ cho thuê nhiều nhất" cộng theo mẫu.
+
+### Ảnh mẫu, lưu vào Google Drive đã kết nối
+- Mỗi mẫu tối đa 8 ảnh (JPG, PNG, WebP; tối đa 8 MB mỗi ảnh); chọn nhiều ảnh một lần, chụp thẳng bằng điện thoại được, xem trước trước khi lưu.
+- Ảnh được thu nhỏ (cạnh dài 1600 px), xoay đúng chiều, xóa thông tin vị trí rồi lưu vào thư mục Drive đã kết nối: **Database phần mềm KSNB → Cho thuê đồ → "mã · tên mẫu"**. Database chỉ giữ mã tham chiếu, không chứa ảnh; ảnh nhỏ để hiển thị được giữ tạm trên máy chủ cho nhanh.
+- Ảnh đầu tiên là ảnh đại diện (đổi được), hiện ở Kho đồ, form tạo đơn, trang đơn thuê và trang đặt cọc của khách (khách chỉ xem được ảnh các mẫu trong đơn của mình).
+- Gỡ ảnh chỉ gỡ khỏi mẫu; tệp gốc vẫn giữ trong Drive để đối chiếu. Một ảnh tải hai lần chỉ lưu một lần. Ảnh lỗi hoặc Drive tạm lỗi không làm mất mẫu, chỉ ảnh đó cần chọn lại.
+- Quyền: nhân viên cho thuê xem ảnh; quản lý thêm mẫu, thêm size, thêm/gỡ ảnh. Nhật ký hoạt động ghi các thao tác này.
+- Bản thử online không nối Drive (quy tắc không dùng Drive thật để thử) nên không lưu ảnh; trang ghi rõ điều này. Ảnh minh họa gửi chủ phần mềm chụp từ bản chạy thử trên máy với ảnh thử.
+
+### Sửa thêm
+- Trên điện thoại, trang mẫu, thẻ kho size và trang đơn thuê không còn bị tràn ngang (lỗi trang đơn thuê và thẻ kho có từ v129).
+- Bảng Kho đồ khi chọn khoảng ngày vừa màn hình laptop 1280 px (cột "Trống" không bị che).
+
 ## v129 – 03/12/2026
 
 Theo yêu cầu của chủ phần mềm: "kiểm tra tính logic và tồn kho quần áo đâu? nhiều chức năng phần này chưa hợp lý và nhìn vô rối". Chỉ thay đổi phân hệ Cho thuê đồ (bảng `rental_*` thêm cột và bảng thẻ kho; chưa có dữ liệu thật). Bản thử từ nay mang nhãn `v130-thu`.

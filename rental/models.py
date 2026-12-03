@@ -105,13 +105,97 @@ class Customer(models.Model):
         return f"{self.name} · {self.phone}"
 
 
-class Item(models.Model):
-    """A design that can be rented (one size/colour); quantity = sets owned."""
+SIZES = [
+    ("S", "S"),
+    ("M", "M"),
+    ("L", "L"),
+    ("XL", "XL"),
+    ("XXL", "XXL"),
+    ("XXXL", "XXXL"),
+]
+SIZE_ORDER = {code: i for i, (code, _label) in enumerate(SIZES)}
 
+
+class Design(models.Model):
+    """A design (mẫu đồ): name, prices and photos, rented in sizes S..XXXL."""
+
+    code = models.CharField(
+        "Mã mẫu",
+        max_length=24,
+        unique=True,
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9][A-Za-z0-9_.-]*$",
+                "Mã mẫu chỉ gồm chữ không dấu, số, dấu gạch (ví dụ AD-DO).",
+            )
+        ],
+    )
+    name = models.CharField("Tên mẫu", max_length=150)
+    category = models.CharField("Loại", max_length=60, blank=True)
+    color = models.CharField("Màu", max_length=40, blank=True)
+    rental_price = models.PositiveIntegerField("Giá thuê mặc định (đ/bộ)")
+    security_deposit = models.PositiveIntegerField("Tiền thế chân mặc định (đ/bộ)")
+    active = models.BooleanField("Đang cho thuê", default=True)
+    note = models.CharField("Ghi chú", max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Mẫu đồ cho thuê"
+        verbose_name_plural = "Mẫu đồ cho thuê"
+        ordering = ["code"]
+
+    def __str__(self):
+        return f"{self.code} · {self.name}"
+
+    @property
+    def cover(self):
+        photos = list(self.photos.all())
+        return photos[0] if photos else None
+
+
+class DesignPhoto(models.Model):
+    """A photo of a design. The picture itself is stored by the software's
+    private file service: in the connected Google Drive folder
+    ("Cho thuê đồ/<mã mẫu>"); the database only keeps the link."""
+
+    design = models.ForeignKey(Design, on_delete=models.CASCADE, related_name="photos")
+    file = models.ForeignKey(
+        "inventory.StoredFile", on_delete=models.PROTECT, related_name="+"
+    )
+    position = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["position", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["design", "file"], name="rental_photo_once_per_design"
+            )
+        ]
+
+
+class Item(models.Model):
+    """One size of a design: the unit that is counted, reserved and rented.
+
+    Name, category, colour and prices are copied from the design (kept in
+    step by services.save_design) so bookings keep the price they were made at.
+    """
+
+    design = models.ForeignKey(
+        Design,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="sizes",
+        verbose_name="Mẫu",
+    )
     code = models.CharField("Mã đồ", max_length=30, unique=True)
     name = models.CharField("Tên đồ", max_length=150)
     category = models.CharField("Loại", max_length=60, blank=True)
-    size = models.CharField("Size", max_length=20, blank=True)
+    size = models.CharField("Size", max_length=20, blank=True, choices=SIZES)
     color = models.CharField("Màu", max_length=40, blank=True)
     rental_price = models.PositiveIntegerField("Giá thuê mặc định (đ/bộ)")
     security_deposit = models.PositiveIntegerField("Tiền thế chân mặc định (đ/bộ)")
@@ -123,13 +207,25 @@ class Item(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name = "Đồ cho thuê"
-        verbose_name_plural = "Đồ cho thuê"
+        verbose_name = "Đồ cho thuê (theo size)"
+        verbose_name_plural = "Đồ cho thuê (theo size)"
         ordering = ["code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["design", "size"], name="rental_one_row_per_design_size"
+            )
+        ]
 
     def __str__(self):
-        extra = " · ".join(v for v in (self.size, self.color) if v)
-        return f"{self.code} · {self.name}" + (f" ({extra})" if extra else "")
+        return (
+            f"{self.name} · size {self.size}"
+            if self.size
+            else f"{self.code} · {self.name}"
+        )
+
+    @property
+    def size_rank(self):
+        return SIZE_ORDER.get(self.size, 99)
 
     @property
     def usable(self):

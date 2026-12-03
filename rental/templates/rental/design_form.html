@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load ui static %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading"><div>
+  <a class="back-link" href="{% if design %}{% url 'rental_design_detail' design.pk %}{% else %}{% url 'rental_items' %}{% endif %}">← {% if design %}{{ design.code }}{% else %}Kho đồ{% endif %}</a>
+  <h1>{% icon 'edit' %}{% if design %}Sửa mẫu {{ design.code }}{% else %}Thêm mẫu đồ cho thuê{% endif %}</h1>
+  <p>{% if design %}Tên, giá và trạng thái áp dụng cho mọi size của mẫu; đơn đã tạo giữ giá đã thỏa thuận. Số bộ của size đã có thay đổi qua thẻ kho.{% else %}Một mẫu đồ có nhiều size. Nhập số bộ đang có cho từng size (để trống = không có size đó), chọn ảnh rồi bấm Lưu.{% endif %}</p>
+</div></div>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="notice error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Thông tin mẫu</h2></div>
+    <div class="form-grid">
+      <div class="field">{{ form.code.label_tag }}{{ form.code }}{{ form.code.errors }}</div>
+      <div class="field">{{ form.name.label_tag }}{{ form.name }}{{ form.name.errors }}</div>
+      <div class="field">{{ form.category.label_tag }}{{ form.category }}{{ form.category.errors }}</div>
+      <div class="field">{{ form.color.label_tag }}{{ form.color }}{{ form.color.errors }}</div>
+      <div class="field">{{ form.rental_price.label_tag }}{{ form.rental_price }}{{ form.rental_price.errors }}</div>
+      <div class="field">{{ form.security_deposit.label_tag }}{{ form.security_deposit }}{{ form.security_deposit.errors }}</div>
+      <div class="field full-width">{{ form.note.label_tag }}{{ form.note }}{{ form.note.errors }}</div>
+      <div class="field"><label class="check">{{ form.active }} {{ form.active.label }}</label></div>
+    </div>
+  </section>
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Size và số bộ</h2></div>
+    <div class="rental-panel-body">
+    {% if existing %}<div class="rental-size-have">{% for item, total in existing %}<a href="{% url 'rental_item_detail' item.pk %}"><span class="rental-size">{{ item.size|default:'—' }}</span>{{ total }} bộ</a>{% endfor %}</div>
+    <p class="hint">Size đã có: đổi số bộ qua thẻ kho của size đó (nhập thêm, hỏng, mất…). Thêm size mới ở ô bên dưới.</p>{% endif %}
+    {% if form.size_fields %}<div class="rental-size-grid">{% for field in form.size_fields %}<label><span class="rental-size">{{ field.label }}</span>{{ field }}<small>bộ</small>{{ field.errors }}</label>{% endfor %}</div>
+    <p class="hint">Để trống hoặc 0 = cửa hàng không có size đó.</p>{% else %}<p class="hint">Mẫu đã có đủ size S đến XXXL.</p>{% endif %}
+    </div>
+  </section>
+  <section class="panel form-panel">
+    <div class="panel-title"><h2>Ảnh mẫu</h2></div>
+    <div class="rental-panel-body">
+    <label class="rental-drop" data-photo-picker>{% icon 'upload' %}<span><strong>Chọn ảnh mẫu</strong><small data-picked>Chụp bằng điện thoại hoặc chọn trong thư viện · JPG, PNG, WebP · tối đa 8 MB mỗi ảnh, {{ max_photos }} ảnh mỗi mẫu</small></span>{{ form.photos }}</label>
+    <div class="rental-previews" data-previews hidden></div>{{ form.photos.errors }}
+    <p class="hint">{% if can_store %}Ảnh được thu nhỏ, xóa thông tin vị trí rồi lưu vào {{ stored_in }}.{% else %}<strong>Bản thử online không nối Google Drive nên không lưu ảnh</strong> (bản chính lưu ảnh vào Google Drive đã kết nối, thư mục “Cho thuê đồ”).{% endif %}{% if design %} Ảnh đã có: xem và gỡ ở trang mẫu.{% endif %} Ảnh lỗi không làm mất mẫu: mẫu vẫn được lưu, chỉ ảnh lỗi cần chọn lại.</p>
+    </div>
+  </section>
+  <div class="form-actions sticky-actions"><button class="button">Lưu mẫu</button></div>
+</form>
+<script src="{% static 'rental/photos.js' %}" defer></script>
+{% endblock %}

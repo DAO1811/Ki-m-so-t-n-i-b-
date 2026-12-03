@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load ui rental static %}
+{% block content %}
+{% include 'rental/_css.html' %}
+<div class="page-heading">
+  <div><a class="back-link" href="{% url 'rental_items' %}">← Kho đồ</a><h1>{% icon 'box' %}{{ design.name }}</h1><p>Mã {{ design.code }}{% if design.category %} · {{ design.category }}{% endif %}{% if design.color %} · {{ design.color }}{% endif %} · giá thuê {{ design.rental_price|vnd }} · thế chân {{ design.security_deposit|vnd }}/bộ{% if not design.active %} · <strong>ngừng cho thuê</strong>{% endif %}</p>{% if design.note %}<p class="muted">{{ design.note }}</p>{% endif %}</div>
+  {% if can_manage %}<div class="heading-actions"><a class="button secondary" href="{% url 'rental_design_edit' design.pk %}">{% icon 'edit' %}Sửa mẫu</a></div>{% endif %}
+</div>
+{% for row in shortages %}<p class="notice warning">Thiếu {{ row.shortage.1 }} bộ size {{ row.item.size }} cho các đơn đã cọc ngày {{ row.shortage.0|date:'d/m/Y' }}.</p>{% endfor %}
+<div class="rental-layout">
+<div class="rental-main">
+<section class="panel rental-gallery-panel" id="anh">
+  <div class="panel-title"><h2>Ảnh mẫu</h2><span class="muted">{{ gallery|length }}/{{ max_photos }} ảnh</span></div>
+  {% if gallery %}<div class="rental-gallery">
+    {% for photo in gallery %}<figure class="{% if forloop.first %}is-cover{% endif %}">
+      <a href="{% url 'rental_photo' photo.pk 'full' %}" target="_blank" rel="noopener"><img src="{% url 'rental_photo' photo.pk 'medium' %}" alt="Ảnh {{ forloop.counter }} của {{ design.name }}" loading="lazy"></a>
+      <figcaption>{% if forloop.first %}<span class="rental-status st-closed">Ảnh đại diện</span>{% elif can_manage %}<form method="post" action="{% url 'rental_photo_cover' design.pk photo.pk %}">{% csrf_token %}<button class="button ghost small">{% icon 'check' %}Làm ảnh đại diện</button></form>{% endif %}
+      {% if can_manage %}<form method="post" action="{% url 'rental_photo_delete' design.pk photo.pk %}" data-confirm="Gỡ ảnh này khỏi mẫu? Tệp gốc vẫn giữ trong Drive.">{% csrf_token %}<button class="button ghost small is-danger">{% icon 'trash' %}Gỡ</button></form>{% endif %}</figcaption>
+    </figure>{% endfor %}
+  </div>{% else %}<p class="rental-empty">Chưa có ảnh.{% if can_manage %} Chọn ảnh bên dưới (chụp bằng điện thoại hoặc chọn trong thư viện ảnh).{% endif %}</p>{% endif %}
+  {% if can_manage %}{% if gallery|length < max_photos %}<form method="post" enctype="multipart/form-data" action="{% url 'rental_design_photos' design.pk %}" class="rental-upload">{% csrf_token %}
+    <label class="rental-drop" data-photo-picker>{% icon 'upload' %}<span><strong>Thêm ảnh</strong><small data-picked>Chụp hoặc chọn nhiều ảnh · JPG, PNG, WebP · tối đa 8 MB mỗi ảnh</small></span>{{ photo_form.photos }}</label>
+    <button class="button">Tải ảnh lên</button>
+    <div class="rental-previews" data-previews hidden></div>
+  </form>{% endif %}
+  <p class="hint">{% if can_store %}Ảnh được thu nhỏ (cạnh dài 1600 px), xóa thông tin vị trí, rồi lưu vào {{ stored_in }}.{% else %}<strong>Bản thử online không nối Google Drive nên không lưu ảnh</strong> (bản chính lưu ảnh vào Google Drive đã kết nối, thư mục “Cho thuê đồ”).{% endif %} Ảnh đầu tiên là ảnh đại diện, hiện ở Kho đồ, form tạo đơn và trang đặt cọc của khách.</p>{% endif %}
+</section>
+<section class="panel"><div class="panel-title"><h2>Các size</h2></div><div class="table-scroll"><table class="rental-stock">
+<thead><tr><th>Size</th><th>Tổng</th><th>Sẵn sàng</th><th>Đang thuê</th><th>Chờ giặt</th><th>Hỏng</th><th>Đã giữ cho đơn tới</th><th></th></tr></thead>
+<tbody>{% for row in rows %}<tr>
+  <td><span class="rental-size">{{ row.item.size|default:'—' }}</span></td>
+  <td><strong>{{ row.total }}</strong></td>
+  <td class="{% if row.ready %}is-good{% endif %}">{{ row.ready }}</td>
+  <td>{{ row.out }}</td><td>{{ row.washing }}</td>
+  <td class="{% if row.broken %}is-warn{% endif %}">{{ row.broken }}</td>
+  <td>{{ row.promised }}</td>
+  <td class="rental-nowrap"><a href="{% url 'rental_item_detail' row.item.pk %}">Lịch · thẻ kho →</a></td>
+</tr>{% empty %}<tr><td colspan="8" class="muted">Chưa có size nào.</td></tr>{% endfor %}</tbody>
+{% if rows|length > 1 %}<tfoot><tr><th>Cộng</th><th>{{ totals.total }}</th><th>{{ totals.ready }}</th><th>{{ totals.out }}</th><th>{{ totals.washing }}</th><th>{{ totals.broken }}</th><th>{{ totals.promised }}</th><th></th></tr></tfoot>{% endif %}
+</table></div></section>
+</div>
+<aside class="rental-side">
+{% if can_manage and size_form.fields.size.choices %}<section class="panel"><div class="panel-title"><h2>Thêm size</h2></div>
+<form method="post" action="{% url 'rental_size_add' design.pk %}" class="rental-form">{% csrf_token %}
+  <label>{{ size_form.size.label }}{{ size_form.size }}</label>
+  <label>{{ size_form.sets.label }}{{ size_form.sets }}</label>
+  <button class="button">Thêm size</button>
+</form>
+<p class="hint">Size mới dùng chung giá và ảnh của mẫu. Thêm bộ cho size đã có: vào “Lịch · thẻ kho” của size đó → Nhập thêm bộ mới.</p>
+</section>{% endif %}
+<section class="panel"><div class="panel-title"><h2>Cách tính</h2></div>
+<p class="hint">Mỗi size có số bộ và thẻ kho riêng; khách đặt size nào thì giữ bộ của size đó. Sẵn sàng = tổng − đang thuê − chờ giặt ({{ washing_days }} ngày) − hỏng.</p>
+</section>
+</aside>
+</div>
+<script src="{% static 'rental/photos.js' %}" defer></script>
+{% endblock %}
