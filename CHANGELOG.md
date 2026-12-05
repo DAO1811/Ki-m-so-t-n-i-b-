@@ -2,6 +2,25 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v133 – 06/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 06/12/2026: "đồng ý làm 4 cái", "kiểm tra dư thừa loại bỏ luôn nhưng không được thay đổi chức năng và lỗi phần mềm"; giữ nguyên khóa đăng nhập theo mạng 20 lần/15 phút. Chỉ sắp xếp lại bên trong và thêm kiểm thử: không đổi database, giao diện, quyền hay luồng nghiệp vụ. Xây trên v132 (chưa phát hành). Bản thử từ nay mang nhãn `v134-thu`.
+
+### Kiểm thử mọi trang theo quyền
+- Kiểm thử mới mở **tất cả các trang** của phần mềm (xem và gửi) bằng tài khoản không được cấp quyền nào: chỉ các trang cá nhân (đổi mật khẩu, passkey, thiết bị đăng nhập, màn hình khóa), trang chủ và phần xem hồ sơ sai lệch (mọi nhân viên được xem theo quy tắc cũ) được mở. Trang mới thêm mà quên chặn quyền sẽ làm kiểm thử báo lỗi (`config/test_page_access.py`).
+- Kết quả rà hiện tại: không trang nghiệp vụ nào bị hở.
+
+### Tách phần nền khỏi phân hệ Kho, bước 1: cửa chung
+- Phân quyền, cấp duyệt và lưu tệp (database/Google Drive) vẫn nằm trong phân hệ Kho, nhưng Nhắn tin, Sai lệch, Trợ lý AI, Cho thuê đồ, trang tài khoản và trang quản trị giờ gọi qua cửa chung `core/permissions.py`, `core/files.py` thay vì gọi thẳng vào Kho. Cửa chung chuyển nguyên lời gọi sang mã cũ nên kết quả không đổi.
+- Các bước sau sẽ dời phần nền ra khỏi Kho mà chỉ phải sửa hai tệp cửa chung. Kiểm thử mới chặn việc gọi thẳng vào Kho cho các phần này và so kết quả cửa chung với mã cũ (`config/test_shared_entry_points.py`).
+
+### Loại bỏ phần dư thừa
+- Rà toàn bộ mã Python, trang giao diện và tệp tĩnh: không có hàm, trang hay tệp nào không dùng (các mục công cụ báo đều được dùng trong giao diện hoặc do Django tự gọi).
+- Gỡ `render.yaml` và `build.sh`: cách triển khai cũ không dùng Docker; bản chính và bản thử chạy bằng `Dockerfile`, Blueprint cũ "admin" chỉ đọc nhánh `preview/dhd-live-test`. Sửa README và tài liệu triển khai cho khớp.
+
+### Kiểm chứng
+- 6 kiểm thử mới; toàn bộ kiểm thử cũ đạt.
+
 ## v132 – 05/12/2026
 
 Theo yêu cầu của chủ phần mềm ngày 05/12/2026: sửa trang để mở trước khi đăng nhập lại, rồi "đồng ý 2 việc trên" (tên tệp giao diện đổi theo phiên bản; thông báo lỗi báo đúng lý do). Không đổi database, quyền, địa chỉ hay luồng nghiệp vụ. Bản thử từ nay mang nhãn `v133-thu`.
