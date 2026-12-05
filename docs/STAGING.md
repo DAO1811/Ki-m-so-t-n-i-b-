@@ -43,7 +43,7 @@ Hiện trạng đã kiểm tra ngày 14/11/2026: dịch vụ chính là `kiemsoa
 4. Chủ phần mềm tự thêm biến `STAGING_SEED_PASSWORD` (mật khẩu chung của 4 tài khoản thử) trên trang Environment của dịch vụ thử. Render khởi động lại; `start.sh` gọi `seed_staging --auto` để nạp dữ liệu thử đúng một lần. Gói Free không có Shell nên không cần chạy lệnh tay.
 5. Kiểm tra lại dịch vụ chính `kiemsoatnoibolemon`: Branch vẫn là `main`, không đổi biến môi trường nào.
 
-`render.yaml` không được sửa trong đợt này, để tránh Render Blueprint tự tạo hoặc đổi dịch vụ.
+`render.yaml` không được sửa trong đợt này, để tránh Render Blueprint tự tạo hoặc đổi dịch vụ. Từ v133 tệp này đã gỡ khỏi mã nguồn: Blueprint cũ "admin" chỉ đọc nhánh `preview/dhd-live-test`, bản chính và bản thử chạy bằng `Dockerfile`.
 
 Lưu ý: Render Free ngủ khi không có truy cập, lần mở đầu có thể chậm khoảng một phút. Điều kiện gói Free của Render và Neon thay đổi theo thời gian; kiểm tra trên tài khoản trước khi tạo, không hứa hạn mức.
 

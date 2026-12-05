@@ -1,6 +1,6 @@
 # Lựa chọn lưu trữ miễn phí và Google Drive
 
-Khảo sát ngày 16/10/2026. Điều kiện dịch vụ có thể thay đổi; kiểm tra lại màn hình đăng ký trước khi chọn gói. Chưa tạo tài khoản, dịch vụ có thu phí, website công khai hoặc DB online cho chủ dự án.
+Khảo sát ngày 16/10/2026. Cập nhật v133: bản chính và bản thử chạy bằng `Dockerfile` (dịch vụ Docker trên Render); `render.yaml` và `build.sh` nhắc dưới đây đã gỡ khỏi mã nguồn. Điều kiện dịch vụ có thể thay đổi; kiểm tra lại màn hình đăng ký trước khi chọn gói. Chưa tạo tài khoản, dịch vụ có thu phí, website công khai hoặc DB online cho chủ dự án.
 
 ## Phương án đề xuất: Render Free + Neon Free
 

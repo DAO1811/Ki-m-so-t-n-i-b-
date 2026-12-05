@@ -20,4 +20,4 @@ Sao lưu DB → thử thay đổi trong môi trường thử nghiệm → chạy
 
 ## Phương án miễn phí đã chuẩn bị
 
-Xem [Render Free + Neon Free](FREE_HOSTING.md). Có `render.yaml`, `build.sh`, `start.sh`, cấu hình hostname tự động của Render và bootstrap admin không cần console. Production bắt buộc PostgreSQL để không vô tình lưu DB trong ổ tạm. Chưa triển khai vào tài khoản nhà cung cấp; điều kiện gói Free cần kiểm tra trong tài khoản của chủ dự án.
+Xem [Render Free + Neon Free](FREE_HOSTING.md). Bản chính và bản thử chạy bằng `Dockerfile` (dịch vụ Docker trên Render) với `start.sh`, cấu hình hostname tự động của Render và bootstrap admin không cần console. Production bắt buộc PostgreSQL để không vô tình lưu DB trong ổ tạm. `render.yaml` và `build.sh` (cách chạy Python không dùng Docker, không còn dịch vụ nào dùng) đã gỡ ở v133. Điều kiện gói Free cần kiểm tra trong tài khoản của chủ dự án.
