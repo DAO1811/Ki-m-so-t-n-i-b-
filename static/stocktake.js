@@ -3,7 +3,16 @@
   if (!root) return;
   const byId = (id) => document.getElementById(id),
     status = byId("scan-status");
-  const token = root.querySelector("[name=csrfmiddlewaretoken]").value;
+  // Read at each send, the cookie first: signing in again, also in another
+  // tab, renews the security token, and the copy in this page is then refused.
+  const token = () => {
+    const cookie = document.cookie
+      .split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("csrftoken="));
+    const value = cookie ? decodeURIComponent(cookie.slice(10)) : "";
+    return value || root.querySelector("[name=csrfmiddlewaretoken]").value;
+  };
   let scanner = null,
     running = false,
     busy = false,
@@ -131,7 +140,7 @@
     retryButton.hidden = false;
     const response = await fetch(root.dataset.count, {
       method: "POST",
-      headers: { "X-CSRFToken": token, Accept: "application/json" },
+      headers: { "X-CSRFToken": token(), Accept: "application/json" },
       body: new URLSearchParams(pending),
     });
     if (response.status >= 400 && response.status < 500) clearPending();

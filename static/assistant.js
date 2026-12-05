@@ -1,6 +1,16 @@
 import { CloudConversation } from "./assistant-cloud.js";
 /* Grounded internal lookup and Groq chat (Trợ lý AI v2). No on-device model. */
 const root = document.getElementById("dhd-assistant");
+/* The cookie first: signing in again, also in another tab, renews the
+   security token, and the copy written into this page is then refused. */
+function csrf() {
+  const cookie = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("csrftoken="));
+  const value = cookie ? decodeURIComponent(cookie.slice(10)) : "";
+  return value || root.querySelector("[name=csrfmiddlewaretoken]").value;
+}
 if (root) {
   const $ = (id) => document.getElementById(id);
   const panel = $("ai-panel"),
@@ -164,7 +174,7 @@ if (root) {
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
-          "X-CSRFToken": root.querySelector("[name=csrfmiddlewaretoken]").value,
+          "X-CSRFToken": csrf(),
         },
         body: JSON.stringify({
           question,

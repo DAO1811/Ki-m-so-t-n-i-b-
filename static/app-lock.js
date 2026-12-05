@@ -37,8 +37,14 @@
     }));
   }
 
+  // The cookie first: signing in again, also in another tab, renews the
+  // security token, and the copy written into this page is then refused.
+  // Never throws: lock() sends this before it shows the lock screen.
   function csrfToken() {
-    return document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || "";
+    const cookie = document.cookie.split(";").map((c) => c.trim()).find((c) => c.startsWith("csrftoken="));
+    let value = "";
+    try { value = cookie ? decodeURIComponent(cookie.slice(10)) : ""; } catch { /* malformed: use the page copy */ }
+    return value || document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || "";
   }
 
   function post(url) {

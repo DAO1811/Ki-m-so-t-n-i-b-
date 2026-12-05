@@ -35,8 +35,19 @@
     if (text !== undefined) el.textContent = text;
     return el;
   };
-  const csrf = () =>
-    document.querySelector("#chat-compose [name=csrfmiddlewaretoken]").value;
+  // The cookie first: signing in again, also in another tab, renews the
+  // security token, and the copy written into this page is then refused.
+  const csrf = () => {
+    const cookie = document.cookie
+      .split(";")
+      .map((c) => c.trim())
+      .find((c) => c.startsWith("csrftoken="));
+    const value = cookie ? decodeURIComponent(cookie.slice(10)) : "";
+    return (
+      value ||
+      document.querySelector("#chat-compose [name=csrfmiddlewaretoken]").value
+    );
+  };
   const error = (message, id = "chat-error") => {
     $(id).textContent = message || "";
     $(id).hidden = !message;
@@ -71,7 +82,12 @@
         result = await response.json();
       } catch {
         result = {
-          error: "Máy chủ chưa phản hồi. Nội dung đang soạn vẫn được giữ.",
+          // A 403 page instead of an answer: the page is out of date or the
+          // access changed; only loading the page again helps.
+          error:
+            response.status === 403
+              ? "Trang đã cũ hoặc quyền đã thay đổi. Vui lòng sao chép nội dung đang soạn (nếu có) rồi tải lại trang."
+              : "Máy chủ chưa phản hồi. Nội dung đang soạn vẫn được giữ.",
         };
       }
       if (!response.ok) {

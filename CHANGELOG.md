@@ -2,6 +2,24 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v132 – 05/12/2026
+
+Mở rộng phần sửa của v131 cho các phần còn lại của trang web. Không đổi database, không đổi máy chủ, quyền hay luồng nghiệp vụ; chỉ đổi cách 7 tệp trên trình duyệt lấy mã bảo mật (`static/chat.js`, `static/assistant.js`, `static/assistant-cloud.js`, `static/app-lock.js`, `static/passkeys.js`, `static/stocktake.js`, `static/drive-picker.js`). Bản thử từ nay mang nhãn `v133-thu`.
+
+### Nguyên nhân
+- Mỗi lần đăng nhập, phần mềm cấp mã bảo mật mới cho mọi tab. Trang mở từ trước vẫn gửi mã cũ ghi sẵn trong trang nên bị từ chối. Ví dụ: để mở trang Nhắn tin, đăng xuất rồi đăng nhập lại ở tab khác, quay lại tab cũ bấm gửi.
+- Khi đó người dùng thấy thông báo sai lý do: "Máy chủ chưa phản hồi" (nhắn tin), "Quyền dùng trợ lý đã thay đổi" (Trợ lý AI), "Quyền trò chuyện AI đã thay đổi" (Trò chuyện AI), "Không nhận được phản hồi hợp lệ" (quét kiểm kê); mở khóa màn hình bằng mật khẩu không được và giữ phiên mở không có tác dụng.
+
+### Sửa
+- Nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, khóa màn hình (giữ phiên, mở khóa bằng mật khẩu/passkey) và chọn thư mục Drive luôn dùng mã bảo mật mới nhất trình duyệt đang giữ, như khung quét khuôn mặt từ v131. Tab cũ gửi được bình thường, không cần tải lại.
+- Nhắn tin: nếu máy chủ vẫn trả trang từ chối (403), báo "Trang đã cũ hoặc quyền đã thay đổi. Vui lòng sao chép nội dung đang soạn (nếu có) rồi tải lại trang." thay cho "Máy chủ chưa phản hồi".
+- Chọn thư mục Drive: trường hợp tương tự báo "Trang đã cũ. Vui lòng tải lại trang rồi chọn lại thư mục."
+- Các thông báo khác, địa chỉ gửi và cách xử lý lỗi giữ nguyên.
+
+### Kiểm chứng
+- 8 kiểm thử mới (`config/test_old_tab_token.py`): mỗi chức năng trên, tab cũ gửi mã ghi trong trang bị từ chối, gửi mã mới nhất thì được nhận; thêm một kiểm thử bảo đảm mọi tệp trên trình duyệt có dùng mã bảo mật đều đọc mã mới nhất trước. Toàn bộ kiểm thử cũ đạt.
+- Chạy thử trên máy (database thử, tài khoản thử): bản v131 bị từ chối ở cả 6 tình huống nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, giữ phiên, mở khóa bằng mật khẩu; bản sửa cả 6 đều gửi được. Trò chuyện AI dùng câu trả lời giả lập trên máy, không gọi Groq. Chọn thư mục Drive chỉ kiểm bằng kiểm thử tự động vì cần kết nối Google thật.
+
 ## v131 – 03/12/2026
 
 Sửa gấp theo yêu cầu của chủ phần mềm ngày 03/12/2026: "kiểm tra gấp lại chức năng đăng nhập bằng faceid đang bị lỗi", "làm thật kỹ rồi đóng gói lại". Không đổi database, không đổi cách nhận diện, ngưỡng so khớp hay chống giả mạo khuôn mặt; chỉ sửa trang đăng nhập (`login_guard/views.py`, chỉ khi mở trang) và cách khung quét xử lý câu trả lời của máy chủ (`static/face/scan.js`). Bản thử từ nay mang nhãn `v132-thu`.

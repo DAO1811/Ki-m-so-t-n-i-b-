@@ -96,13 +96,14 @@
     };
   }
 
+  // The cookie first: signing in again, also in another tab, renews the
+  // security token, and the copy written into this page is then refused.
   function csrfToken() {
-    const hidden = document.querySelector('input[name="csrfmiddlewaretoken"]');
-    if (hidden?.value) return hidden.value;
-    const cookie = document.cookie.split(";").find((part) => part.trim().startsWith("csrftoken="));
-    if (!cookie) return "";
-    try { return decodeURIComponent(cookie.trim().slice("csrftoken=".length)); }
-    catch { return ""; }
+    const cookie = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith("csrftoken="));
+    let value = "";
+    try { value = cookie ? decodeURIComponent(cookie.slice("csrftoken=".length)) : ""; }
+    catch { value = ""; }
+    return value || document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || "";
   }
 
   async function postJSON(url, payload, signal) {
