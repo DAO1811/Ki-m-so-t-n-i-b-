@@ -72,9 +72,11 @@ export class CloudConversation {
     try {
       data = await response.json();
     } catch {
+      // A refusal of access comes as JSON (config/errors.py); a 403 page
+      // instead means the page is out of date.
       throw Error(
         response.status === 403
-          ? "Quyền trò chuyện AI đã thay đổi. Nhờ Admin kiểm tra lại quyền."
+          ? "Trang đã cũ. Vui lòng tải lại trang rồi hỏi lại."
           : "Máy chủ chưa phản hồi đúng. Câu hỏi được giữ để thử lại.",
       );
     }

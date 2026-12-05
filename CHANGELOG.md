@@ -4,21 +4,24 @@ Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng 
 
 ## v132 – 05/12/2026
 
-Mở rộng phần sửa của v131 cho các phần còn lại của trang web. Không đổi database, không đổi máy chủ, quyền hay luồng nghiệp vụ; chỉ đổi cách 7 tệp trên trình duyệt lấy mã bảo mật (`static/chat.js`, `static/assistant.js`, `static/assistant-cloud.js`, `static/app-lock.js`, `static/passkeys.js`, `static/stocktake.js`, `static/drive-picker.js`). Bản thử từ nay mang nhãn `v133-thu`.
+Theo yêu cầu của chủ phần mềm ngày 05/12/2026: sửa trang để mở trước khi đăng nhập lại, rồi "đồng ý 2 việc trên" (tên tệp giao diện đổi theo phiên bản; thông báo lỗi báo đúng lý do). Không đổi database, quyền, địa chỉ hay luồng nghiệp vụ. Bản thử từ nay mang nhãn `v133-thu`.
 
-### Nguyên nhân
-- Mỗi lần đăng nhập, phần mềm cấp mã bảo mật mới cho mọi tab. Trang mở từ trước vẫn gửi mã cũ ghi sẵn trong trang nên bị từ chối. Ví dụ: để mở trang Nhắn tin, đăng xuất rồi đăng nhập lại ở tab khác, quay lại tab cũ bấm gửi.
-- Khi đó người dùng thấy thông báo sai lý do: "Máy chủ chưa phản hồi" (nhắn tin), "Quyền dùng trợ lý đã thay đổi" (Trợ lý AI), "Quyền trò chuyện AI đã thay đổi" (Trò chuyện AI), "Không nhận được phản hồi hợp lệ" (quét kiểm kê); mở khóa màn hình bằng mật khẩu không được và giữ phiên mở không có tác dụng.
+### Trang để mở trước khi đăng nhập lại
+- Nguyên nhân: mỗi lần đăng nhập, phần mềm cấp mã bảo mật mới cho mọi tab. Trang mở từ trước vẫn gửi mã cũ ghi sẵn trong trang nên bị từ chối (ví dụ để mở trang Nhắn tin, đăng nhập lại ở tab khác, quay lại tab cũ bấm gửi). Người dùng thấy thông báo sai lý do: "Máy chủ chưa phản hồi", "Quyền dùng trợ lý đã thay đổi", "Quyền trò chuyện AI đã thay đổi", "Không nhận được phản hồi hợp lệ"; mở khóa màn hình bằng mật khẩu không được.
+- Sửa: Nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, khóa màn hình (giữ phiên, mở khóa bằng mật khẩu/passkey) và chọn thư mục Drive luôn dùng mã bảo mật mới nhất trình duyệt đang giữ, như khung quét khuôn mặt từ v131 (`static/chat.js`, `assistant.js`, `assistant-cloud.js`, `app-lock.js`, `passkeys.js`, `stocktake.js`, `drive-picker.js`). Tab cũ gửi được bình thường, không cần tải lại.
 
-### Sửa
-- Nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, khóa màn hình (giữ phiên, mở khóa bằng mật khẩu/passkey) và chọn thư mục Drive luôn dùng mã bảo mật mới nhất trình duyệt đang giữ, như khung quét khuôn mặt từ v131. Tab cũ gửi được bình thường, không cần tải lại.
-- Nhắn tin: nếu máy chủ vẫn trả trang từ chối (403), báo "Trang đã cũ hoặc quyền đã thay đổi. Vui lòng sao chép nội dung đang soạn (nếu có) rồi tải lại trang." thay cho "Máy chủ chưa phản hồi".
-- Chọn thư mục Drive: trường hợp tương tự báo "Trang đã cũ. Vui lòng tải lại trang rồi chọn lại thư mục."
-- Các thông báo khác, địa chỉ gửi và cách xử lý lỗi giữ nguyên.
+### Tên tệp giao diện đổi theo phiên bản
+- Trước đây tên tệp giao diện (JS, CSS, phông chữ) không đổi giữa các phiên bản, nên sau khi cập nhật, trình duyệt có thể vẫn dùng bản cũ đã lưu và chạy lẫn mã cũ với máy chủ mới.
+- Từ v132 tên tệp kèm dấu nội dung (ví dụ `chat.3f9a1c2b7d10.js`): tệp nào thay đổi thì có tên mới nên máy người dùng tải ngay bản mới; tệp không đổi vẫn dùng bản đã lưu. Các tệp gọi lẫn nhau (Trợ lý AI, khung quét khuôn mặt) cũng trỏ tới đúng bản mới. Tên cũ vẫn giữ để các đường dẫn ghi sẵn trong mã (biểu tượng cảm xúc, bộ nhận diện khuôn mặt) chạy như trước (`config/static_storage.py`).
+
+### Thông báo lỗi báo đúng lý do
+- Trước đây khi thiếu quyền, máy chủ trả trang "Chưa có quyền truy cập" giống hệt khi trang đã cũ, nên các chức năng trên trang phải đoán lý do.
+- Từ v132, khi chức năng trên trang (nhắn tin, Trợ lý AI, kiểm kê…) bị từ chối vì thiếu quyền, máy chủ trả kèm đúng lý do (ví dụ "Bạn chưa được admin cấp quyền cho mục hoặc thao tác này.", "Chỉ quản trị viên được xem nhật ký hoạt động.") và trang hiện đúng câu đó. Mở trang bình thường khi thiếu quyền vẫn thấy trang "Chưa có quyền truy cập" như cũ (`config/errors.py`).
+- Trang đã cũ thì báo "Trang đã cũ…" kèm việc cần làm: Nhắn tin nhắc sao chép nội dung đang soạn rồi tải lại trang (và không còn dừng cuộc gọi với lý do "quyền hoặc thành viên đã thay đổi"); Trợ lý AI và Trò chuyện AI "tải lại trang rồi hỏi lại"; kiểm kê báo lượt đếm chưa được ghi; chọn thư mục Drive "tải lại trang rồi chọn lại thư mục".
 
 ### Kiểm chứng
-- 8 kiểm thử mới (`config/test_old_tab_token.py`): mỗi chức năng trên, tab cũ gửi mã ghi trong trang bị từ chối, gửi mã mới nhất thì được nhận; thêm một kiểm thử bảo đảm mọi tệp trên trình duyệt có dùng mã bảo mật đều đọc mã mới nhất trước. Toàn bộ kiểm thử cũ đạt.
-- Chạy thử trên máy (database thử, tài khoản thử): bản v131 bị từ chối ở cả 6 tình huống nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, giữ phiên, mở khóa bằng mật khẩu; bản sửa cả 6 đều gửi được. Trò chuyện AI dùng câu trả lời giả lập trên máy, không gọi Groq. Chọn thư mục Drive chỉ kiểm bằng kiểm thử tự động vì cần kết nối Google thật.
+- 20 kiểm thử mới: `config/test_old_tab_token.py` (8: tab cũ gửi mã cũ bị từ chối, gửi mã mới nhất được nhận ở từng chức năng; mọi tệp có dùng mã bảo mật đều đọc mã mới nhất trước), `config/test_static_storage.py` (7: đóng gói thật bằng cách của bản chính rồi kiểm tra mọi tệp mà trang dùng đều có tên mới, trang và các tệp gọi nhau trỏ đúng tên mới, ngoài đường dẫn không thay đổi nội dung nào), `config/test_refusal_reasons.py` (5: lý do thiếu quyền tới đúng chức năng trên trang, trang mở bình thường giữ trang báo cũ, trang đã cũ vẫn nhận ra được). Toàn bộ kiểm thử cũ đạt.
+- Chạy thử trên máy (database thử, tài khoản thử): bản v131 bị từ chối ở cả 6 tình huống nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, giữ phiên, mở khóa bằng mật khẩu. Chạy thử bản sửa trên trình duyệt chưa làm; sẽ làm trước khi chủ phần mềm duyệt. Trò chuyện AI chỉ dùng câu trả lời giả lập trên máy, không gọi Groq. Chọn thư mục Drive chỉ kiểm bằng kiểm thử tự động vì cần kết nối Google thật.
 
 ## v131 – 03/12/2026
 

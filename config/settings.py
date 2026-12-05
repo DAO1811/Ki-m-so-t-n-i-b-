@@ -1,4 +1,5 @@
 import os
+import sys
 import tempfile
 from pathlib import Path
 
@@ -110,10 +111,18 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 # Gzip copies of static files at collectstatic (WhiteNoise serves them when the
 # browser accepts gzip): the face sign-in runtime and models load ~3x faster.
+# Collected names carry a hash of their content, so browsers load the new
+# scripts and styles after each release (config/static_storage.py).
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+    "staticfiles": {"BACKEND": "config.static_storage.HashedStaticStorage"},
 }
+if sys.argv[1:2] == ["test"]:
+    # Tests render pages without collecting static files first; the hashed
+    # storage is tested on its own (config/test_static_storage.py).
+    STORAGES["staticfiles"] = {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"
+    }
 STATICFILES_DIRS = [BASE_DIR / "static"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Development database-file cap; production files are stored on Google Drive.

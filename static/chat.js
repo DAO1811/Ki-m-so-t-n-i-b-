@@ -77,22 +77,24 @@
               : JSON.stringify(data),
         signal: controller.signal,
       });
-      let result;
+      let result,
+        stale = false;
       try {
         result = await response.json();
       } catch {
+        // A refusal of access comes as JSON (config/errors.py); a 403 page
+        // instead means the page is out of date: only loading it again helps.
+        stale = response.status === 403;
         result = {
-          // A 403 page instead of an answer: the page is out of date or the
-          // access changed; only loading the page again helps.
-          error:
-            response.status === 403
-              ? "Trang đã cũ hoặc quyền đã thay đổi. Vui lòng sao chép nội dung đang soạn (nếu có) rồi tải lại trang."
-              : "Máy chủ chưa phản hồi. Nội dung đang soạn vẫn được giữ.",
+          error: stale
+            ? "Trang đã cũ. Vui lòng sao chép nội dung đang soạn (nếu có) rồi tải lại trang."
+            : "Máy chủ chưa phản hồi. Nội dung đang soạn vẫn được giữ.",
         };
       }
       if (!response.ok) {
         if (
           [401, 403, 404].includes(response.status) &&
+          !stale &&
           url.includes("/rooms/")
         )
           window.dispatchEvent(new Event("chat-access-denied"));

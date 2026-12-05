@@ -24,6 +24,8 @@ urlpatterns = [
     path("", include("rental.urls")),
     path("", include("inventory.urls")),
 ]
+# Script requests get the reason of a refusal as JSON (config/errors.py).
+handler403 = "config.errors.permission_denied"
 admin.site.site_header = "Kho Việt · Quản trị hệ thống"
 admin.site.site_title = "Kho Việt"
 admin.site.index_title = "Danh mục, nhân viên và phân quyền"

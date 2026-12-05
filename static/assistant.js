@@ -187,9 +187,11 @@ if (root) {
       try {
         data = await response.json();
       } catch {
+        // A refusal of access comes as JSON (config/errors.py); a 403 page
+        // instead means the page is out of date.
         throw Error(
           response.status === 403
-            ? "Quyền dùng trợ lý đã thay đổi. Nhờ admin kiểm tra lại quyền tài khoản."
+            ? "Trang đã cũ. Vui lòng tải lại trang rồi hỏi lại."
             : "Máy chủ chưa phản hồi đúng. Câu hỏi vẫn được giữ để thử lại.",
         );
       }

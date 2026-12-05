@@ -33,8 +33,12 @@
     try {
       data = await response.json();
     } catch {
+      // A refusal of access comes as JSON (config/errors.py); a 403 page
+      // instead means the page is out of date and the count was not saved.
       throw new Error(
-        "Không nhận được phản hồi hợp lệ. Kiểm tra phiên đăng nhập và xác minh lượt đếm trước khi tiếp tục.",
+        response.status === 403
+          ? "Trang đã cũ nên lượt đếm này chưa được ghi. Vui lòng tải lại trang rồi kiểm tra số đã đếm."
+          : "Không nhận được phản hồi hợp lệ. Kiểm tra phiên đăng nhập và xác minh lượt đếm trước khi tiếp tục.",
       );
     }
     if (!response.ok)
