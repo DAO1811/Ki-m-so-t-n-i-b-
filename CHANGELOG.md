@@ -19,7 +19,8 @@ Theo yêu cầu của chủ phần mềm ngày 06/12/2026: "đồng ý làm 4 c�
 - Gỡ `render.yaml` và `build.sh`: cách triển khai cũ không dùng Docker; bản chính và bản thử chạy bằng `Dockerfile`, Blueprint cũ "admin" chỉ đọc nhánh `preview/dhd-live-test`. Sửa README và tài liệu triển khai cho khớp.
 
 ### Kiểm chứng
-- 6 kiểm thử mới; toàn bộ kiểm thử cũ đạt.
+- 6 kiểm thử mới; toàn bộ 730 kiểm thử đạt.
+- Chạy thử trên máy (database thử, tài khoản thử): nhắn tin, Trợ lý AI, kiểm kê QR, giữ phiên, mở khóa vẫn chạy như v132; 16 trang chính mở bằng `thu_admin` và `thu_nguoilap` cho kết quả (mở được / bị chặn / chuyển trang) giống hệt v132 ở cả 32 lượt.
 
 ## v132 – 05/12/2026
 
