@@ -3,9 +3,9 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
+from core.permissions import is_admin
 from deviations import access
 from deviations.constants import CaseStatus as S
-from inventory.access import is_admin
 
 from . import approvals, form_data
 from .common import reason_required, record, snapshot

@@ -3,8 +3,8 @@
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from core.permissions import has_function, is_admin
 from deviations.form_schema import ANALYSIS_EXTRA, ROLES, structured_data
-from inventory.access import has_function, is_admin
 
 
 def display_name(user):
@@ -12,7 +12,7 @@ def display_name(user):
 
 
 def job_title(user):
-    from inventory.models import FunctionAccess
+    from core.permissions import FunctionAccess
 
     return (
         FunctionAccess.objects.filter(user=user)

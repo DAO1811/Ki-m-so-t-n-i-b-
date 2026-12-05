@@ -1,4 +1,4 @@
-from inventory.access import is_admin
+from core.permissions import is_admin
 
 from .services import locked_accounts
 

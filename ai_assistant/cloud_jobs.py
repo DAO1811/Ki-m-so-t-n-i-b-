@@ -19,7 +19,7 @@ from django.core.exceptions import PermissionDenied
 from django.db import close_old_connections, transaction
 from django.utils import timezone
 
-from inventory.access import has_function
+from core.permissions import has_function
 
 from . import groq_provider as provider
 from . import tools as lookup

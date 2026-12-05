@@ -2,8 +2,7 @@
 
 from django.core.exceptions import PermissionDenied
 
-from inventory.access import has_function, is_admin
-from inventory.hierarchy import approval_level
+from core.permissions import approval_level, has_function, is_admin
 
 
 def require_member(user):

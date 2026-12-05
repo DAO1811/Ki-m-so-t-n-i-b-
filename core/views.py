@@ -7,14 +7,14 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
-from inventory.access import (
+from core.permissions import (
     FUNCTION_KEYS,
     FUNCTION_ROWS,
+    FunctionAccess,
     function_codes,
     normalize_permissions,
 )
 from inventory.forms import EmployeeForm
-from inventory.models import FunctionAccess
 
 
 def require_admin(user):
@@ -75,7 +75,7 @@ def employee_form(request, pk=None):
                     from django.contrib.admin.models import ADDITION, CHANGE, LogEntry
                     from django.contrib.contenttypes.models import ContentType
 
-                    from inventory.models import FunctionAccess
+                    from core.permissions import FunctionAccess
 
                     previous = (
                         FunctionAccess.objects.filter(user=employee).first()

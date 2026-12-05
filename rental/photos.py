@@ -49,7 +49,7 @@ def can_store():
 def add(design, user, upload):
     """Check, store on Drive and attach one photo. The same photo twice is
     kept once. Raises ValidationError with a plain message."""
-    from inventory.media import validate_upload
+    from core.files import validate_upload
 
     validated = validate_upload(upload, photo=True)  # before any lock
     return _attach(design.pk, user, validated)
@@ -57,7 +57,7 @@ def add(design, user, upload):
 
 @transaction.atomic
 def _attach(design_pk, user, validated):
-    from inventory.media import store_file
+    from core.files import store_file
 
     design = Design.objects.select_for_update().get(pk=design_pk)
     digest = sha256(validated[0]).hexdigest()
@@ -109,7 +109,7 @@ def make_cover(design_pk, photo_pk):
 def original(photo):
     file = photo.file
     if file.provider == "drive":
-        from inventory.drive import download
+        from core.files import download
 
         return download(file)
     return bytes(file.data or b"")
