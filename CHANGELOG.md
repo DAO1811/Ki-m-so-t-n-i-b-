@@ -21,7 +21,7 @@ Theo yêu cầu của chủ phần mềm ngày 05/12/2026: sửa trang để m�
 
 ### Kiểm chứng
 - 20 kiểm thử mới: `config/test_old_tab_token.py` (8: tab cũ gửi mã cũ bị từ chối, gửi mã mới nhất được nhận ở từng chức năng; mọi tệp có dùng mã bảo mật đều đọc mã mới nhất trước), `config/test_static_storage.py` (7: đóng gói thật bằng cách của bản chính rồi kiểm tra mọi tệp mà trang dùng đều có tên mới, trang và các tệp gọi nhau trỏ đúng tên mới, ngoài đường dẫn không thay đổi nội dung nào), `config/test_refusal_reasons.py` (5: lý do thiếu quyền tới đúng chức năng trên trang, trang mở bình thường giữ trang báo cũ, trang đã cũ vẫn nhận ra được). Toàn bộ kiểm thử cũ đạt.
-- Chạy thử trên máy (database thử, tài khoản thử): bản v131 bị từ chối ở cả 6 tình huống nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, giữ phiên, mở khóa bằng mật khẩu. Chạy thử bản sửa trên trình duyệt chưa làm; sẽ làm trước khi chủ phần mềm duyệt. Trò chuyện AI chỉ dùng câu trả lời giả lập trên máy, không gọi Groq. Chọn thư mục Drive chỉ kiểm bằng kiểm thử tự động vì cần kết nối Google thật.
+- Chạy thử trên máy (database thử, tài khoản thử `thu_nguoilap`): bản v131 bị từ chối ở cả 6 tình huống nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, giữ phiên, mở khóa bằng mật khẩu; bản `v132-thu-local-f2c7c95` cả 6 đều được nhận (tin đã gửi, trợ lý trả lời, kiểm kê cộng 1, màn hình khóa mở) và trang tải các tệp giao diện tên mới. Trò chuyện AI chỉ dùng câu trả lời giả lập trên máy, không gọi Groq. Chọn thư mục Drive chỉ kiểm bằng kiểm thử tự động vì cần kết nối Google thật.
 
 ## v131 – 03/12/2026
 
