@@ -2,7 +2,7 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
-## v131 – 03/12/2026
+## v131 – 17/12/2026
 
 Sửa gấp theo yêu cầu của chủ phần mềm ngày 03/12/2026: "kiểm tra gấp lại chức năng đăng nhập bằng faceid đang bị lỗi", "làm thật kỹ rồi đóng gói lại". Không đổi database, không đổi cách nhận diện, ngưỡng so khớp hay chống giả mạo khuôn mặt; chỉ sửa trang đăng nhập (`login_guard/views.py`, chỉ khi mở trang) và cách khung quét xử lý câu trả lời của máy chủ (`static/face/scan.js`). Bản thử từ nay mang nhãn `v132-thu`.
 
