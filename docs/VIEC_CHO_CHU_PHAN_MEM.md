@@ -82,6 +82,16 @@ Không làm thì trang vẫn có thanh pin của dự án phần mềm (phần m
 ### 7. Thử và duyệt `v123-thu`
 Thử theo [nghiem-thu/v123-thu.md](nghiem-thu/v123-thu.md) (phần AI cần làm việc 1 trước). Mọi dòng đạt thì báo "Đạt v123-thu, phát hành".
 
+### 10. (Tùy chọn) Xóa hẳn dịch vụ cũ trên Render
+Ngày 18/12/2026, theo đồng ý của chủ phần mềm, đã **tạm dừng** dịch vụ cũ `dhd-ksnb-test` (nhánh `preview/dhd-live-test`, lần triển khai duy nhất ngày 16/10/2026 bị lỗi) và **tắt tự đồng bộ** Blueprint cũ "admin" (chỉ quản lý dịch vụ này). Dịch vụ "Phần mềm KSNB" (vùng Oregon, nhánh `main`) đã tạm dừng từ 19/10/2026. Bản chính `kiemsoatnoibolemon` và bản thử `kiemsoatnoibo-thu` không đổi.
+
+Muốn xóa hẳn (không khôi phục được) thì chủ phần mềm tự làm trên https://dashboard.render.com, kiểm tra đúng tên trước khi xác nhận:
+1. Dịch vụ **dhd-ksnb-test** → Settings → nút xóa ở cuối trang.
+2. Blueprints → **admin** → Settings → xóa Blueprint.
+3. (Nếu không cần) dịch vụ **Phần mềm KSNB** → Settings → nút xóa ở cuối trang.
+
+Tuyệt đối không xóa `kiemsoatnoibolemon` (bản chính) và `kiemsoatnoibo-thu` (bản thử). Muốn bật lại thay vì xóa: mở dịch vụ → **Resume Service**.
+
 ## Việc phía phát triển còn lại (chưa bắt đầu, chờ chủ phần mềm cho làm tiếp)
 
 | Mục | Nội dung |
