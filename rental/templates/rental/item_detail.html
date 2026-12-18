@@ -3,8 +3,13 @@
 {% block content %}
 {% include 'rental/_css.html' %}
 <div class="page-heading">
-  <div><a class="back-link" href="{% url 'rental_items' %}">← Kho đồ</a><h1>{% icon 'box' %}{{ item.code }} · {{ item.name }}</h1><p>{% if item.category %}{{ item.category }} · {% endif %}{% if item.size %}Size {{ item.size }} · {% endif %}{% if item.color %}{{ item.color }} · {% endif %}Giá thuê {{ item.rental_price|vnd }} · thế chân {{ item.security_deposit|vnd }}/bộ{% if not item.active %} · <strong>ngừng cho thuê</strong>{% endif %}</p></div>
-  {% if can_manage %}<div class="heading-actions"><a class="button secondary" href="{% url 'rental_item_edit' item.pk %}">{% icon 'edit' %}Sửa thông tin</a></div>{% endif %}
+  <div class="rental-heading-with-photo">{% if cover %}<a href="{% url 'rental_design_detail' item.design_id %}#anh"><img class="rental-thumb is-large" src="{% url 'rental_photo' cover.pk 'thumb' %}" alt=""></a>{% endif %}<div>
+    {% if item.design %}<a class="back-link" href="{% url 'rental_design_detail' item.design_id %}">← {{ item.design.code }} · {{ item.design.name }}</a>{% else %}<a class="back-link" href="{% url 'rental_items' %}">← Kho đồ</a>{% endif %}
+    <h1>{% icon 'box' %}{{ item.name }}{% if item.size %} · size {{ item.size }}{% endif %}</h1>
+    <p>Mã {{ item.code }}{% if item.category %} · {{ item.category }}{% endif %}{% if item.color %} · {{ item.color }}{% endif %} · giá thuê {{ item.rental_price|vnd }} · thế chân {{ item.security_deposit|vnd }}/bộ{% if not item.active %} · <strong>ngừng cho thuê</strong>{% endif %}</p>
+    {% if siblings|length > 1 %}<nav class="rental-size-nav" aria-label="Size khác của mẫu">{% for other in siblings %}<a href="{% url 'rental_item_detail' other.pk %}" class="rental-size{% if other.pk == item.pk %} is-current{% endif %}"{% if other.pk == item.pk %} aria-current="page"{% endif %}>{{ other.size|default:'—' }}</a>{% endfor %}</nav>{% endif %}
+  </div></div>
+  {% if can_manage and item.design %}<div class="heading-actions"><a class="button secondary" href="{% url 'rental_design_edit' item.design_id %}">{% icon 'edit' %}Sửa mẫu</a></div>{% endif %}
 </div>
 {% if row.shortage %}<p class="notice warning">Thiếu {{ row.shortage.1 }} bộ cho các đơn đã cọc ngày {{ row.shortage.0|date:'d/m/Y' }}.</p>{% endif %}
 <div class="rental-kpis">

@@ -24,6 +24,12 @@
       const item = defaults[field(row, 'item').value];
       const price = field(row, 'unit_price');
       const deposit = field(row, 'unit_security');
+      const thumb = row.querySelector('[data-thumb]');
+      if (thumb) {
+        const src = (item && item.photo) || '';
+        if (src && thumb.getAttribute('src') !== src) thumb.src = src;
+        thumb.hidden = !src;
+      }
       if (item) {
         price.placeholder = vnd(item.price);
         deposit.placeholder = vnd(item.security);

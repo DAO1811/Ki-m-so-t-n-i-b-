@@ -15,6 +15,9 @@ LABELS = {
     "rental_item_detail": "Thẻ kho đồ",
     "rental_item_new": "Thêm đồ cho thuê",
     "rental_item_edit": "Sửa thông tin đồ",
+    "rental_design_new": "Thêm mẫu đồ",
+    "rental_design_detail": "Mẫu đồ",
+    "rental_design_edit": "Sửa mẫu đồ",
     "rental_cashbook": "Sổ quỹ cho thuê",
     "rental_reports": "Báo cáo cho thuê",
     "rental_settings": "Cài đặt cho thuê",
@@ -31,6 +34,9 @@ GROUPS = {
         "rental_item_detail",
         "rental_item_new",
         "rental_item_edit",
+        "rental_design_new",
+        "rental_design_detail",
+        "rental_design_edit",
     },
 }
 

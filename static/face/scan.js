@@ -94,11 +94,12 @@ function base64url(buffer) {
 }
 
 /* ---- Network ------------------------------------------------------------ */
+/* The cookie first (v131): signing in, also in another tab, renews the
+   security token, and the copy written into an older page is then refused. */
 function csrf() {
-  const field = document.querySelector('input[name="csrfmiddlewaretoken"]');
-  if (field?.value) return field.value;
-  const cookie = document.cookie.split(";").find((c) => c.trim().startsWith("csrftoken="));
-  return cookie ? decodeURIComponent(cookie.trim().slice(10)) : "";
+  const cookie = document.cookie.split(";").map((c) => c.trim()).find((c) => c.startsWith("csrftoken="));
+  const value = cookie ? decodeURIComponent(cookie.slice(10)) : "";
+  return value || document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || "";
 }
 
 async function post(url, body) {
@@ -108,14 +109,33 @@ async function post(url, body) {
     headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRFToken": csrf() },
     body: JSON.stringify(body),
   });
-  let data = {};
-  try { data = await response.json(); } catch { /* empty */ }
+  let data = null;
+  try { data = await response.json(); } catch { /* not JSON */ }
   if (!response.ok) {
-    const error = new Error(data.error || "Chưa xác minh được. Vui lòng thử lại.");
+    // A 403 that is not an answer of the face sign-in is Django's refusal of
+    // an out-of-date page (security token): only loading the page again helps.
+    const stale = !data && response.status === 403;
+    const error = new Error(
+      data?.error || (stale ? "Trang đã cũ. Vui lòng tải lại trang rồi quét lại." : "Chưa xác minh được. Vui lòng thử lại."),
+    );
     error.status = response.status;
+    error.redirect = typeof data?.redirect === "string" ? data.redirect : "";
+    error.stale = stale;
     throw error;
   }
-  return data;
+  return data || {};
+}
+
+/* Reload an out-of-date page at most once a minute, so it can never loop. */
+function mayReload() {
+  try {
+    const last = Number(window.sessionStorage.getItem("dhd-face-reload")) || 0;
+    if (Date.now() - last < 60000) return false;
+    window.sessionStorage.setItem("dhd-face-reload", String(Date.now()));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /* ---- Scanner -------------------------------------------------------------- */
@@ -196,7 +216,35 @@ export class FaceScanner {
     }
   }
 
+  /* v131: refusals that scanning again on this page can never fix. */
+  leave(error) {
+    let target = "";
+    if (error?.status === 409 && error.redirect) {
+      // Already signed in (in another tab, or this page was opened again).
+      this.say("Bạn đã đăng nhập", "Đang mở phần mềm…");
+      target = error.redirect;
+    } else if (error?.status === 401) {
+      // The session ended while this page was open: sign in, then come back.
+      this.say("Phiên đăng nhập đã hết", "Đang mở trang đăng nhập…");
+      target = `/login/?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+    } else if (error?.stale && mayReload()) {
+      this.say("Trang đã cũ", "Đang tải lại trang…");
+      // Open the address again, not reload(): after a wrong password the page
+      // came from the sent form, and reloading would send the password again.
+      const again = new URL(window.location.href);
+      again.hash = "";
+      window.location.replace(again.href);
+      return true;
+    }
+    if (!target) return false;
+    const url = new URL(target, window.location.origin);
+    if (url.origin !== window.location.origin) return false;
+    window.location.assign(url.href);
+    return true;
+  }
+
   fail(error) {
+    if (this.leave(error)) return;
     let message = error?.message || "Chưa quét được. Vui lòng thử lại.";
     if (error?.name === "NotAllowedError") {
       message = "Chưa được phép dùng camera. Trên iPhone: bấm aA cạnh địa chỉ → Cài đặt trang web → Camera → Cho phép, rồi quét lại.";

@@ -15,7 +15,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from . import money
-from .models import Booking, Charge, Payment
+from .models import SIZE_ORDER, Booking, Charge, Payment
 
 OPEN = ("pending", "reserved", "out", "returned")
 
@@ -124,13 +124,19 @@ def period(start, end):
     rent = sum(b.rental_total for b in handed)
     fees = sum(c.amount for c in charges)
     kept = sum(max(p.rent_paid, 0) for b, p in cancelled)
-    items = defaultdict(lambda: {"sets": 0, "amount": 0, "bookings": 0})
-    for booking in handed.prefetch_related("lines__item"):
+    # Per design (all its sizes together), with the sets of each size.
+    items = defaultdict(
+        lambda: {"sets": 0, "amount": 0, "bookings": set(), "sizes": defaultdict(int)}
+    )
+    for booking in handed.prefetch_related("lines__item__design"):
         for line in booking.lines.all():
-            row = items[str(line.item)]
+            item = line.item
+            row = items[str(item.design) if item.design else str(item)]
             row["sets"] += line.quantity
             row["amount"] += line.rental_amount
-            row["bookings"] += 1
+            row["bookings"].add(booking.pk)
+            if item.size:
+                row["sizes"][item.size] += line.quantity
     daily = defaultdict(lambda: {"in": 0, "out": 0})
     for row in cash_rows(start, end):
         effect = money.cash_effect(row)
@@ -156,7 +162,20 @@ def period(start, end):
             "cancelled": len(cancelled),
         },
         "items": sorted(
-            ({"name": name, **values} for name, values in items.items()),
+            (
+                {
+                    **values,
+                    "name": name,
+                    "bookings": len(values["bookings"]),
+                    "sizes": " · ".join(
+                        f"{size} {sets}"
+                        for size, sets in sorted(
+                            values["sizes"].items(), key=lambda s: SIZE_ORDER[s[0]]
+                        )
+                    ),
+                }
+                for name, values in items.items()
+            ),
             key=lambda r: (-r["amount"], r["name"]),
         )[:15],
         "daily": [

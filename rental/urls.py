@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import stock_views, views
+from . import design_views, stock_views, views
 
 urlpatterns = [
     path("rental/", views.dashboard, name="rental_dashboard"),
@@ -51,12 +51,54 @@ urlpatterns = [
         name="rental_stock_adjust",
     ),
     path("rental/api/free/", stock_views.free_api, name="rental_free"),
-    path("rental/items/new/", stock_views.item_form, name="rental_item_new"),
-    path("rental/items/<int:pk>/edit/", stock_views.item_form, name="rental_item_edit"),
+    path("rental/items/new/", stock_views.item_new, name="rental_item_new"),
+    path("rental/items/<int:pk>/edit/", stock_views.item_edit, name="rental_item_edit"),
+    # Mẫu đồ: sizes S..XXXL and photos (kept in the connected Google Drive).
+    path("rental/designs/new/", design_views.design_form, name="rental_design_new"),
+    path(
+        "rental/designs/<int:pk>/",
+        design_views.design_detail,
+        name="rental_design_detail",
+    ),
+    path(
+        "rental/designs/<int:pk>/edit/",
+        design_views.design_form,
+        name="rental_design_edit",
+    ),
+    path(
+        "rental/designs/<int:pk>/photos/",
+        design_views.design_photos,
+        name="rental_design_photos",
+    ),
+    path(
+        "rental/designs/<int:pk>/photos/<int:photo_pk>/delete/",
+        design_views.photo_delete,
+        name="rental_photo_delete",
+    ),
+    path(
+        "rental/designs/<int:pk>/photos/<int:photo_pk>/cover/",
+        design_views.photo_cover,
+        name="rental_photo_cover",
+    ),
+    path(
+        "rental/designs/<int:pk>/sizes/",
+        design_views.size_add,
+        name="rental_size_add",
+    ),
+    path(
+        "rental/photos/<int:pk>/<str:name>/",
+        design_views.photo_file,
+        name="rental_photo",
+    ),
     path("rental/cashbook/", views.cashbook, name="rental_cashbook"),
     path("rental/reports/", views.report, name="rental_reports"),
     path("rental/settings/", views.settings_page, name="rental_settings"),
     # Public: the customer's deposit page (unguessable link, no login).
     path("rental/pay/<str:token>/", views.public_pay, name="rental_public_pay"),
     path("rental/pay/<str:token>/paid/", views.public_paid, name="rental_public_paid"),
+    path(
+        "rental/pay/<str:token>/photos/<int:pk>/",
+        design_views.public_photo,
+        name="rental_public_photo",
+    ),
 ]

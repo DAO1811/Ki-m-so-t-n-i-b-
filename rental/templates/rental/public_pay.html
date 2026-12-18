@@ -12,7 +12,7 @@
     <h2>Đơn thuê {{ booking.code }}</h2>
     <p>Khách: <strong>{{ who }}</strong></p>
     <p>Lấy đồ <strong>{{ booking.pickup_date|date:'d/m/Y' }}</strong> · trả đồ <strong>{{ booking.return_date|date:'d/m/Y' }}</strong></p>
-    <ul class="rental-public-lines">{% for line in lines %}<li>{{ line.item.name }}{% if line.item.size %} (size {{ line.item.size }}){% endif %} × {{ line.quantity }} bộ <span>{{ line.rental_amount|vnd }}</span></li>{% endfor %}</ul>
+    <ul class="rental-public-lines">{% for line in lines %}<li>{% with cover=line.item.design.cover %}{% if cover %}<a href="{% url 'rental_public_photo' booking.public_token cover.pk %}?lon=1" target="_blank" rel="noopener"><img class="rental-thumb" src="{% url 'rental_public_photo' booking.public_token cover.pk %}" alt=""></a>{% endif %}{% endwith %}<span class="rental-public-name">{{ line.item.name }}{% if line.item.size %} · size {{ line.item.size }}{% endif %} × {{ line.quantity }} bộ</span> <span>{{ line.rental_amount|vnd }}</span></li>{% endfor %}</ul>
     <dl>
       <div><dt>Tổng tiền thuê</dt><dd>{{ booking.rental_total|vnd }}</dd></div>
       <div><dt>Tiền cọc giữ đồ</dt><dd>{{ booking.deposit_required|vnd }}</dd></div>

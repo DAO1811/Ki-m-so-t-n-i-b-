@@ -1,4 +1,4 @@
-"""Kho đồ: how many sets of each design, and where they are right now."""
+"""Kho đồ: how many sets of each design and size, and where they are now."""
 
 from datetime import date, timedelta
 
@@ -7,14 +7,15 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
-from . import availability, services
+from . import availability, designs, services
 from .access import can_manage, manage_required, use_required
-from .forms import ItemForm, StockForm
-from .models import Item, StockMove
+from .forms import StockForm
+from .models import Design, Item, StockMove
+
+STOCK_KEYS = ("total", "ready", "out", "washing", "broken", "promised")
 
 
 def asked_range(request):
@@ -29,30 +30,69 @@ def asked_range(request):
     return start, end
 
 
+def grouped(rows):
+    """Rows of availability.stock() grouped by design: one block per design
+    (its photo, name, prices, totals), its sizes S..XXXL underneath."""
+    groups = {}
+    for row in rows:
+        item = row["item"]
+        key = ("design", item.design_id) if item.design_id else ("item", item.pk)
+        groups.setdefault(key, {"design": item.design, "rows": []})["rows"].append(row)
+    result = []
+    for group in groups.values():
+        group["rows"].sort(key=lambda r: (r["item"].size_rank, r["item"].code))
+        group["sum"] = {
+            key: sum(r[key] for r in group["rows"])
+            for key in STOCK_KEYS + ("free_span",)
+            if key in group["rows"][0]
+        }
+        first = group["rows"][0]["item"]
+        group["active"] = group["design"].active if group["design"] else first.active
+        group["sort"] = (not group["active"], (group["design"] or first).code)
+        result.append(group)
+    return sorted(result, key=lambda g: g["sort"])
+
+
 @use_required
 @require_GET
 def inventory(request):
-    items = Item.objects.order_by("-active", "code")
+    found = Design.objects.all()
+    items = Item.objects.select_related("design")
     if q := request.GET.get("q", "").strip()[:60]:
-        items = items.filter(
-            Q(code__icontains=q) | Q(name__icontains=q) | Q(category__icontains=q)
+        found = found.filter(
+            Q(code__icontains=q)
+            | Q(name__icontains=q)
+            | Q(category__icontains=q)
+            | Q(color__icontains=q)
         )
+        items = items.filter(
+            Q(design__in=found)
+            | Q(design__isnull=True, code__icontains=q)
+            | Q(design__isnull=True, name__icontains=q)
+        )
+    found = list(found.prefetch_related("photos").order_by("-active", "code"))
     rows = availability.stock(items)
     span = asked_range(request)
     if span:
         free = availability.free_map(*span)
         for row in rows:
             row["free_span"] = free.get(row["item"].pk, (0, 0))[0]
+    covers = {design.pk: design.cover for design in found}
+    groups = grouped(rows)
+    for group in groups:
+        group["cover"] = covers.get(group["design"].pk) if group["design"] else None
+    with_sizes = {g["design"].pk for g in groups if g["design"]}
     totals = {
-        key: sum(row[key] for row in rows if row["item"].active)
-        for key in ("total", "ready", "out", "washing", "broken", "promised")
+        key: sum(row[key] for row in rows if row["item"].active) for key in STOCK_KEYS
     }
     return render(
         request,
         "rental/inventory.html",
         {
-            "rows": rows,
+            "groups": groups,
+            "empty_designs": [d for d in found if d.pk not in with_sizes],
             "totals": totals,
+            "designs": len(with_sizes),
             "span": span,
             "shortages": [r for r in rows if r["shortage"]],
             "can_manage": can_manage(request.user),
@@ -64,7 +104,7 @@ def inventory(request):
 @use_required
 @require_GET
 def item_detail(request, pk):
-    item = get_object_or_404(Item, pk=pk)
+    item = get_object_or_404(Item.objects.select_related("design"), pk=pk)
     (row,) = availability.stock([item])
     upcoming = sorted(
         availability.busy_ranges([item.pk]).get(item.pk, []), key=lambda r: r[0]
@@ -81,6 +121,8 @@ def item_detail(request, pk):
             )[:100],
             "form": StockForm(),
             "can_manage": can_manage(request.user),
+            "cover": item.design.cover if item.design else None,
+            "siblings": designs.sizes_of(item.design) if item.design else [],
         },
     )
 
@@ -121,35 +163,19 @@ def stock_adjust(request, pk):
 
 
 @manage_required
-def item_form(request, pk=None):
-    item = get_object_or_404(Item, pk=pk) if pk else None
-    form = ItemForm(request.POST or None, instance=item)
-    if request.method == "POST" and form.is_valid():
-        if item is None:
-            sets = form.cleaned_data["quantity"]
-            saved = form.save(commit=False)
-            saved.quantity = 0
-            saved.save()
-            if sets:
-                services.adjust_stock(
-                    saved.pk, request.user, kind="add", quantity=sets, note="Bộ ban đầu"
-                )
-        else:
-            saved = form.save()
-        messages.success(request, "Đã lưu đồ cho thuê.")
-        return redirect("rental_item_detail", pk=saved.pk)
-    return render(
-        request,
-        "rental/simple_form.html",
-        {
-            "form": form,
-            "title": "Sửa thông tin đồ" if item else "Thêm đồ cho thuê",
-            "back": reverse("rental_items"),
-            "hint": "Số bộ thay đổi qua thẻ kho của từng đồ (nhập thêm, hỏng, sửa xong, mất)."
-            if item
-            else "Giá thuê và tiền thế chân là giá gợi ý; mỗi đơn sửa được theo thỏa thuận.",
-        },
-    )
+def item_new(request):
+    """Old link "Thêm đồ": a new item is now a design with its sizes."""
+    return redirect("rental_design_new")
+
+
+@manage_required
+def item_edit(request, pk):
+    """Old link "Sửa thông tin đồ": name and prices belong to the design."""
+    item = get_object_or_404(Item, pk=pk)
+    if item.design_id:
+        return redirect("rental_design_edit", pk=item.design_id)
+    messages.error(request, "Đồ này chưa thuộc mẫu nào.")
+    return redirect("rental_item_detail", pk=pk)
 
 
 @use_required
