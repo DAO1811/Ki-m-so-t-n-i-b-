@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'workflows/_css.html' %}
+<div class="page-heading"><div><a class="back-link" href="{% url 'process_departments' %}">← Phòng ban</a><h1>{% icon 'edit' %}Sửa phòng ban {{ department.code }}</h1><p>“Số đã dùng trên giấy”: số thứ tự cuối cùng đã cấp trước khi dùng phần mềm, để mã mới không trùng mã cũ.</p></div></div>
+<form method="post">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="panel form-panel"><div class="form-grid">
+    {% for field in form %}<div class="field">{% if field.field.widget.input_type == 'checkbox' %}<label class="check">{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{% if field.help_text %}<small class="pt-muted">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}
+  </div></section>
+  <div class="form-actions"><button class="button">Lưu</button></div>
+</form>
+{% endblock %}

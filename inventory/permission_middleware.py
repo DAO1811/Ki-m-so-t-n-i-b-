@@ -95,8 +95,13 @@ class FunctionAccessMiddleware(MiddlewareMixin):
             from deviations.access import route_allowed
 
             allowed = route_allowed(request.user, name, request.method)
-        elif name in {"processes", "human_resources"}:
-            # Placeholder modules are Admin-only until they have features
+        elif view.__module__.startswith("workflows."):
+            # Quy trình module: its own member roles; unknown names refused.
+            from workflows.access import route_allowed as process_route_allowed
+
+            allowed = process_route_allowed(request.user, name, request.method)
+        elif name == "human_resources":
+            # Placeholder module is Admin-only until it has features
             # (Admins return earlier); employees get 403 like other modules.
             allowed = False
         elif name in {"dashboard", "password_change", "warehouse_scope"}:

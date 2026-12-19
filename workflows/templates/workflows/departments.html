@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'workflows/_css.html' %}
+<div class="page-heading"><div><a class="back-link" href="{% url 'processes' %}">← Quy trình &amp; tài liệu</a><h1>{% icon 'grid' %}Phòng ban</h1><p>Mã phòng ban dùng trong mã tài liệu (ví dụ RISKC trong SOP-RISKC-001). Đã có tài liệu được cấp mã thì không đổi mã phòng ban.</p></div></div>
+<section class="panel"><div class="table-scroll"><table>
+  <thead><tr><th>Mã</th><th>Tên phòng ban</th><th>Đang hiệu lực</th><th>Đang soạn</th><th>Thành viên</th><th>Số đã dùng trên giấy (SOP / QĐ / HD)</th><th>Trạng thái</th><th></th></tr></thead>
+  <tbody>{% for d in rows %}<tr>
+    <td><strong>{{ d.code }}</strong></td><td>{{ d.name }}</td><td>{{ d.active }}</td><td>{{ d.drafting }}</td><td>{{ d.people }}</td>
+    <td>{{ d.reserved_sop }} / {{ d.reserved_qd }} / {{ d.reserved_hd }}</td>
+    <td>{% if d.is_active %}<span class="pt-badge st-active">Đang dùng</span>{% else %}<span class="pt-badge st-retired">Ngừng dùng</span>{% endif %}</td>
+    <td><a class="button secondary small" href="{% url 'process_department_edit' d.pk %}">{% icon 'edit' %}Sửa</a></td>
+  </tr>{% empty %}<tr><td colspan="8" class="muted">Chưa có phòng ban. Thêm phòng ban bên dưới.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<form method="post" style="margin-top:16px">{% csrf_token %}
+  <section class="panel form-panel">
+    <h2 class="pt-panel-title">{% icon 'plus' %}Thêm phòng ban</h2>
+    {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-grid">{% for field in form %}<div class="field">{% if field.field.widget.input_type == 'checkbox' %}<label class="check">{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{% if field.help_text %}<small class="pt-muted">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}</div>
+  </section>
+  <div class="form-actions"><button class="button">Thêm phòng ban</button></div>
+</form>
+{% endblock %}

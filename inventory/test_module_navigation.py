@@ -45,9 +45,26 @@ class ModuleNavigationTests(TestCase):
         self.assertEqual(response.context["current_module"]["key"], "administration")
         self.assertNotContains(response, 'id="global-warehouse"')
 
+    def test_processes_module_is_for_its_members_and_admins(self):
+        # Quy trình has features since 18/12/2026; it stays hidden from
+        # employees who are not members of the module.
+        url = reverse("processes")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(self.reader)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertIn(self.client.post(url).status_code, (403, 405))
+        self.client.force_login(self.admin)
+        response = self.client.get(url)
+        self.assertTemplateUsed(response, "workflows/list.html")
+        self.assertTemplateNotUsed(response, "module_placeholder.html")
+        self.assertContains(response, "Quy trình &amp; tài liệu")
+        self.assertEqual(response.context["current_module"]["key"], "processes")
+        self.assertNotContains(response, 'id="global-warehouse"')
+        self.assertIn(self.client.post(url).status_code, (403, 405))
+
     def test_placeholders_are_admin_only_and_read_only(self):
         # Owner decision 14/11/2026: hide unfinished modules from employees.
-        for route in ["processes", "human_resources"]:
+        for route in ["human_resources"]:
             url = reverse(route)
             self.assertEqual(self.client.get(url).status_code, 302)
             self.client.force_login(self.reader)

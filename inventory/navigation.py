@@ -202,9 +202,9 @@ def module_navigation(sections, route, access=None, extra=()):
             if (access or {}).get("chat_use")
             else [],
         ),
-        # Separate modules that bring their own menu (e.g. rental).
+        # Separate modules that bring their own menu (rental, then Quy trình:
+        # workflows.navigation.modules, shown to its members and Admins).
         *extra,
-        ("processes", "Quy trình", "file", []),
         ("human_resources", "Quản lý nhân sự", "users", []),
         ("administration", "Quản trị hệ thống", "settings", administration),
     ]:
@@ -212,7 +212,7 @@ def module_navigation(sections, route, access=None, extra=()):
             continue
         # Owner decision 14/11/2026: modules without business features yet are
         # shown to Admins only.
-        if key in ("processes", "human_resources") and not (access or {}).get("admin"):
+        if key == "human_resources" and not (access or {}).get("admin"):
             continue
         active = any(i["active"] for g in groups for i in g["items"])
         modules.append(

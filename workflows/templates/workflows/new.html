@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'workflows/_css.html' %}
+<div class="page-heading"><div><a class="back-link" href="{% url 'processes' %}">← Quy trình &amp; tài liệu</a><h1>{% icon 'plus' %}Soạn tài liệu mới</h1><p>Tạo bản dự thảo. Mã tài liệu do người quản lý tài liệu cấp sau khi thống nhất nội dung (HD-RISKC-001).</p></div></div>
+{% if no_departments %}
+<div class="notice warning">{% icon 'alert' %}<div>Bạn chưa thuộc phòng ban nào đang sử dụng trong phân hệ Quy trình. Liên hệ người quản lý tài liệu để được thêm vào phòng ban.</div></div>
+{% else %}
+<form method="post">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="panel form-panel"><div class="form-grid">
+    {% for field in form %}<div class="field{% if field.name == 'title' %} full-width{% endif %}">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+  </div>
+  <p class="pt-hint">Quy trình (SOP) soạn theo biểu mẫu HD-RISKC-001-BM01 (in khổ ngang). Quy định (QĐ) và Hướng dẫn (HD) gồm trang thông tin kiểm soát, khung ký và phần nội dung (in khổ dọc).</p>
+  </section>
+  <div class="form-actions"><button class="button">Tạo bản dự thảo</button></div>
+</form>
+{% endif %}
+{% endblock %}

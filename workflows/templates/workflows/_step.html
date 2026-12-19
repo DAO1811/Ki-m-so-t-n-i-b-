@@ -1,0 +1,11 @@
+<div class="pt-step" data-row>
+  <div class="pt-step-head"><span class="pt-step-no" data-index></span><label class="grow">Bước thực hiện<input type="text" name="steps__name" value="{{ s.name|default:'' }}" maxlength="3000" placeholder="Tên ngắn của bước, bắt đầu bằng động từ (ví dụ: Kiểm tra chứng từ)"></label>{% include 'workflows/_row_tools.html' %}</div>
+  <div class="pt-step-grid">
+    <label>Trách nhiệm thực hiện<input type="text" name="steps__owner" value="{{ s.owner|default:'' }}" maxlength="3000" placeholder="Ai làm (vị trí / bộ phận)"></label>
+    <label>Thời gian<input type="text" name="steps__time" value="{{ s.time|default:'' }}" maxlength="3000" placeholder="Khi nào / trong bao lâu"></label>
+    <label>Đơn vị tiếp nhận<input type="text" name="steps__receiver" value="{{ s.receiver|default:'' }}" maxlength="3000" placeholder="Kết quả chuyển cho ai"></label>
+    <label class="wide">Mô tả nội dung<textarea name="steps__description" maxlength="3000" rows="3" placeholder="Làm gì, làm thế nào; điều kiện rẽ nhánh (Nếu… thì chuyển bước…)">{{ s.description|default:'' }}</textarea></label>
+    <label>Biểu mẫu sử dụng<input type="text" name="steps__forms" value="{{ s.forms|default:'' }}" maxlength="3000" placeholder="BM01 hoặc N/A"></label>
+    <label>Công cụ thực hiện/đo lường<input type="text" name="steps__tools" value="{{ s.tools|default:'' }}" maxlength="3000" placeholder="Phần mềm, email, … hoặc N/A"></label>
+  </div>
+</div>

@@ -43,7 +43,7 @@ GUIDES = {
     ),
     "general": (
         "Hỗ trợ công việc",
-        "Nêu rõ thao tác, mã hàng hoặc số phiếu bạn cần hỏi. Trợ lý chỉ đọc dữ liệu được cấp quyền; không tạo, sửa, xóa hoặc duyệt phiếu thay bạn. Có thể hỗ trợ soạn nội dung khi bật AI trên thiết bị. Phân hệ Quy trình và Nhân sự mới là phần chuẩn bị; không khẳng định đã có nghiệp vụ chưa triển khai.",
+        "Nêu rõ thao tác, mã hàng hoặc số phiếu bạn cần hỏi. Trợ lý chỉ đọc dữ liệu được cấp quyền; không tạo, sửa, xóa hoặc duyệt phiếu thay bạn. Có thể hỗ trợ soạn nội dung khi bật AI trên thiết bị. Phân hệ Nhân sự mới là phần chuẩn bị; phân hệ Quy trình quản lý văn bản SOP/QĐ/HD theo phòng ban. Không khẳng định đã có nghiệp vụ chưa triển khai.",
         "dashboard",
     ),
     "documents": (

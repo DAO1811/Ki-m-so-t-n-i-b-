@@ -11,7 +11,7 @@ Website: https://kiemsoatnoibolemon.onrender.com
 | Quản lý kho | Danh mục, nhập/xuất/chuyển, mượn trả, kiểm kê giấy/QR, duyệt phiếu, báo cáo và Excel |
 | Quản trị hệ thống | Tài khoản, phân quyền, đổi mật khẩu; kết nối Drive, đo dung lượng và báo cáo Sheets |
 | Xử lý sai lệch | Hồ sơ sự việc, hành động, bằng chứng và lịch sử riêng; mở xử lý sau khi Admin cấu hình quy tắc công ty |
-| Quy trình | Trang chuẩn bị, chưa có nghiệp vụ mới |
+| Quy trình | Quy trình (SOP), quy định (QĐ), hướng dẫn (HD) theo phòng ban: soạn theo mẫu, cấp mã, in trình ký, ban hành ([chi tiết](docs/PROCESS_DOCUMENTS.md)) |
 | Quản lý nhân sự | Trang chuẩn bị, chưa có nghiệp vụ mới |
 
 Admin có toàn quyền; tài khoản khác được cấp quyền từng chức năng và phạm vi kho. Người duyệt thông thường phải có cấp cao hơn người lập. Admin được tự duyệt với cảnh báo và xác nhận được ghi lịch sử. Xem [quy tắc duyệt](docs/APPROVAL_HIERARCHY.md).

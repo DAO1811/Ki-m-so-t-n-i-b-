@@ -46,13 +46,15 @@ def workspace_context(request):
     from deviations.navigation import LABELS
     from rental.navigation import LABELS as RENTAL_LABELS
     from rental.navigation import modules as rental_modules
+    from workflows.navigation import LABELS as PROCESS_LABELS
+    from workflows.navigation import modules as process_modules
 
     labels = {
         **LABELS,
         **RENTAL_LABELS,
+        **PROCESS_LABELS,
         "chat_home": "Nhắn tin",
         "chat_room": "Cuộc trò chuyện",
-        "processes": "Quy trình",
         "human_resources": "Quản lý nhân sự",
         "deviations": "Xử lý sai lệch",
         "password_change": "Đổi mật khẩu",
@@ -102,7 +104,10 @@ def workspace_context(request):
     access = access_context(request.user)
     sections = navigation(request, access)
     modules = module_navigation(
-        sections, name, access, extra=rental_modules(request.user, name)
+        sections,
+        name,
+        access,
+        extra=rental_modules(request.user, name) + process_modules(request.user, name),
     )
     current_module = next((m for m in modules if m["active"]), None)
     return {

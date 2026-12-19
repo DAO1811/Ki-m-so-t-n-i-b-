@@ -259,6 +259,16 @@ def upload(content, content_type, sha, context, filename):
         parent = folder(
             token, parent, context["name"], "rental-design-" + context["key"]
         )
+    elif context["kind"] == "process":
+        # Quy trình & tài liệu module (owner request 18/12/2026).
+        parent = folder(token, connection.folder_id, "QuyTrinhTaiLieu", "processes")
+        parent = folder(
+            token,
+            parent,
+            context["department"],
+            "process-department-" + context["department"],
+        )
+        parent = folder(token, parent, context["name"], "process-" + context["key"])
     elif context["kind"] == "deviation":
         parent = folder(token, connection.folder_id, "XuLySaiLech", "deviations")
         parent = folder(

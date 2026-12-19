@@ -1,0 +1,4 @@
+<div class="pt-section" data-row>
+  <div class="pt-step-head"><span class="pt-step-no" data-index></span><label class="grow">Tiêu đề mục<input type="text" name="sections__heading" value="{{ s.heading|default:'' }}" maxlength="200" placeholder="Ví dụ: Quy ước đặt mã"></label>{% include 'workflows/_row_tools.html' %}</div>
+  <label>Nội dung<textarea class="tall" name="sections__body" maxlength="20000" placeholder="Mỗi dòng là một đoạn. “- ” đầu dòng để gạch đầu dòng. Bảng: | Cột 1 | Cột 2 |">{{ s.body|default:'' }}</textarea></label>
+</div>

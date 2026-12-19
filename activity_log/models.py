@@ -24,6 +24,7 @@ CATEGORIES = [
     ("deviation", "Xử lý sai lệch"),
     ("account", "Tài khoản & phân quyền"),
     ("rental", "Cho thuê đồ"),
+    ("process", "Quy trình & tài liệu"),
     ("data", "Tải / xuất dữ liệu"),
     ("system", "Quản trị & khác"),
 ]

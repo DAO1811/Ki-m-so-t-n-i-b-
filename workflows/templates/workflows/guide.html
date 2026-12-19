@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'workflows/_css.html' %}
+<div class="page-heading"><div><a class="back-link" href="{% url 'processes' %}">← Quy trình &amp; tài liệu</a><h1>{% icon 'file' %}Hướng dẫn soạn và quản lý tài liệu</h1><p>Tóm tắt QĐ-RISKC-001 (đặt mã tài liệu) và HD-RISKC-001 (xây dựng và sử dụng biểu mẫu viết quy trình).</p></div></div>
+<section class="panel pt-pad pt-guide">
+  <h2>1. Các bước trên phần mềm</h2>
+  <ol>
+    <li><strong>Soạn dự thảo</strong> (người soạn thảo của phòng ban): bấm “Soạn tài liệu mới”, điền nội dung theo mẫu, lưu nháp nhiều lần được.</li>
+    <li><strong>Tự kiểm tra</strong>: trang tài liệu liệt kê mục còn thiếu theo HD-RISKC-001; lỗi đỏ phải sửa, nhắc vàng nên xem lại (mục không áp dụng ghi N/A).</li>
+    <li><strong>Gửi trình ký</strong>: nội dung bị khóa để rà soát. Cần sửa thì “Trả về dự thảo”.</li>
+    <li><strong>Cấp mã</strong> (người quản lý tài liệu): số thứ tự tự động, liên tục, không trùng, không dùng lại.</li>
+    <li><strong>In bản trình ký</strong> và lấy chữ ký Soạn thảo – Soát xét – Phê duyệt.</li>
+    <li><strong>Ban hành</strong> (người quản lý tài liệu): nhập Ngày ban hành, Ngày hiệu lực, tải bản scan PDF đã ký.</li>
+    <li><strong>Sửa đổi</strong>: “Soạn lần ban hành mới” giữ nguyên mã, tăng lần ban hành (02, 03…), ghi trang và nội dung sửa đổi. Bản cũ hết hiệu lực khi bản mới có hiệu lực.</li>
+    <li><strong>Soát xét định kỳ</strong>: 2 năm kể từ ngày hiệu lực hoặc khi có điều chỉnh theo thực tế; danh sách đánh dấu tài liệu sắp đến hạn / quá hạn.</li>
+  </ol>
+  <h2>2. Quy ước đặt mã (QĐ-RISKC-001)</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Loại tài liệu</th><th>Cấu trúc mã</th><th>Ví dụ</th></tr></thead>
+    <tbody>
+      <tr><td>Quy trình</td><td>SOP-[PB]-[STT]</td><td>SOP-RISKC-001</td></tr>
+      <tr><td>Biểu mẫu của quy trình</td><td>[Mã SOP]-BM[XX]</td><td>SOP-RISKC-001-BM01</td></tr>
+      <tr><td>Quy định</td><td>QĐ-[PB]-[STT]</td><td>QĐ-RISKC-001</td></tr>
+      <tr><td>Biểu mẫu của quy định</td><td>[Mã QĐ]-BM[XX]</td><td>QĐ-RISKC-001-BM01</td></tr>
+      <tr><td>Hướng dẫn</td><td>HD-[PB]-[STT]</td><td>HD-RISKC-001</td></tr>
+      <tr><td>Biểu mẫu của hướng dẫn</td><td>[Mã HD]-BM[XX]</td><td>HD-RISKC-001-BM01</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li>PB = mã phòng ban (ví dụ RISKC); STT = 001, 002, 003…; BM[XX] = BM01, BM02…</li>
+    <li>Mỗi phòng ban đánh số riêng cho từng loại SOP, QĐ và HD; STT tăng liên tục, không cấp trùng hoặc tái sử dụng mã.</li>
+    <li>Biểu mẫu lấy nguyên mã tài liệu gốc và thêm BM01, BM02…; chỉ phát hành kèm SOP, QĐ hoặc HD, không cấp mã độc lập.</li>
+    <li>Khi sửa nội dung tài liệu: giữ nguyên mã và tăng lần ban hành; quy trình khi ban hành có biểu mẫu sử dụng đính kèm.</li>
+  </ul>
+  <h2>3. Viết quy trình theo biểu mẫu (HD-RISKC-001)</h2>
+  <ul>
+    <li>Dùng đúng biểu mẫu của công ty, không thay đổi bố cục; mục không áp dụng ghi N/A.</li>
+    <li>Không tự đặt mã, thời hạn hoặc người phê duyệt khi chưa được xác nhận.</li>
+    <li>Mỗi bước ở mục 5.2 trả lời: ai làm, làm gì, khi nào, đầu ra chuyển cho ai; đủ 7 cột: Bước thực hiện, Trách nhiệm thực hiện, Thời gian, Mô tả nội dung, Biểu mẫu sử dụng, Công cụ thực hiện/đo lường, Đơn vị tiếp nhận.</li>
+    <li>Có điều kiện rẽ nhánh thì ghi rõ trong mô tả (Nếu… thì chuyển bước…). Mỗi bước một việc chính, có người chịu trách nhiệm rõ ràng.</li>
+    <li>Mỗi biểu mẫu ở mục 7 phải được nêu ở một bước trong mục 5.2 và có hướng dẫn điền thông tin.</li>
+    <li>Trước khi trình ký: tên, mã, lần ban hành, ngày hiệu lực thống nhất ở mọi nơi; xác định nơi lưu bản gốc, người xem online, bản photo và đối tượng cần đào tạo.</li>
+  </ul>
+  <h2>4. Vai trò trong phân hệ</h2>
+  <ul>
+    <li><strong>Xem tài liệu</strong>: xem mọi tài liệu đang hiệu lực của tất cả phòng ban; xem dự thảo của phòng ban mình.</li>
+    <li><strong>Soạn thảo</strong>: thêm quyền soạn, sửa, gửi trình ký tài liệu của phòng ban mình.</li>
+    <li><strong>Quản lý tài liệu</strong>: cấp mã, ban hành, thu hồi, đăng ký tài liệu đã có, quản lý phòng ban và thành viên (chỉ Admin giao vai trò này).</li>
+  </ul>
+</section>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'workflows/_css.html' %}
+<div class="page-heading"><div><a class="back-link" href="{% url 'process_members' %}">← Thành viên</a><h1>{% icon 'users' %}{{ row.user.get_full_name|default:row.user.get_username }}</h1><p>Vai trò trong phân hệ Quy trình.</p></div></div>
+<form method="post">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
+  <section class="panel form-panel"><div class="form-grid">
+    <input type="hidden" name="user" value="{{ row.user_id }}">
+    <div class="field">{{ form.role.label_tag }}{{ form.role }}{{ form.role.errors }}</div>
+    <div class="field full-width">{{ form.departments.label_tag }}{{ form.departments }}{{ form.departments.errors }}</div>
+  </div></section>
+  <div class="form-actions"><button class="button">Lưu</button></div>
+</form>
+<form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="remove" value="1"><button class="button danger">{% icon 'trash' %}Gỡ khỏi phân hệ Quy trình</button></form>
+{% endblock %}

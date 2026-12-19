@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load ui %}
+{% block content %}
+{% include 'workflows/_css.html' %}
+<div class="page-heading">
+  <div>
+    <a class="back-link" href="{% url 'processes' %}">← Quy trình &amp; tài liệu</a>
+    <h1>{% icon 'file' %}<span class="pt-type">{{ document.prefix }}</span>&nbsp;{% if document.code %}{{ document.code }} · {% endif %}{{ document.title }}</h1>
+    <p>{{ document.type_label }} · {{ document.department }} · {% include 'workflows/_state.html' with state=state label=state_label %}</p>
+  </div>
+  <div class="heading-actions">
+    {% if open_edition and open_edition.status == 'draft' and can_edit %}<a class="button" href="{% url 'process_edit' document.pk %}">{% icon 'edit' %}Soạn nội dung</a>{% endif %}
+    {% if open_edition and open_edition.composed %}<a class="button secondary" href="{% url 'process_print' document.pk open_edition.number %}" target="_blank" rel="noopener">{% icon 'file' %}{% if open_edition.status == 'review' %}In bản trình ký{% else %}Xem bản in nháp{% endif %}</a>{% endif %}
+    {% if current and current.composed %}<a class="button secondary" href="{% url 'process_print' document.pk current.number %}" target="_blank" rel="noopener">{% icon 'file' %}Xem / in lần {{ current.label }}</a>{% endif %}
+    {% if can_revise %}<form method="post" action="{% url 'process_revise' document.pk %}">{% csrf_token %}<button class="button secondary">{% icon 'refresh' %}Soạn lần ban hành mới</button></form>{% endif %}
+  </div>
+</div>
+
+{% if flow %}<ol class="pt-flow">{% for label, hint, mark in flow %}<li class="{{ mark }}"><strong>{{ forloop.counter }}. {{ label }}</strong>{{ hint }}</li>{% endfor %}</ol>{% endif %}
+
+{% if open_edition and open_edition.status == 'draft' and open_edition.return_note %}
+<div class="notice warning">{% icon 'alert' %}<div><strong>Đã trả về dự thảo:</strong> {{ open_edition.return_note }}</div></div>
+{% endif %}
+
+<div class="pt-grid">
+  <section class="panel pt-pad">
+    <h2 class="pt-panel-title">{% icon 'file' %}Thông tin tài liệu</h2>
+    <dl class="pt-facts">
+      <dt>Mã tài liệu</dt><dd>{% if document.code %}<span class="pt-code">{{ document.code }}</span>{% else %}<span class="pt-muted">Chưa cấp mã</span>{% endif %}</dd>
+      <dt>Loại</dt><dd>{{ document.type_label }}</dd>
+      <dt>Phòng ban</dt><dd>{{ document.department }}</dd>
+      {% if current %}
+      <dt>Lần ban hành</dt><dd>{{ current.label }}</dd>
+      <dt>Ngày ban hành</dt><dd>{{ current.issue_date|date:'d/m/Y' }}</dd>
+      <dt>Ngày hiệu lực</dt><dd>{{ current.effective_date|date:'d/m/Y' }}</dd>
+      {% if review_due and document.state == 'active' %}<dt>Hạn soát xét</dt><dd>{{ review_due|date:'d/m/Y' }} <span class="pt-muted pt-small">(2 năm kể từ ngày hiệu lực)</span></dd>{% endif %}
+      {% if current.signed_files %}<dt>Bản đã ký</dt><dd>{% for f in current.signed_files %}<a href="{% url 'process_file' f.pk %}">{% icon 'download' %}{{ f.filename }}</a>{% if not forloop.last %}<br>{% endif %}{% endfor %}</dd>{% elif document.state == 'active' %}<dt>Bản đã ký</dt><dd><span class="pt-badge st-draft">Chưa tải bản đã ký</span></dd>{% endif %}
+      {% endif %}
+      {% if document.state == 'retired' %}<dt>Hết hiệu lực từ</dt><dd>{{ document.retired_on|date:'d/m/Y' }}</dd><dt>Lý do</dt><dd>{{ document.retire_reason }}</dd>{% endif %}
+      <dt>Người tạo</dt><dd>{{ document.created_by.get_full_name|default:document.created_by.get_username }} · {{ document.created_at|date:'d/m/Y' }}</dd>
+    </dl>
+  </section>
+
+  {% if open_edition %}
+  <section class="panel pt-pad">
+    <h2 class="pt-panel-title">{% icon 'edit' %}Bản chưa ban hành – lần {{ open_edition.label }} {% if open_edition.status == 'review' %}<span class="pt-badge st-review">Chờ trình ký</span>{% else %}<span class="pt-badge st-draft">Dự thảo</span>{% endif %}</h2>
+    <p class="pt-hint">Lưu lần cuối {{ open_edition.updated_at|date:'H:i d/m/Y' }}{% if open_edition.updated_by %} bởi {{ open_edition.updated_by.get_full_name|default:open_edition.updated_by.get_username }}{% endif %}.{% if open_edition.submitted_at and open_edition.status == 'review' %} Gửi trình ký {{ open_edition.submitted_at|date:'H:i d/m/Y' }}.{% endif %}</p>
+    {% if checks %}<p class="pt-hint"><strong>Tự kiểm tra theo HD-RISKC-001</strong> (lỗi đỏ phải sửa trước khi gửi trình ký):</p>
+    <ul class="pt-checks">{% for level, text in checks %}<li class="{{ level }}">{{ text }}</li>{% endfor %}</ul>
+    {% elif open_edition.composed %}<ul class="pt-checks"><li class="info">Nội dung đã đủ các mục bắt buộc của biểu mẫu.</li></ul>{% endif %}
+    <div class="pt-actions" style="margin-top:12px">
+      {% if open_edition.status == 'draft' and can_edit %}
+        <form method="post" action="{% url 'process_submit' document.pk %}">{% csrf_token %}<button class="button"{% if has_errors %} disabled title="Sửa các lỗi đỏ trước"{% endif %}>{% icon 'check' %}Gửi trình ký</button></form>
+      {% endif %}
+    </div>
+    {% if open_edition.status == 'review' and can_edit %}
+    <details class="pt-details" style="margin-top:12px"><summary>Trả về dự thảo để sửa</summary>
+      <form method="post" action="{% url 'process_reopen' document.pk %}" class="pt-inline-form">{% csrf_token %}
+        <label>Ghi chú cần sửa (không bắt buộc)<textarea name="note" rows="2" maxlength="1000"></textarea></label>
+        <div><button class="button secondary">Trả về dự thảo</button></div>
+      </form>
+    </details>
+    {% endif %}
+    {% if suggested %}
+    <div id="code" style="margin-top:14px">
+      <h3 class="pt-panel-title">Cấp mã tài liệu</h3>
+      <form method="post" action="{% url 'process_code' document.pk %}" class="pt-inline-form">{% csrf_token %}
+        <p class="pt-hint">Số tiếp theo của {{ document.prefix }} phòng {{ document.department.code }}: <strong>{{ suggested|stringformat:'03d' }}</strong>. Mã không cấp trùng và không dùng lại.</p>
+        <details class="pt-details"><summary>Dùng số khác (tài liệu cũ chưa đăng ký)</summary>
+          <label>Số thứ tự (để trống = số tiếp theo)<input type="number" name="number" min="1" max="{{ suggested }}" inputmode="numeric"></label>
+        </details>
+        <div><button class="button">Cấp mã</button></div>
+      </form>
+    </div>
+    {% endif %}
+    {% if is_manager and open_edition.status == 'review' %}
+    <div id="issue" style="margin-top:14px">
+      <h3 class="pt-panel-title">Ban hành</h3>
+      {% if not document.code %}<p class="pt-hint">Cấp mã trước, sau đó in bản trình ký và lấy đủ chữ ký.</p>{% else %}
+      <form method="post" action="{% url 'process_issue' document.pk %}" enctype="multipart/form-data" class="pt-inline-form">{% csrf_token %}
+        <p class="pt-hint">Sau khi đã ký đủ: nhập ngày ghi trên bản ký và tải bản scan PDF. Bản ban hành trước (nếu có) sẽ hết hiệu lực từ ngày hiệu lực mới.</p>
+        <div class="row">
+          <label>Ngày ban hành{{ issue_form.issue_date }}</label>
+          <label>Ngày hiệu lực{{ issue_form.effective_date }}</label>
+        </div>
+        <label>Bản đã ký (PDF, tối đa 8 MB){{ issue_form.signed }}</label>
+        <div><button class="button">{% icon 'check' %}Ban hành lần {{ open_edition.label }}</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if can_edit %}
+    <details class="pt-details" style="margin-top:14px"><summary>Hủy bản {% if open_edition.number > 1 %}sửa đổi{% else %}dự thảo{% endif %}</summary>
+      <form method="post" action="{% url 'process_cancel' document.pk %}" class="pt-inline-form">{% csrf_token %}
+        <p class="pt-hint">{% if open_edition.number > 1 %}Bản đang ban hành vẫn giữ hiệu lực.{% elif document.code %}Mã {{ document.code }} vẫn giữ cho tài liệu đã hủy, không cấp lại.{% else %}Bản dự thảo sẽ chuyển sang mục Đã hủy.{% endif %}</p>
+        <label>Lý do hủy<textarea name="reason" rows="2" maxlength="1000" required></textarea></label>
+        <div><button class="button danger">Hủy bản này</button></div>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if is_manager and document.state == 'active' and not open_edition %}
+  <section class="panel pt-pad">
+    <h2 class="pt-panel-title">{% icon 'alert' %}Thu hồi tài liệu</h2>
+    <p class="pt-hint">Dùng khi tài liệu không còn áp dụng. Mã vẫn giữ, không cấp lại. Muốn thay nội dung thì dùng “Soạn lần ban hành mới”.</p>
+    <details class="pt-details"><summary>Thu hồi (hết hiệu lực)</summary>
+      <form method="post" action="{% url 'process_retire' document.pk %}" class="pt-inline-form">{% csrf_token %}
+        <label>Ngày hết hiệu lực{{ retire_form.retired_on }}</label>
+        <label>Lý do thu hồi{{ retire_form.reason }}</label>
+        <div><button class="button danger">Thu hồi</button></div>
+      </form>
+    </details>
+  </section>
+  {% endif %}
+</div>
+
+<section class="panel pt-pad" style="margin-top:16px">
+  <h2 class="pt-panel-title">{% icon 'history' %}Kiểm soát sửa đổi (các lần ban hành)</h2>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Lần</th><th>Trạng thái</th><th>Ngày ban hành</th><th>Ngày hiệu lực</th><th>Trang sửa đổi</th><th>Nội dung sửa đổi chính</th><th>Bản in</th></tr></thead>
+    <tbody>{% for e in editions %}<tr>
+      <td><strong>{{ e.label }}</strong></td>
+      <td><span class="pt-badge st-{{ e.status }}">{% if e.status == 'issued' and current and e.pk != current.pk %}Đã thay thế{% else %}{{ e.get_status_display }}{% endif %}</span>{% if e.status == 'cancelled' and e.cancel_reason %}<br><span class="pt-muted pt-small">{{ e.cancel_reason }}</span>{% endif %}</td>
+      <td>{{ e.issue_date|date:'d/m/Y'|default:'—' }}</td>
+      <td>{{ e.effective_date|date:'d/m/Y'|default:'—' }}</td>
+      <td>{{ e.change_pages|default:'—' }}</td>
+      <td>{{ e.change_summary|linebreaksbr|default:'—' }}</td>
+      <td>{% if e.composed %}<a href="{% url 'process_print' document.pk e.number %}" target="_blank" rel="noopener">Xem</a>{% else %}<span class="pt-muted pt-small">Bản giấy</span>{% endif %}{% for f in e.signed_files %}<br><a href="{% url 'process_file' f.pk %}">Bản ký</a>{% endfor %}</td>
+    </tr>{% empty %}<tr><td colspan="7" class="muted">Chưa có lần ban hành.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<section class="panel pt-pad" id="files" style="margin-top:16px">
+  <h2 class="pt-panel-title">{% icon 'upload' %}Tệp đính kèm</h2>
+  <p class="pt-hint">Biểu mẫu (Word/Excel/PDF), ảnh lưu đồ, bản đã ký.{% if files_to_drive %} Tệp được lưu vào Google Drive của công ty.{% endif %}</p>
+  <div class="table-scroll"><table>
+    <thead><tr><th>Lần</th><th>Loại</th><th>Tệp</th><th>Người tải · lúc</th><th></th></tr></thead>
+    <tbody>{% for e in editions %}{% for f in e.files %}<tr{% if f.removed_at %} class="pt-muted"{% endif %}>
+      <td>{{ e.label }}</td>
+      <td>{{ f.get_kind_display }}{% if f.form_no %} · BM{{ f.form_no|stringformat:'02d' }}{% endif %}</td>
+      <td>{% if f.removed_at %}<s>{{ f.filename }}</s> <span class="pt-small">(đã gỡ {{ f.removed_at|date:'d/m/Y' }})</span>{% else %}<a href="{% url 'process_file' f.pk %}">{{ f.filename }}</a>{% endif %}</td>
+      <td>{{ f.uploaded_by.get_full_name|default:f.uploaded_by.get_username }} · {{ f.uploaded_at|date:'H:i d/m/Y' }}</td>
+      <td>{% if f.can_remove %}<form method="post" action="{% url 'process_file_remove' f.pk %}">{% csrf_token %}<button class="button secondary small" title="Gỡ tệp">{% icon 'trash' %}</button></form>{% endif %}</td>
+    </tr>{% endfor %}{% empty %}{% endfor %}
+    {% if not file_count %}<tr><td colspan="5" class="muted">Chưa có tệp.</td></tr>{% endif %}</tbody>
+  </table></div>
+  {% if upload_kinds %}
+  <form method="post" action="{% url 'process_file_add' document.pk %}" enctype="multipart/form-data" class="pt-inline-form">{% csrf_token %}
+    <input type="hidden" name="edition" value="{{ open_edition.pk }}">
+    <div class="row">
+      <label>Loại tệp<select name="kind">{% for k, label in upload_kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></label>
+      <label>Biểu mẫu (nếu là tệp biểu mẫu)<select name="form_no"><option value="">—</option>{% for no, code, name in forms_of_open %}<option value="{{ no }}">{{ code }} {{ name }}</option>{% endfor %}</select></label>
+      <label>Tệp<input type="file" name="file" required></label>
+    </div>
+    <div><button class="button secondary">{% icon 'upload' %}Tải lên cho lần {{ open_edition.label }}</button></div>
+  </form>
+  {% elif signed_target %}
+  <form method="post" action="{% url 'process_file_add' document.pk %}" enctype="multipart/form-data" class="pt-inline-form">{% csrf_token %}
+    <input type="hidden" name="edition" value="{{ signed_target.pk }}"><input type="hidden" name="kind" value="signed">
+    <div class="row"><label>Bản đã ký của lần {{ signed_target.label }} (PDF)<input type="file" name="file" accept="application/pdf,.pdf" required></label></div>
+    <div><button class="button secondary">{% icon 'upload' %}Tải bản đã ký</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

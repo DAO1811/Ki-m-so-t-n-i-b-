@@ -1,0 +1,8 @@
+<div class="pt-toolbar">
+  <button type="button" class="primary" data-print>In / Lưu PDF</button>
+  <a href="{% url 'process_detail' document.pk %}">← Về tài liệu</a>
+  <span class="grow"></span>
+  {% if watermark %}<span class="warn">{{ watermark|capfirst }}{% if watermark == 'BẢN DỰ THẢO' %} – chưa dùng để ký{% endif %}</span>{% endif %}
+  {% if no_code %}<span class="warn">Chưa cấp mã tài liệu</span>{% endif %}
+  <span>Khổ A4 {{ orientation }} · Trong hộp thoại in, bỏ chọn “Đầu trang và chân trang”</span>
+</div>

@@ -1,0 +1,75 @@
+{% load static workflows %}<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ document.code|default:'Dự thảo' }} · {{ edition.title }} · lần {{ edition.label }}</title>
+<link rel="stylesheet" href="{% static 'workflows/print.css' %}">
+<style>@page { size: A4 portrait; margin: 10mm 18mm 14mm 22mm; @bottom-center { content: counter(page) "/" counter(pages); font-family: "Times New Roman", Times, serif; font-size: 10pt; } @bottom-right { content: "{{ document.code|css_string }}"; font-family: "Times New Roman", Times, serif; font-size: 10pt; } }</style>
+</head>
+<body class="pt-text">
+{% include 'workflows/_print_toolbar.html' with orientation='dọc' %}
+{% if watermark %}<div class="pt-watermark" aria-hidden="true">{{ watermark }}</div>{% endif %}
+<div class="pt-sheet">
+<table class="pt-frame">
+<thead><tr><td>
+  <div class="pt-thead">
+    <img src="{% static 'workflows/lemon-digital-logo.png' %}" alt="Lemon Digital">
+    <div class="title"><strong>{{ edition.title }}</strong><span>{{ content.applies_to }}</span></div>
+    <div></div>
+  </div>
+</td></tr></thead>
+<tbody><tr><td>
+
+<div class="pt-num">1. Thông tin kiểm soát tài liệu:</div>
+<table class="pt-grid-table pt-control">
+  <thead><tr><th>Trường thông tin</th><th>Nội dung</th></tr></thead>
+  <tbody>
+    <tr><td>Tên {{ document.type_label|lower }}</td><td>{{ edition.title|upper }}</td></tr>
+    <tr><td>Mã {{ document.type_label|lower }}</td><td>{{ document.code|default:'' }}</td></tr>
+    <tr><td>Lần ban hành</td><td>{{ edition.label }}</td></tr>
+    <tr><td>Ngày ban hành</td><td>{{ edition.issue_date|date:'d/m/Y' }}</td></tr>
+    <tr><td>Ngày hiệu lực</td><td>{{ edition.effective_date|date:'d/m/Y' }}</td></tr>
+    <tr><td>Đơn vị quản lý bản gốc</td><td>{{ content.master_unit }}</td></tr>
+    <tr><td>Tài liệu áp dụng cùng</td><td>{{ content.related_docs|default:'N/A' }}</td></tr>
+  </tbody>
+</table>
+
+<div class="pt-num" style="margin-top:10mm">2. Soạn thảo – Soát xét – Phê duyệt</div>
+<table class="pt-grid-table pt-signers">
+  <thead><tr><th style="width:16%">Vai trò</th><th style="width:22%">Họ và tên</th><th style="width:22%">Chức vụ</th><th style="width:20%">Ký tên</th><th>Ngày ký</th></tr></thead>
+  <tbody>
+    <tr><td>Soạn thảo</td><td>{{ author.name }}</td><td>{{ author.title }}</td><td></td><td></td></tr>
+    {% for r in reviewers %}<tr><td>Soát xét</td><td>{{ r.name }}</td><td>{{ r.title }}</td><td></td><td></td></tr>{% empty %}<tr><td>Soát xét</td><td>N/A</td><td>N/A</td><td>N/A</td><td>N/A</td></tr>{% endfor %}
+    <tr><td>Phê duyệt</td><td>{{ approver.name }}</td><td>{{ approver.title }}</td><td></td><td></td></tr>
+  </tbody>
+</table>
+
+{% if edition.number > 1 %}
+<div class="pt-num" style="margin-top:8mm">3. Kiểm soát sửa đổi</div>
+<table class="pt-grid-table">
+  <thead><tr><th style="width:13%">Lần ban hành</th><th style="width:17%">Ngày ban hành</th><th style="width:17%">Ngày hiệu lực</th><th style="width:15%">Trang sửa đổi</th><th>Nội dung sửa đổi chính</th></tr></thead>
+  <tbody>
+    {% for e in history %}<tr><td class="c">{{ e.label }}</td><td class="c">{{ e.issue_date|date:'d/m/Y' }}</td><td class="c">{{ e.effective_date|date:'d/m/Y' }}</td><td class="c">{{ e.change_pages }}</td><td>{{ e.change_summary|linebreaksbr }}</td></tr>{% endfor %}
+    <tr><td class="c">{{ edition.label }}</td><td class="c">{{ edition.issue_date|date:'d/m/Y' }}</td><td class="c">{{ edition.effective_date|date:'d/m/Y' }}</td><td class="c">{{ edition.change_pages }}</td><td>{{ edition.change_summary|linebreaksbr }}</td></tr>
+  </tbody>
+</table>
+{% endif %}
+
+<div class="pt-break"></div>
+<div class="pt-body">
+{% for s in sections %}<div class="pt-num">{{ forloop.counter }}. {{ s.heading }}</div>{{ s.body }}{% endfor %}
+{% if forms %}
+<div class="pt-num">{{ sections|length|add:1 }}. Biểu mẫu sử dụng</div>
+<table class="pt-text-table">
+  <thead><tr><th style="width:8%">STT</th><th>Tên biểu mẫu/Phụ lục</th><th style="width:26%">Mã biểu mẫu</th><th style="width:16%">Hình thức lưu trữ</th><th style="width:18%">Đơn vị lưu trữ</th></tr></thead>
+  <tbody>{% for f in forms %}<tr><td style="text-align:center">{{ forloop.counter }}</td><td>{{ f.name }}</td><td>{{ f.code }}</td><td>{{ f.storage }}</td><td>{{ f.unit }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+</div>
+
+</td></tr></tbody>
+</table>
+</div>
+<script src="{% static 'workflows/print.js' %}" defer></script>
+</body>
+</html>

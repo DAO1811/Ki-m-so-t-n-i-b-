@@ -1,0 +1,82 @@
+/* Print layouts of the Quy trình module.
+   SOP: biểu mẫu HD-RISKC-001-BM01, A4 ngang. QĐ / HD: A4 dọc như QĐ-RISKC-001. */
+:root { --pt-line: #000; --pt-head: #d9d9d9; --pt-soft: #f2f2f2; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #e9eaee; color: #000; }
+body { font-family: "Times New Roman", Times, "Liberation Serif", "DejaVu Serif", serif; font-size: 11pt; line-height: 1.3; }
+.pt-toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: #1f2530; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+.pt-toolbar a, .pt-toolbar button { font: inherit; border-radius: 8px; padding: 7px 14px; border: 1px solid #5b6576; background: #2c3442; color: #fff; text-decoration: none; cursor: pointer; }
+.pt-toolbar button.primary { background: #e3c47d; border-color: #e3c47d; color: #332710; font-weight: 700; }
+.pt-toolbar .warn { color: #ffd38a; }
+.pt-toolbar .grow { flex: 1; }
+.pt-sheet { background: #fff; margin: 16px auto; padding: 8mm 12.7mm 14mm; box-shadow: 0 2px 10px #0003; }
+.pt-sop .pt-sheet { width: 297mm; min-height: 210mm; }
+.pt-text .pt-sheet { width: 210mm; min-height: 297mm; padding: 8mm 18mm 16mm 22mm; }
+.pt-frame { width: 100%; border-collapse: collapse; }
+.pt-frame > thead > tr > td, .pt-frame > tbody > tr > td { padding: 0; border: 0; }
+table { border-collapse: collapse; width: 100%; }
+.pt-grid-table th, .pt-grid-table td { border: 1px solid var(--pt-line); padding: 3px 6px; vertical-align: top; text-align: left; }
+.pt-grid-table th { background: var(--pt-head); font-weight: 700; text-align: center; vertical-align: middle; }
+.pt-grid-table td.c { text-align: center; }
+.pt-grid-table .i, .pt-i { font-style: italic; }
+p { margin: 0 0 3pt; }
+ul { margin: 0 0 3pt; padding-left: 16pt; }
+li { margin: 0; }
+.pt-h { font-weight: 700; text-transform: uppercase; margin: 8pt 0 3pt; font-size: 11pt; }
+.pt-h2 { font-weight: 700; margin: 6pt 0 3pt; }
+.pt-break { break-before: page; page-break-before: always; }
+.pt-h, .pt-h2, .pt-num { break-after: avoid; page-break-after: avoid; }
+tr, .pt-avoid { break-inside: avoid; page-break-inside: avoid; }
+thead { display: table-header-group; }
+.pt-watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 64pt; font-weight: 700; color: #0000001a; transform: rotate(-24deg); pointer-events: none; z-index: 0; font-family: Arial, sans-serif; letter-spacing: 4pt; }
+.pt-blank { color: #666; }
+
+/* SOP header (every page), as in BM01 */
+.pt-head { display: grid; grid-template-columns: 52mm 1fr 52mm; border: 1px solid var(--pt-line); margin-bottom: 4mm; }
+.pt-head > div { display: flex; align-items: center; padding: 1.5mm 3mm; }
+.pt-head .logo { border-right: 1px solid var(--pt-line); justify-content: center; }
+.pt-head .logo img { height: 12mm; width: auto; }
+.pt-head .title { justify-content: center; text-align: center; font-size: 17pt; font-weight: 700; font-style: italic; text-transform: uppercase; padding: 1.5mm 4mm; }
+.pt-head .meta { border-left: 1px solid var(--pt-line); display: block; font-size: 9.5pt; line-height: 1.35; }
+.pt-sign th { background: #fff; }
+.pt-sign td { height: 9.5mm; vertical-align: middle; }
+.pt-sign td.role { width: 20%; }
+.pt-sign .rowspan { vertical-align: middle; }
+.pt-side { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.pt-side > table + table td, .pt-side > table + table th { border-left: 0; }
+.pt-box-title { background: var(--pt-head); font-weight: 700; text-transform: uppercase; text-align: left !important; }
+.pt-steps th { font-size: 10pt; }
+.pt-steps td { font-size: 10pt; }
+.pt-step-box { border: 1px solid var(--pt-line); padding: 2mm; text-align: center; font-weight: 700; }
+.pt-step-arrow { text-align: center; font-size: 9pt; line-height: 1; margin-top: 1mm; }
+.pt-flowchart img { max-width: 100%; max-height: 170mm; display: block; margin: 2mm auto; }
+
+/* QĐ / HD header (every page), as in QĐ-RISKC-001 */
+.pt-thead { display: grid; grid-template-columns: 34mm 1fr 34mm; align-items: center; margin-bottom: 6mm; }
+.pt-thead img { width: 30mm; height: auto; }
+.pt-thead .title { text-align: center; }
+.pt-thead .title strong { display: block; font-size: 15pt; text-transform: uppercase; }
+.pt-thead .title span { font-style: italic; font-size: 10pt; }
+.pt-num { font-weight: 700; font-size: 12pt; margin: 8pt 0 5pt; }
+.pt-control td:first-child { font-weight: 700; width: 38%; }
+.pt-control td, .pt-control th { padding: 4px 8px; }
+.pt-signers td { height: 24mm; vertical-align: middle; text-align: center; }
+.pt-signers td:first-child { font-weight: 700; text-align: left; }
+.pt-body { font-size: 12pt; line-height: 1.4; }
+.pt-body p { margin: 0 0 4pt; text-align: justify; }
+.pt-text-table th, .pt-text-table td { border: 1px solid var(--pt-line); padding: 3px 6px; vertical-align: top; }
+.pt-text-table thead th { background: var(--pt-head); font-weight: 700; text-align: center; }
+.pt-text-table tbody tr:nth-child(even) td { background: var(--pt-soft); }
+.pt-text-table { margin: 3pt 0 6pt; }
+.pt-footer-preview { display: none; }
+
+/* @page rules (size, margins, footer text) are set in each print template. */
+@media print {
+  html, body { background: #fff; }
+  .pt-toolbar { display: none !important; }
+  .pt-sheet, .pt-sop .pt-sheet, .pt-text .pt-sheet { margin: 0; padding: 0; box-shadow: none; width: auto !important; min-height: 0 !important; }
+  .pt-grid-table th, .pt-head, .pt-box-title, .pt-text-table thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+@media screen and (max-width: 900px) {
+  .pt-sheet { width: auto !important; margin: 8px; overflow-x: auto; }
+}
