@@ -17,7 +17,7 @@ from django.db.models import F, Q, Sum
 from django.urls import reverse
 from django.utils import timezone
 
-from inventory.access import has_function
+from core.permissions import has_function
 from inventory.models import (
     Balance,
     LoanHolding,

@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 
-from inventory.access import is_admin
+from core.permissions import is_admin
 
 from .forms import CategoryForm, PolicyForm
 from .models import Category, PolicyEvent, WorkflowPolicy

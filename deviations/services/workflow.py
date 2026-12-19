@@ -2,11 +2,11 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from core.permissions import is_admin
 from deviations import access
 from deviations.constants import ActionStatus, CaseStatus
 from deviations.models import Case, Evaluation
 from deviations.workflow import TRANSITIONS
-from inventory.access import is_admin
 
 from .cases import validate_report
 from .common import active_actors, locked_case, reason_required, record, snapshot

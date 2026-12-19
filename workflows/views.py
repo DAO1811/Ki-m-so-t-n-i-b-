@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST, require_safe
 
-from inventory.access import is_admin
+from core.permissions import is_admin
 
 from . import access, files, services
 from .content import (

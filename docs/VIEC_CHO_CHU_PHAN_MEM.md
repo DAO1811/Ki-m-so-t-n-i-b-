@@ -7,7 +7,7 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
 | Bản chính https://kiemsoatnoibolemon.onrender.com | `v131` (17/12/2026) | Sửa lỗi đăng nhập bằng khuôn mặt bị kẹt "Bạn đã đăng nhập." (mở trang đăng nhập khi phiên còn thì vào thẳng; tab cũ, phiên đã hết, trang quá cũ tự xử lý); v130: Cho thuê đồ: mẫu đồ có ảnh (lưu vào Google Drive đã kết nối, thư mục "Cho thuê đồ") và size S đến XXXL; v129: kho đồ (sẵn sàng/đang thuê/chờ giặt/hỏng), làm theo 5 bước, tự tính tiền; v128: nhật ký hoạt động, phân hệ Cho thuê đồ (cọc online VietQR, thế chân, sổ quỹ, báo cáo); v127: trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v132-thu` (cùng mã với bản chính) | Chờ đợt nâng cấp tiếp theo. Bản thử không nối Drive nên không lưu ảnh mẫu đồ |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v135-thu` (gồm v132, v133 và v134, chưa phát hành) | v134: phân hệ Quy trình & tài liệu theo phòng ban; v132–v133: tab cũ, báo đúng lý do, sắp xếp bên trong. Chờ chủ phần mềm thử theo [nghiem-thu/v135-thu.md](nghiem-thu/v135-thu.md) rồi báo "Đạt v135-thu". Bản thử không nối Drive nên không lưu được tệp tải lên (ảnh mẫu đồ, tệp nhắn tin, bản ký PDF) |
 
 Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201`, `khoi-phuc-truoc-v128-20261202` (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **7/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
 
@@ -82,6 +82,16 @@ Không làm thì trang vẫn có thanh pin của dự án phần mềm (phần m
 
 ### 7. Thử và duyệt `v123-thu`
 Thử theo [nghiem-thu/v123-thu.md](nghiem-thu/v123-thu.md) (phần AI cần làm việc 1 trước). Mọi dòng đạt thì báo "Đạt v123-thu, phát hành".
+
+### 10. (Tùy chọn) Xóa hẳn dịch vụ cũ trên Render
+Ngày 18/12/2026, theo đồng ý của chủ phần mềm, đã **tạm dừng** dịch vụ cũ `dhd-ksnb-test` (nhánh `preview/dhd-live-test`, lần triển khai duy nhất ngày 16/10/2026 bị lỗi) và **tắt tự đồng bộ** Blueprint cũ "admin" (chỉ quản lý dịch vụ này). Dịch vụ "Phần mềm KSNB" (vùng Oregon, nhánh `main`) đã tạm dừng từ tháng 10/2026 (lần cập nhật cuối 19/10/2026). Bản chính `kiemsoatnoibolemon` và bản thử `kiemsoatnoibo-thu` không đổi.
+
+Muốn xóa hẳn (không khôi phục được) thì chủ phần mềm tự làm trên https://dashboard.render.com, kiểm tra đúng tên trước khi xác nhận:
+1. Dịch vụ **dhd-ksnb-test** → Settings → nút xóa ở cuối trang.
+2. Blueprints → **admin** → Settings → xóa Blueprint.
+3. (Nếu không cần) dịch vụ **Phần mềm KSNB** → Settings → nút xóa ở cuối trang.
+
+Tuyệt đối không xóa `kiemsoatnoibolemon` (bản chính) và `kiemsoatnoibo-thu` (bản thử). Muốn bật lại thay vì xóa: mở dịch vụ → **Resume Service**.
 
 ## Việc phía phát triển còn lại (chưa bắt đầu, chờ chủ phần mềm cho làm tiếp)
 

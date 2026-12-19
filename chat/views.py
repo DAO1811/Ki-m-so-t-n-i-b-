@@ -12,8 +12,8 @@ from django.utils import timezone
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
-from inventory.access import has_function
-from inventory.models import StoredFile
+from core.files import StoredFile
+from core.permissions import has_function
 
 from . import access, calls, directory, selectors, services
 from .models import Attachment, Call, Member
@@ -316,7 +316,7 @@ def file(request, file_id):
     stored = StoredFile.objects.defer("data").get(pk=attachment.file_id)
     try:
         if stored.provider == "drive":
-            from inventory.drive import download
+            from core.files import download
 
             content = download(stored)
         else:

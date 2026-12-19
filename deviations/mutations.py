@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from inventory.access import is_admin
+from core.permissions import is_admin
 
 from . import access, forms, storage, template_forms
 from .models import Action, ApprovalRun, Attachment, Extension

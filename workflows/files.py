@@ -13,8 +13,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from inventory.media import MAX_UPLOAD, store_file, validate_upload
-from inventory.models import StoredFile
+from core import files as storage
+from core.files import store_file, validate_upload
 
 from . import access
 from .models import Attachment, Document, Edition
@@ -43,6 +43,8 @@ HINT = {
     Attachment.OTHER: "Nhận Word (.docx), Excel (.xlsx), PDF hoặc ảnh, tối đa 8 MB.",
 }
 MAX_FILES_PER_EDITION = 40
+# Word/Excel limit, the same 8 MB the shared validator applies to PDF/images.
+MAX_UPLOAD = 8 * 1024 * 1024
 
 
 def validate_office(upload, extension):
@@ -174,11 +176,9 @@ def can_download(user, attachment):
 
 
 def content(file_id):
-    file = StoredFile.objects.get(pk=file_id)
+    file = storage.StoredFile.objects.get(pk=file_id)
     if file.provider == "drive":
-        from inventory.drive import download
-
-        return file, download(file)
+        return file, storage.download(file)
     data = bytes(file.data or b"")
     if len(data) != file.size or sha256(data).hexdigest() != file.sha256:
         raise ValidationError("Tệp không còn khớp bản gốc.")

@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 
-from inventory.models import FunctionAccess
+from core.permissions import FunctionAccess
 
 from . import forms as base
 from .form_schema import (

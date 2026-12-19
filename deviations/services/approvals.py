@@ -8,6 +8,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
+from core.permissions import approval_level, has_function, is_admin
 from deviations import access
 from deviations.constants import CaseStatus as S
 from deviations.form_schema import (
@@ -18,8 +19,6 @@ from deviations.form_schema import (
     ROLES,
 )
 from deviations.models import ApprovalDecision, ApprovalRun
-from inventory.access import has_function, is_admin
-from inventory.hierarchy import approval_level
 
 from . import form_data
 from .common import active_actors, locked_case, reason_required, record, snapshot

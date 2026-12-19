@@ -59,7 +59,7 @@ def active_actors(*users):
     """Same account-lock ordering as the common employee editor."""
     from django.contrib.auth import get_user_model
 
-    from inventory.models import FunctionAccess
+    from core.permissions import FunctionAccess
 
     ids = sorted({u.pk for u in users if u is not None})
     accounts = {

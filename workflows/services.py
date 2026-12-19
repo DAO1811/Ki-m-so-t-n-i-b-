@@ -415,7 +415,7 @@ def save_department(user, department, *, code, name, is_active, reserved):
 @transaction.atomic
 def save_member(user, target_user, *, role, department_ids, existing=None):
     access.require_manager(user)
-    from inventory.access import is_admin
+    from core.permissions import is_admin
 
     if role not in dict(Member.ROLES):
         raise ValidationError("Chọn vai trò.")
@@ -444,7 +444,7 @@ def save_member(user, target_user, *, role, department_ids, existing=None):
 @transaction.atomic
 def remove_member(user, row):
     access.require_manager(user)
-    from inventory.access import is_admin
+    from core.permissions import is_admin
 
     if row.role == Member.MANAGER and not is_admin(user):
         raise PermissionDenied("Chỉ Admin được gỡ người quản lý tài liệu.")

@@ -13,8 +13,8 @@ from django.http import Http404
 from django.utils import timezone
 from PIL import Image, ImageOps
 
-from inventory.access import has_function
-from inventory.media import store_file, validate_upload
+from core.files import store_file, validate_upload
+from core.permissions import has_function
 
 from . import access
 from .models import Attachment, Member, Message, Reaction, Room

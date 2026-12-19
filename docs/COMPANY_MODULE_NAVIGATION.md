@@ -3,7 +3,7 @@
 Menu gồm bốn phần ngang cấp:
 
 - Quản lý kho: các danh mục, nghiệp vụ, kiểm kê, phiếu, tồn kho, báo cáo, QR và trường bổ sung của kho.
-- Quy trình: tài liệu SOP/QĐ/HD theo phòng ban (từ v132), chỉ thành viên phân hệ và Admin thấy; xem [PROCESS_DOCUMENTS.md](PROCESS_DOCUMENTS.md).
+- Quy trình: tài liệu SOP/QĐ/HD theo phòng ban (từ v134), chỉ thành viên phân hệ và Admin thấy; xem [PROCESS_DOCUMENTS.md](PROCESS_DOCUMENTS.md).
 - Quản lý nhân sự: trang thông báo chưa triển khai.
 - Quản trị hệ thống: tài khoản/phân quyền, Google Drive và đổi mật khẩu.
 

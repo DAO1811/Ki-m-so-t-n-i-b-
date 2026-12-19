@@ -2,6 +2,68 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v134 – 19/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo quy trình trên phần mềm này sau đó in ra cho sếp ký", "có phần quản lý tài liệu quy trình, hướng dẫn, quy định theo từng phòng ban", "làm phần này tuyệt đối không ảnh hưởng đến các chức năng khác"; chọn "Xem tất cả phòng ban" và "Soạn trên phần mềm" (cả Quy định, Hướng dẫn). Phân hệ mới có bảng dữ liệu và vai trò riêng; không đổi dữ liệu, quyền hay luồng nghiệp vụ của phân hệ khác. Xây trên v132, v133 (chưa phát hành). Bản thử từ nay mang nhãn `v135-thu`.
+
+### Quy trình & tài liệu theo phòng ban (menu **Quy trình**)
+- Soạn **Quy trình (SOP)** đúng biểu mẫu HD-RISKC-001-BM01 (thông tin kiểm soát, mục đích, phạm vi, thuật ngữ, các bước với người thực hiện/thời gian/biểu mẫu, biểu mẫu kèm theo, kiểm soát sửa đổi); soạn **Quy định (QĐ)** và **Hướng dẫn (HD)** theo mẫu QĐ-RISKC-001 (thông tin kiểm soát và các mục tự đánh số).
+- Trước khi gửi trình ký, phần mềm tự kiểm tra các mục bắt buộc theo HD-RISKC-001 và chỉ rõ mục còn thiếu.
+- Cấp mã theo QĐ-RISKC-001 (`SOP/QĐ/HD-<mã phòng ban>-<số>`, biểu mẫu `-BM01`…): số tự tăng theo phòng ban, không trùng, không dùng lại số đã hủy hoặc thu hồi.
+- In A4 trình ký: quy trình in ngang, quy định/hướng dẫn in dọc; mỗi trang lặp khung đầu (logo, tên, mã, lần ban hành, ngày hiệu lực), có bảng ký Soạn thảo/Soát xét/Phê duyệt và số trang. Bản nháp in kèm chữ chìm "BẢN DỰ THẢO", lần ban hành đã bị thay thế in kèm "HẾT HIỆU LỰC".
+- Ban hành kèm bản ký PDF (bản chính lưu vào Google Drive đã kết nối, thư mục QuyTrinhTaiLieu → phòng ban → tài liệu), soạn lần ban hành mới khi sửa đổi, thu hồi, hạn soát xét 2 năm; đăng ký tài liệu giấy đã ban hành trước đây.
+- Vai trò riêng của phân hệ: **Xem tài liệu** (tài liệu đang/hết hiệu lực của mọi phòng ban), **Soạn thảo** (phòng ban được giao), **Quản lý tài liệu** (cấp mã, ban hành, phòng ban, thành viên; chỉ Admin giao vai trò này); Admin toàn quyền. Vai trò Quy trình không cho thêm quyền kho hay phân hệ khác.
+
+### Điểm nối với phần dùng chung (nhỏ, có kiểm thử bảo vệ)
+- Menu Quy trình hiện cho thành viên phân hệ và Admin (trước đây là trang chuẩn bị chỉ Admin thấy); Quản lý nhân sự vẫn là trang chuẩn bị chỉ Admin thấy.
+- Nhật ký hoạt động thêm nhóm "Quy trình & tài liệu"; Drive thêm nhánh thư mục QuyTrinhTaiLieu; bản thử tự nạp dữ liệu mẫu phân hệ một lần (`start.sh`, chỉ bản thử).
+- Quyền và lưu tệp đi qua cửa chung `core/permissions.py`, `core/files.py` như các phân hệ khác (v133).
+
+### Kiểm chứng
+- 44 kiểm thử mới (`workflows/tests/`, `inventory/test_module_navigation.py`): đánh số mã, tự kiểm tra theo HD-RISKC-001, quyền từng vai trò, chặn địa chỉ lạ, bản in, tệp Word có macro bị từ chối, thư mục Drive, nhật ký, dữ liệu mẫu chỉ ở bản thử, mã trạng thái các trang phân hệ khác không đổi trước/sau khi cấp vai trò Quy trình.
+- Chạy thử trên máy (database thử riêng, tài khoản thử): soạn, gửi trình ký, cấp mã, in, ban hành kèm bản ký PDF, người xem bị chặn ở dự thảo phòng khác. Chi tiết: [docs/nghiem-thu/v135-thu.md](docs/nghiem-thu/v135-thu.md).
+
+## v133 – 06/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 06/12/2026: "đồng ý làm 4 cái", "kiểm tra dư thừa loại bỏ luôn nhưng không được thay đổi chức năng và lỗi phần mềm"; giữ nguyên khóa đăng nhập theo mạng 20 lần/15 phút. Chỉ sắp xếp lại bên trong và thêm kiểm thử: không đổi database, giao diện, quyền hay luồng nghiệp vụ. Xây trên v132 (chưa phát hành). Bản thử từ nay mang nhãn `v134-thu`.
+
+### Kiểm thử mọi trang theo quyền
+- Kiểm thử mới mở **tất cả các trang** của phần mềm (xem và gửi) bằng tài khoản không được cấp quyền nào: chỉ các trang cá nhân (đổi mật khẩu, passkey, thiết bị đăng nhập, màn hình khóa), trang chủ và phần xem hồ sơ sai lệch (mọi nhân viên được xem theo quy tắc cũ) được mở. Trang mới thêm mà quên chặn quyền sẽ làm kiểm thử báo lỗi (`config/test_page_access.py`).
+- Kết quả rà hiện tại: không trang nghiệp vụ nào bị hở.
+
+### Tách phần nền khỏi phân hệ Kho, bước 1: cửa chung
+- Phân quyền, cấp duyệt và lưu tệp (database/Google Drive) vẫn nằm trong phân hệ Kho, nhưng Nhắn tin, Sai lệch, Trợ lý AI, Cho thuê đồ, trang tài khoản và trang quản trị giờ gọi qua cửa chung `core/permissions.py`, `core/files.py` thay vì gọi thẳng vào Kho. Cửa chung chuyển nguyên lời gọi sang mã cũ nên kết quả không đổi.
+- Các bước sau sẽ dời phần nền ra khỏi Kho mà chỉ phải sửa hai tệp cửa chung. Kiểm thử mới chặn việc gọi thẳng vào Kho cho các phần này và so kết quả cửa chung với mã cũ (`config/test_shared_entry_points.py`).
+
+### Loại bỏ phần dư thừa
+- Rà toàn bộ mã Python, trang giao diện và tệp tĩnh: không có hàm, trang hay tệp nào không dùng (các mục công cụ báo đều được dùng trong giao diện hoặc do Django tự gọi).
+- Gỡ `render.yaml` và `build.sh`: cách triển khai cũ không dùng Docker; bản chính và bản thử chạy bằng `Dockerfile`, Blueprint cũ "admin" chỉ đọc nhánh `preview/dhd-live-test`. Sửa README và tài liệu triển khai cho khớp.
+
+### Kiểm chứng
+- 6 kiểm thử mới; toàn bộ 730 kiểm thử đạt.
+- Chạy thử trên máy (database thử, tài khoản thử): nhắn tin, Trợ lý AI, kiểm kê QR, giữ phiên, mở khóa vẫn chạy như v132; 16 trang chính mở bằng `thu_admin` và `thu_nguoilap` cho kết quả (mở được / bị chặn / chuyển trang) giống hệt v132 ở cả 32 lượt.
+
+## v132 – 05/12/2026
+
+Theo yêu cầu của chủ phần mềm ngày 05/12/2026: sửa trang để mở trước khi đăng nhập lại, rồi "đồng ý 2 việc trên" (tên tệp giao diện đổi theo phiên bản; thông báo lỗi báo đúng lý do). Không đổi database, quyền, địa chỉ hay luồng nghiệp vụ. Bản thử từ nay mang nhãn `v133-thu`.
+
+### Trang để mở trước khi đăng nhập lại
+- Nguyên nhân: mỗi lần đăng nhập, phần mềm cấp mã bảo mật mới cho mọi tab. Trang mở từ trước vẫn gửi mã cũ ghi sẵn trong trang nên bị từ chối (ví dụ để mở trang Nhắn tin, đăng nhập lại ở tab khác, quay lại tab cũ bấm gửi). Người dùng thấy thông báo sai lý do: "Máy chủ chưa phản hồi", "Quyền dùng trợ lý đã thay đổi", "Quyền trò chuyện AI đã thay đổi", "Không nhận được phản hồi hợp lệ"; mở khóa màn hình bằng mật khẩu không được.
+- Sửa: Nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, khóa màn hình (giữ phiên, mở khóa bằng mật khẩu/passkey) và chọn thư mục Drive luôn dùng mã bảo mật mới nhất trình duyệt đang giữ, như khung quét khuôn mặt từ v131 (`static/chat.js`, `assistant.js`, `assistant-cloud.js`, `app-lock.js`, `passkeys.js`, `stocktake.js`, `drive-picker.js`). Tab cũ gửi được bình thường, không cần tải lại.
+
+### Tên tệp giao diện đổi theo phiên bản
+- Trước đây tên tệp giao diện (JS, CSS, phông chữ) không đổi giữa các phiên bản, nên sau khi cập nhật, trình duyệt có thể vẫn dùng bản cũ đã lưu và chạy lẫn mã cũ với máy chủ mới.
+- Từ v132 tên tệp kèm dấu nội dung (ví dụ `chat.3f9a1c2b7d10.js`): tệp nào thay đổi thì có tên mới nên máy người dùng tải ngay bản mới; tệp không đổi vẫn dùng bản đã lưu. Các tệp gọi lẫn nhau (Trợ lý AI, khung quét khuôn mặt) cũng trỏ tới đúng bản mới. Tên cũ vẫn giữ để các đường dẫn ghi sẵn trong mã (biểu tượng cảm xúc, bộ nhận diện khuôn mặt) chạy như trước (`config/static_storage.py`).
+
+### Thông báo lỗi báo đúng lý do
+- Trước đây khi thiếu quyền, máy chủ trả trang "Chưa có quyền truy cập" giống hệt khi trang đã cũ, nên các chức năng trên trang phải đoán lý do.
+- Từ v132, khi chức năng trên trang (nhắn tin, Trợ lý AI, kiểm kê…) bị từ chối vì thiếu quyền, máy chủ trả kèm đúng lý do (ví dụ "Bạn chưa được admin cấp quyền cho mục hoặc thao tác này.", "Chỉ quản trị viên được xem nhật ký hoạt động.") và trang hiện đúng câu đó. Mở trang bình thường khi thiếu quyền vẫn thấy trang "Chưa có quyền truy cập" như cũ (`config/errors.py`).
+- Trang đã cũ thì báo "Trang đã cũ…" kèm việc cần làm: Nhắn tin nhắc sao chép nội dung đang soạn rồi tải lại trang (và không còn dừng cuộc gọi với lý do "quyền hoặc thành viên đã thay đổi"); Trợ lý AI và Trò chuyện AI "tải lại trang rồi hỏi lại"; kiểm kê báo lượt đếm chưa được ghi; chọn thư mục Drive "tải lại trang rồi chọn lại thư mục".
+
+### Kiểm chứng
+- 20 kiểm thử mới: `config/test_old_tab_token.py` (8: tab cũ gửi mã cũ bị từ chối, gửi mã mới nhất được nhận ở từng chức năng; mọi tệp có dùng mã bảo mật đều đọc mã mới nhất trước), `config/test_static_storage.py` (7: đóng gói thật bằng cách của bản chính rồi kiểm tra mọi tệp mà trang dùng đều có tên mới, trang và các tệp gọi nhau trỏ đúng tên mới, ngoài đường dẫn không thay đổi nội dung nào), `config/test_refusal_reasons.py` (5: lý do thiếu quyền tới đúng chức năng trên trang, trang mở bình thường giữ trang báo cũ, trang đã cũ vẫn nhận ra được). Toàn bộ kiểm thử cũ đạt.
+- Chạy thử trên máy (database thử, tài khoản thử `thu_nguoilap`): bản v131 bị từ chối ở cả 6 tình huống nhắn tin, Trợ lý AI, Trò chuyện AI, quét kiểm kê, giữ phiên, mở khóa bằng mật khẩu; bản `v132-thu-local-f2c7c95` cả 6 đều được nhận (tin đã gửi, trợ lý trả lời, kiểm kê cộng 1, màn hình khóa mở) và trang tải các tệp giao diện tên mới. Trò chuyện AI chỉ dùng câu trả lời giả lập trên máy, không gọi Groq. Chọn thư mục Drive chỉ kiểm bằng kiểm thử tự động vì cần kết nối Google thật.
+
 ## v131 – 17/12/2026
 
 Sửa gấp theo yêu cầu của chủ phần mềm ngày 03/12/2026: "kiểm tra gấp lại chức năng đăng nhập bằng faceid đang bị lỗi", "làm thật kỹ rồi đóng gói lại". Không đổi database, không đổi cách nhận diện, ngưỡng so khớp hay chống giả mạo khuôn mặt; chỉ sửa trang đăng nhập (`login_guard/views.py`, chỉ khi mở trang) và cách khung quét xử lý câu trả lời của máy chủ (`static/face/scan.js`). Bản thử từ nay mang nhãn `v132-thu`.

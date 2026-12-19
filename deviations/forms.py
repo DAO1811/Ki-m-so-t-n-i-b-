@@ -2,7 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from inventory.access import has_function
+from core.permissions import has_function
 from inventory.models import Product, StocktakeSession
 from inventory.services import can_approve_adjustments, documents_for, warehouses_for
 

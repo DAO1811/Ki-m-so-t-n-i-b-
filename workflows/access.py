@@ -13,7 +13,7 @@ have full access, as in every other module.
 
 from django.core.exceptions import PermissionDenied
 
-from inventory.access import is_admin
+from core.permissions import is_admin
 
 from .models import Member
 

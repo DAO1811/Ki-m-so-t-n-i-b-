@@ -2,6 +2,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from core.permissions import approval_level, has_function, is_admin
 from deviations import access
 from deviations.constants import CaseStatus
 from deviations.form_schema import (
@@ -12,8 +13,6 @@ from deviations.form_schema import (
     ROLES,
 )
 from deviations.models import Case, Event
-from inventory.access import has_function, is_admin
-from inventory.hierarchy import approval_level
 
 from . import form_data
 from .common import active_actors, locked_case, record, snapshot

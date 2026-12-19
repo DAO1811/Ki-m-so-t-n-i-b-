@@ -1,8 +1,10 @@
-# Bảng nghiệm thu – Quy trình & tài liệu theo phòng ban (v132-thu)
+# Bảng nghiệm thu – Quy trình & tài liệu theo phòng ban (v135-thu)
 
-**Phiên bản thử:** `v132-thu` (bản chính trước đó `v131`) · **Commit:** xem `/healthz/` (`release`) · **Bản thử:** https://kiemsoatnoibo-thu.onrender.com · **Tài khoản thử:** `thu_admin` (Admin, toàn quyền phân hệ), `thu_nguoilap` (Soạn thảo – phòng KHO), `thu_nguoiduyet` (Xem tài liệu – phòng KT), `thu_chixem` (chưa thêm vào phân hệ) – mật khẩu bản thử · **Ngày:** 19/12/2026
+**Phiên bản thử:** `v135-thu` (gồm v132, v133 và v134; bản chính đang chạy `v131`) · **Commit:** xem `/healthz/` (`release`) · **Bản thử:** https://kiemsoatnoibo-thu.onrender.com · **Tài khoản thử:** `thu_admin` (Admin, toàn quyền phân hệ), `thu_nguoilap` (Soạn thảo – phòng KHO), `thu_nguoiduyet` (Xem tài liệu – phòng KT), `thu_chixem` (chưa thêm vào phân hệ) – mật khẩu bản thử · **Ngày:** 19/12/2026
 
-Yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo quy trình trên phần mềm này sau đó in ra cho sếp ký", "có phần quản lý tài liệu quy trình, hướng dẫn, quy định theo từng phòng ban", "làm phần này tuyệt đối không ảnh hưởng đến các chức năng khác". Lựa chọn: xem tất cả phòng ban; QĐ và HD soạn trên phần mềm. Mô tả: [PROCESS_DOCUMENTS.md](../PROCESS_DOCUMENTS.md).
+Yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo quy trình trên phần mềm này sau đó in ra cho sếp ký", "có phần quản lý tài liệu quy trình, hướng dẫn, quy định theo từng phòng ban", "làm phần này tuyệt đối không ảnh hưởng đến các chức năng khác". Lựa chọn: xem tất cả phòng ban; QĐ và HD soạn trên phần mềm. Mô tả: [PROCESS_DOCUMENTS.md](../PROCESS_DOCUMENTS.md). Nội dung thay đổi: mục v134 trong `CHANGELOG.md`.
+
+**Bản này gồm cả phần v132–v133 chưa phát hành** (tab cũ gửi được, báo đúng lý do khi thiếu quyền, sắp xếp bên trong; đưa lên bản thử ngày 18/12/2026 với nhãn `v134-thu`). Phần đó thử theo **Phần A của bảng [v134-thu](v134-thu.md)** (A1–A7); dòng nào đã thử đạt trên `v134-thu` thì giữ kết quả đó. Báo "Đạt v135-thu" là đồng ý phát hành cả v132, v133 và v134.
 
 Dữ liệu mẫu trên bản thử (tên người đều là tên thử): phòng ban RISKC, KHO, KT; QĐ-RISKC-001 và HD-RISKC-001 đang hiệu lực; SOP-KHO-001 "Quy trình nhập kho hàng hóa" chờ ký; dự thảo "Quy trình tạm ứng và hoàn ứng" của KT.
 
@@ -30,20 +32,28 @@ Dữ liệu mẫu trên bản thử (tên người đều là tên thử): phòn
 | A18 | Điện thoại | Mở danh sách và một tài liệu trên điện thoại | Xem được, bảng cuộn ngang | | |
 | A19 | Tải tệp trên bản thử | Tải một tệp PDF ở mục Tệp đính kèm | Bản thử báo không lưu được tệp (giới hạn có sẵn của bản thử, mọi phân hệ đều vậy). Kiểm trên bản chính sau phát hành: tệp vào Drive, thư mục QuyTrinhTaiLieu → mã phòng ban → "mã · tên" | | |
 
-## Phần B – Hồi quy
+## Phần B – Hồi quy (gộp Phần B của bảng v134-thu)
+
+Bản thử không nối Drive nên **mọi thao tác tải tệp lên đều báo "Bản online phải dùng Google Drive đã kết nối…"** (ảnh mẫu đồ, tệp nhắn tin, ảnh sai lệch, bản ký PDF). Giới hạn này có từ trước, ở mọi phân hệ; ở các dòng dưới chỉ thử phần không có tệp.
 
 | STT | Chức năng / thao tác | Cách thử | Kết quả mong đợi | Kết quả | Ghi chú |
 |---|---|---|---|---|---|
-| B1 | Kho | Lập một phiếu nhập và duyệt | Như trước | | |
-| B2 | Xử lý sai lệch | Mở danh sách, tạo một hồ sơ | Như trước | | |
-| B3 | Nhắn tin, Trợ lý AI | Gửi tin giữa 2 tài khoản; hỏi Trợ lý một câu tra cứu kho | Như trước | | |
-| B4 | Cho thuê đồ | Mở Kho đồ, một đơn thuê | Như trước | | |
-| B5 | Quản lý nhân sự | `thu_admin` mở menu Quản lý nhân sự; `thu_nguoilap` gõ `/human-resources/` | Admin thấy "Chưa triển khai"; nhân viên bị chặn như trước | | |
-| B6 | Quyền kho không đổi | `thu_nguoilap`, `thu_nguoiduyet`, `thu_chixem` mở các trang kho quen dùng | Như trước (vai trò Quy trình không cho thêm quyền kho) | | |
-| B7 | Dải BẢN THỬ, phiên bản | Mở vài trang, `/healthz/` | "BẢN THỬ – v132-thu"; `version` = `v132-thu` | | |
+| B1 | Đăng nhập, đăng xuất | Đăng nhập bằng mật khẩu từng tài khoản thử | Như trước | | |
+| B2 | Lập phiếu, duyệt phiếu, tồn kho | `thu_nguoilap` lập phiếu nhập ở Kho thử Hà Nội → `thu_nguoiduyet` duyệt → xem tồn kho | Như trước, tồn tăng đúng số đã nhập | | |
+| B3 | Nhắn tin | Gửi tin chữ giữa `thu_nguoilap` và `thu_nguoiduyet` | Gửi, nhận như trước | | Gửi tệp: xem ghi chú đầu Phần B |
+| B4 | Xử lý sai lệch | `thu_nguoilap` lập một hồ sơ sai lệch (không ảnh), chuyển xử lý; xem danh sách và báo cáo | Như trước | | |
+| B5 | Trợ lý AI tra cứu | Hỏi tồn kho mã `THU-001` bằng `thu_nguoilap` và bằng `thu_chixem` | Như trước: mỗi người chỉ thấy số liệu theo quyền của mình | | |
+| B6 | Phân quyền kho không đổi | `thu_chixem` gõ địa chỉ `https://kiemsoatnoibo-thu.onrender.com/stock/`; `thu_nguoilap`, `thu_nguoiduyet` mở các trang kho quen dùng | `thu_chixem`: trang "Chưa có quyền truy cập", menu chỉ có mục được cấp; hai tài khoản kia như trước (vai trò Quy trình không cho thêm quyền kho) | | |
+| B7 | Cho thuê đồ | `thu_admin` mở Kho đồ, một đơn thuê | Mở được như trước | | |
+| B8 | Quản lý nhân sự | `thu_admin` mở menu Quản lý nhân sự; `thu_nguoilap` gõ `/human-resources/` | Admin thấy "Chưa triển khai"; nhân viên bị chặn như trước | | |
+| B9 | Quản trị | `thu_admin` mở `/admin/`, Nhân viên & phân quyền, Nhật ký hoạt động | Như trước | | |
+| B10 | Khóa sau 5 lần sai | `thu_chixem` nhập sai mật khẩu 5 lần ở trang đăng nhập | Bị khóa, phải nhờ Admin; `thu_admin` mở khóa được | | |
+| B11 | Thiết bị đang đăng nhập | Xem danh sách thiết bị, đăng xuất thiết bị khác | Như trước | | |
+| B12 | Dải BẢN THỬ, phiên bản | Mở vài trang, mở `/healthz/` | "BẢN THỬ – v135-thu"; `version` = `v135-thu` | | |
 
 ## Bằng chứng phía phát triển
 
-- Kiểm thử tự động PostgreSQL toàn bộ: 749/749 đạt (705 kiểm thử cũ + 44 mới: đánh số mã không trùng/không dùng lại, mã biểu mẫu, tự kiểm tra theo HD-RISKC-001, quyền từng vai trò, chặn route lạ, bản in SOP/QĐ, tệp Word có macro bị từ chối, bản ký PDF, thư mục Drive, nhật ký hoạt động, dữ liệu mẫu chỉ nạp ở bản thử, quyền kho và phân hệ khác không đổi).
+- Kiểm thử tự động PostgreSQL toàn bộ trên mã đã ghép với v132–v133: 774/774 đạt (730 kiểm thử của v133 + 44 mới: đánh số mã không trùng/không dùng lại, mã biểu mẫu, tự kiểm tra theo HD-RISKC-001, quyền từng vai trò, chặn route lạ, bản in SOP/QĐ, tệp Word có macro bị từ chối, bản ký PDF, thư mục Drive, nhật ký hoạt động, dữ liệu mẫu chỉ nạp ở bản thử, quyền kho và phân hệ khác không đổi). Phân hệ gọi quyền và lưu tệp qua cửa chung `core/` (kiểm thử `config/test_shared_entry_points.py` của v133 đạt); mọi trang Quy trình từ chối tài khoản không có quyền (`config/test_page_access.py` đạt).
+- Chạy trên máy ở chế độ như bản online (DEBUG=0, tên tệp giao diện kèm dấu nội dung của v132): 22 lượt mở trang Quy trình (danh sách, soạn, đăng ký, hướng dẫn, phòng ban, thành viên, từng tài liệu và bản in) cho kết quả đúng thiết kế, kể cả bản in của tài liệu đăng ký từ bản giấy chuyển về trang tài liệu; tài khoản ngoài phân hệ nhận trang "Chưa có quyền truy cập".
 - Chạy thử trên máy với database thử riêng (`dhd_preview`), tài khoản thử, Chromium: người soạn tạo và gửi SOP qua giao diện soạn thật; người quản lý (không phải Admin) cấp mã SOP-KHO-002, ban hành SOP-KHO-001 kèm bản ký PDF (lưu trong database thử của máy, không nối Drive); người xem KT bị chặn ở dự thảo KHO. Ảnh màn hình và bản in PDF xuất từ bản đang chạy.
 - Lỗi tìm thấy khi chạy thử và đã sửa: lề trong các khung trang tài liệu/trang soạn; bản in QĐ khổ dọc bị thu hẹp; tiêu đề mục "5. Nội dung" bị tách khỏi phần nội dung khi sang trang; khung "Thông tin tài liệu" báo "Chưa tải bản đã ký" dù đã tải.

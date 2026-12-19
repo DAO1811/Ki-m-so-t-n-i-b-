@@ -1,5 +1,15 @@
 /* Multi-turn Groq conversation with permission-checked lookups (Trợ lý AI v2).
    No API key, model download, localStorage or form scraping. */
+/* The cookie first: signing in again, also in another tab, renews the
+   security token, and the copy written into this page is then refused. */
+function csrf(root) {
+  const cookie = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith("csrftoken="));
+  const value = cookie ? decodeURIComponent(cookie.slice(10)) : "";
+  return value || root.querySelector("[name=csrfmiddlewaretoken]").value;
+}
 export class CloudConversation {
   constructor({
     root,
@@ -53,8 +63,7 @@ export class CloudConversation {
       options.keepalive = keepalive;
       options.headers = {
         "Content-Type": "application/json",
-        "X-CSRFToken": this.root.querySelector("[name=csrfmiddlewaretoken]")
-          .value,
+        "X-CSRFToken": csrf(this.root),
       };
       options.body = JSON.stringify(body);
     }
@@ -63,9 +72,11 @@ export class CloudConversation {
     try {
       data = await response.json();
     } catch {
+      // A refusal of access comes as JSON (config/errors.py); a 403 page
+      // instead means the page is out of date.
       throw Error(
         response.status === 403
-          ? "Quyền trò chuyện AI đã thay đổi. Nhờ Admin kiểm tra lại quyền."
+          ? "Trang đã cũ. Vui lòng tải lại trang rồi hỏi lại."
           : "Máy chủ chưa phản hồi đúng. Câu hỏi được giữ để thử lại.",
       );
     }

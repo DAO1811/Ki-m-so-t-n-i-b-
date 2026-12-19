@@ -2,11 +2,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from core.permissions import has_function
 from deviations import access
 from deviations.constants import ActionStatus, CaseStatus
 from deviations.form_schema import ACTION_EXTRA
 from deviations.models import Action, Extension
-from inventory.access import has_function
 
 from . import form_data
 from .common import active_actors, locked_case, reason_required, record, snapshot

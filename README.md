@@ -86,7 +86,7 @@ GitHub Actions chạy kiểm tra mã, CSS, JavaScript, migration, kiểm thử P
 
 ## Triển khai và tài liệu
 
-Production dùng PostgreSQL, `DEBUG=0`, HTTPS và bí mật từ cấu hình hosting. Dockerfile và `build.sh` kiểm tra CSS trước khi thu gom static. `start.sh` / Docker chạy `safe_migrate` trước khi mở ứng dụng. Snapshot cùng database phục vụ phục hồi migration, không thay thế backup độc lập.
+Production dùng PostgreSQL, `DEBUG=0`, HTTPS và bí mật từ cấu hình hosting. Dockerfile kiểm tra CSS trước khi thu gom static. `start.sh` / Docker chạy `safe_migrate` trước khi mở ứng dụng. Snapshot cùng database phục vụ phục hồi migration, không thay thế backup độc lập.
 
 - [Hướng dẫn đóng góp và kiểm tra](CONTRIBUTING.md)
 - [Kiến trúc và ranh giới phân hệ](docs/ARCHITECTURE.md)
