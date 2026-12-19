@@ -91,11 +91,18 @@ class MemberForm(forms.Form):
         required=False,
         widget=forms.CheckboxSelectMultiple,
     )
+    can_approve = forms.BooleanField(
+        label="Được phê duyệt tài liệu (Giám đốc / người có thẩm quyền)",
+        required=False,
+        help_text="Chỉ người được đánh dấu (và Admin) mới được chọn ở ô Phê duyệt. Chỉ Admin thay đổi ô này.",
+    )
 
-    def __init__(self, *args, users, roles, **kwargs):
+    def __init__(self, *args, users, roles, can_appoint=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["user"].queryset = users
         self.fields["user"].label_from_instance = (
             lambda u: f"{u.get_full_name() or u.get_username()} ({u.get_username()})"
         )
         self.fields["role"].choices = roles
+        if not can_appoint:
+            del self.fields["can_approve"]

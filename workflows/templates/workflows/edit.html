@@ -5,8 +5,9 @@
 <div class="page-heading">
   <div><a class="back-link" href="{% url 'process_detail' document.pk %}">← {{ document.code|default:'Tài liệu chưa cấp mã' }}</a>
   <h1>{% icon 'edit' %}Soạn {{ document.type_label|lower }} – lần {{ edition.label }}</h1>
-  <p>{{ document.department }} · {% if is_sop %}Theo biểu mẫu HD-RISKC-001-BM01. Mục nào không áp dụng ghi N/A, không xóa mục.{% else %}Trang thông tin kiểm soát, khung ký và các mục nội dung đánh số tự động.{% endif %}</p></div>
+  <p>{{ document.department }} · {% if is_sop %}Theo biểu mẫu HD-RISKC-001-BM01. Mục nào không áp dụng chọn hoặc ghi N/A, không bỏ mục.{% else %}Trang thông tin kiểm soát, khung ký và các mục nội dung đánh số tự động (như QĐ-RISKC-001).{% endif %}</p></div>
 </div>
+{% if edition.return_note %}<div class="notice warning">{% icon 'alert' %}<div><strong>Cần sửa:</strong> {{ edition.return_note }}</div></div>{% endif %}
 {% if errors %}<div class="message error" role="alert"><div><strong>Chưa lưu được:</strong><ul class="pt-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
 <form method="post" id="pt-editor" class="pt-editor" novalidate>{% csrf_token %}
 <input type="hidden" name="revision" value="{{ revision }}">
@@ -16,33 +17,37 @@
   <div class="pt-two">
     <label>Tên {{ document.type_label|lower }}<input type="text" name="title" value="{{ title }}" maxlength="200" required></label>
     <div class="pt-four">
-      <label>Mã<input type="text" value="{{ document.code|default:'Chưa cấp mã' }}" disabled></label>
+      <label>Mã<input type="text" value="{{ document.code|default:'Cấp khi Phê duyệt' }}" disabled></label>
       <label>Lần ban hành<input type="text" value="{{ edition.label }}" disabled></label>
+      <label>Phòng ban<input type="text" value="{{ document.department.name }}" disabled></label>
     </div>
   </div>
   {% if not is_sop %}
-  <div class="pt-two" style="margin-top:10px">
-    <label>Dòng áp dụng (dưới tên tài liệu)<input type="text" name="applies_to" value="{{ content.applies_to|default:'' }}" maxlength="300"></label>
-    <label>Đơn vị quản lý bản gốc<input type="text" name="master_unit" value="{{ content.master_unit|default:'' }}" maxlength="120"></label>
-    <label>Tài liệu áp dụng cùng<input type="text" name="related_docs" value="{{ content.related_docs|default:'' }}" maxlength="300" placeholder="N/A"></label>
+  <div class="pt-subfield">
+    <span class="pt-label">Áp dụng cho (dòng dưới tên tài liệu)</span>
+    {% include 'workflows/_dept_checks.html' with prefix='applies_to' value=applies_to note_hint='Ví dụ: Nhân viên kho' %}
+  </div>
+  <div class="pt-two" style="margin-top:12px">
+    <label>Đơn vị quản lý bản gốc<select name="master_unit"><option value="">— Chọn phòng ban —</option>{% for n in department_names %}<option value="{{ n }}"{% if n == content.master_unit %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <div class="pt-field"><span class="pt-label">Tài liệu áp dụng cùng (không có thì để trống – bản in ghi N/A)</span>{% include 'workflows/_pick.html' with name='related_docs' value=related_text source='documents' label='Tài liệu áp dụng cùng' %}</div>
   </div>
   {% endif %}
 </section>
 
-<section class="panel">
-  <h2>Soạn thảo – Soát xét – Phê duyệt</h2>
-  <p class="hint">Ghi họ tên, chức vụ người ký khi đã thống nhất. Ô “Ký tên” và “Ngày ký” để trống trên bản in để ký tay.{% if is_sop %} Bản in luôn có 8 dòng Soát xét như biểu mẫu.{% else %} Không có người soát xét thì để trống (bản in ghi N/A).{% endif %}</p>
-  <table class="pt-rows">
-    <thead><tr><th>Vai trò</th><th>Họ và tên</th><th>Chức vụ</th><th class="tools"></th></tr></thead>
-    <tbody>
-      <tr><td class="code">Soạn thảo</td><td><input type="text" name="author__name" value="{{ content.author.name|default:'' }}" maxlength="120" placeholder="Họ và tên" aria-label="Họ tên người soạn thảo"></td><td><input type="text" name="author__title" value="{{ content.author.title|default:'' }}" maxlength="120" placeholder="Chức vụ" aria-label="Chức vụ người soạn thảo"></td><td></td></tr>
-    </tbody>
-    <tbody data-rows="reviewers" data-max="8" data-keep-one>{% for r in reviewers %}{% include 'workflows/_row_reviewer.html' %}{% endfor %}</tbody>
-    <tbody>
-      <tr><td class="code">Phê duyệt</td><td><input type="text" name="approver__name" value="{{ content.approver.name|default:'' }}" maxlength="120" placeholder="Họ và tên" aria-label="Họ tên người phê duyệt"></td><td><input type="text" name="approver__title" value="{{ content.approver.title|default:'' }}" maxlength="120" placeholder="Chức vụ" aria-label="Chức vụ người phê duyệt"></td><td></td></tr>
-    </tbody>
+<section class="panel" id="signers">
+  <h2>Soạn thảo – Kiểm soát – Phê duyệt</h2>
+  <p class="hint">Chọn tài khoản trong phần mềm; chức vụ lấy theo hồ sơ nhân viên (tài khoản chưa có chức vụ thì ghi vào ô Chức vụ). Sau khi gửi trình duyệt, từng người <strong>Kiểm soát</strong> bấm Đồng ý hoặc Yêu cầu sửa; khi tất cả đồng ý, người <strong>Phê duyệt</strong> duyệt và phần mềm mới cấp mã. Trước khi Phê duyệt, bản này luôn có thể trả về để sửa.{% if is_sop %} Bản in luôn có 2 dòng Soạn thảo, 8 dòng Kiểm soát như biểu mẫu.{% else %} QĐ/HD không có người kiểm soát thì để trống (bản in ghi N/A).{% endif %}</p>
+  {% if not people.approver %}<p class="pt-warn-line">{% icon 'alert' %}Chưa có tài khoản nào được quyền Phê duyệt. Admin vào Quy trình → Thành viên, bật “Được phê duyệt tài liệu” cho Giám đốc.</p>{% endif %}
+  <table class="pt-rows pt-signers">
+    <thead><tr><th>Vai trò</th><th>Người ký (tài khoản)</th><th>Chức vụ</th><th class="tools"></th></tr></thead>
+    <tbody data-rows="author" data-max="2" data-keep-one>{% for r in authors %}{% include 'workflows/_row_signer.html' with role='author' role_label='Soạn thảo' options=people.author removable=True %}{% endfor %}</tbody>
+    <tbody data-rows="reviewer" data-max="8"{% if is_sop %} data-keep-one{% endif %}>{% for r in reviewers %}{% include 'workflows/_row_signer.html' with role='reviewer' role_label='Kiểm soát' options=people.reviewer removable=True numbered=True %}{% endfor %}</tbody>
+    <tbody>{% for r in approvers %}{% include 'workflows/_row_signer.html' with role='approver' role_label='Phê duyệt' options=people.approver removable=False %}{% endfor %}</tbody>
   </table>
-  <button type="button" class="button secondary small pt-add" data-add="reviewers">{% icon 'plus' %}Thêm người soát xét</button>
+  <div class="pt-actions">
+    <button type="button" class="button secondary small pt-add" data-add="author">{% icon 'plus' %}Thêm người soạn thảo</button>
+    <button type="button" class="button secondary small pt-add" data-add="reviewer">{% icon 'plus' %}Thêm người kiểm soát</button>
+  </div>
 </section>
 
 {% if is_sop or edition.number > 1 %}
@@ -52,7 +57,7 @@
   {% if previous %}<div class="table-scroll"><table><thead><tr><th>Lần</th><th>Ngày ban hành</th><th>Ngày hiệu lực</th><th>Trang sửa đổi</th><th>Nội dung sửa đổi chính</th></tr></thead><tbody>{% for e in previous %}<tr><td>{{ e.label }}</td><td>{{ e.issue_date|date:'d/m/Y' }}</td><td>{{ e.effective_date|date:'d/m/Y' }}</td><td>{{ e.change_pages|default:'—' }}</td><td>{{ e.change_summary|linebreaksbr }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
   <div class="pt-two" style="margin-top:8px">
     <label>Trang sửa đổi (nếu có)<input type="text" name="change_pages" value="{{ change_pages }}" maxlength="200" placeholder="Ví dụ: 3, 5–6"></label>
-    <label>Nội dung sửa đổi chính<textarea name="change_summary" rows="2" maxlength="2000">{{ change_summary }}</textarea></label>
+    <label>Nội dung sửa đổi chính (mỗi dòng một ý)<textarea name="change_summary" rows="2" maxlength="2000">{{ change_summary }}</textarea></label>
   </div>
 </section>
 {% else %}<input type="hidden" name="change_summary" value="{{ change_summary }}"><input type="hidden" name="change_pages" value="{{ change_pages }}">{% endif %}
@@ -60,18 +65,25 @@
 {% if is_sop %}
 <section class="panel">
   <h2>Kiểm soát phân phối</h2>
-  <p class="hint">Ghi tên phòng ban lưu bản gốc, xem online, lưu bản photo và các bộ phận cần đào tạo, hiểu quy trình.</p>
-  <div class="pt-four">{% for key, label, value in distribution %}<label>{{ label }}<textarea name="distribution__{{ key }}" rows="2" maxlength="500">{{ value }}</textarea></label>{% endfor %}</div>
+  <p class="hint">Đánh dấu phòng ban lưu bản gốc, xem online, lưu bản photo và các bộ phận cần đào tạo. “Ghi thêm” chỉ dùng khi cần ghi rõ hơn (ví dụ vị trí cụ thể).</p>
+  <div class="table-scroll"><table class="pt-matrix">
+    <thead><tr><th>Phòng ban</th>{% for col in dist_columns %}<th>{{ col.label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      <tr class="pt-matrix-all"><td>{{ all_label }}</td>{% for col in dist_columns %}<td>{% if col.key != 'master' %}<input type="checkbox" name="distribution__{{ col.key }}__all" value="1" data-all="distribution__{{ col.key }}" aria-label="{{ col.label }}: {{ all_label }}"{% if col.value.all %} checked{% endif %}>{% else %}<span class="pt-muted">—</span>{% endif %}</td>{% endfor %}</tr>
+      {% for name in department_names %}<tr><td>{{ name }}</td>{% for col in dist_columns %}<td>{% if col.key == 'master' %}<input type="radio" name="distribution__master__names" value="{{ name }}" aria-label="{{ col.label }}: {{ name }}"{% if name in col.value.names %} checked{% endif %}>{% else %}<input type="checkbox" name="distribution__{{ col.key }}__names" value="{{ name }}" data-of="distribution__{{ col.key }}" aria-label="{{ col.label }}: {{ name }}"{% if name in col.value.names %} checked{% endif %}>{% endif %}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="5" class="muted">Chưa có phòng ban. Người quản lý tài liệu thêm ở Quy trình → Phòng ban.</td></tr>{% endfor %}
+      <tr class="pt-matrix-note"><td>Ghi thêm</td>{% for col in dist_columns %}<td><input type="text" name="distribution__{{ col.key }}__note" value="{{ col.value.note }}" maxlength="500" aria-label="{{ col.label }}: ghi thêm"></td>{% endfor %}</tr>
+    </tbody>
+  </table></div>
 </section>
 
 <section class="panel">
   <h2>1. Mục đích · 2. Phạm vi áp dụng · 3. Đối tượng áp dụng</h2>
-  <p class="hint">Mục đích: quy trình ban hành để làm gì. Phạm vi: áp dụng cho việc gì, giới hạn đến đâu. Đối tượng: liệt kê bộ phận / vị trí áp dụng.</p>
+  <p class="hint">Mục đích: quy trình ban hành để làm gì. Phạm vi: áp dụng cho việc gì, giới hạn đến đâu. Đối tượng: đánh dấu bộ phận áp dụng.</p>
   <div class="pt-two">
     <label>1. Mục đích<textarea name="purpose" maxlength="5000">{{ content.purpose|default:'' }}</textarea></label>
     <label>2. Phạm vi áp dụng<textarea name="scope" maxlength="5000">{{ content.scope|default:'' }}</textarea></label>
   </div>
-  <label style="margin-top:10px">3. Đối tượng áp dụng<textarea name="audience" maxlength="5000" placeholder="- Phòng …">{{ content.audience|default:'' }}</textarea></label>
+  <div class="pt-subfield"><span class="pt-label">3. Đối tượng áp dụng</span>{% include 'workflows/_dept_checks.html' with prefix='audience' value=audience note_hint='Ví dụ: Thủ kho, kế toán kho' %}</div>
 </section>
 
 <section class="panel">
@@ -89,8 +101,8 @@
 <section class="panel">
   <h2>5. Nội dung</h2>
   <label>5.1. Quy định chung (ghi N/A nếu không có)<textarea name="general_rules" maxlength="10000">{{ content.general_rules|default:'' }}</textarea></label>
-  <label style="margin-top:12px">5.2. Tên quy trình (dòng tiêu đề của bảng các bước)<input type="text" name="process_name" value="{{ content.process_name|default:'' }}" maxlength="200" placeholder="Ví dụ: Quy trình nhập kho hàng hóa"></label>
-  <p class="hint" style="margin-top:10px">Mỗi bước trả lời: <strong>ai</strong> làm, làm <strong>gì</strong>, <strong>khi nào</strong>, kết quả chuyển cho <strong>ai</strong>. Đủ 7 cột; cột không áp dụng ghi N/A. Biểu mẫu ghi theo mã ở mục 7 (BM01, BM02…).</p>
+  <label style="margin-top:12px">5.2. Tên quy trình (dòng tiêu đề của bảng các bước; để trống thì dùng tên tài liệu)<input type="text" name="process_name" value="{{ content.process_name|default:'' }}" maxlength="200" placeholder="Ví dụ: Quy trình nhập kho hàng hóa"></label>
+  <p class="hint" style="margin-top:10px">Mỗi bước trả lời: <strong>ai</strong> làm, làm <strong>gì</strong>, <strong>khi nào</strong>, kết quả chuyển cho <strong>ai</strong>. Trách nhiệm và Đơn vị tiếp nhận chọn theo phòng ban/chức vụ có trong phần mềm (chọn “Khác…” khi cần ghi vị trí khác, ví dụ Người đề xuất). Biểu mẫu chọn trong danh sách ở mục 7. Cột không áp dụng chọn N/A.</p>
   <div data-rows="steps" data-max="100" data-keep-one>{% for s in steps %}{% include 'workflows/_step.html' %}{% endfor %}</div>
   <button type="button" class="button secondary small pt-add" data-add="steps">{% icon 'plus' %}Thêm bước</button>
 </section>
@@ -110,9 +122,9 @@
 
 <section class="panel">
   <h2>{% if is_sop %}7. {% endif %}Biểu mẫu sử dụng</h2>
-  <p class="hint">Mã biểu mẫu = mã tài liệu + BM01, BM02… (QĐ-RISKC-001), cấp tự động khi lưu và không dùng lại. {% if is_sop %}Mỗi biểu mẫu phải được nêu ở một bước trong mục 5.2 và có hướng dẫn điền.{% else %}Không có biểu mẫu thì để trống.{% endif %} Tệp biểu mẫu tải lên ở trang tài liệu.</p>
-  <table class="pt-rows"><thead><tr><th>Mã biểu mẫu</th><th>Tên biểu mẫu / phụ lục</th><th>Hình thức lưu trữ</th><th>Đơn vị lưu trữ</th><th class="tools"></th></tr></thead>
-    <tbody data-rows="forms" data-max="50">{% for r in forms %}{% include 'workflows/_row_form.html' %}{% endfor %}</tbody></table>
+  <p class="hint">Ký hiệu biểu mẫu = mã tài liệu + BM01, BM02… (QĐ-RISKC-001); số BM giữ cố định, không dùng lại. {% if is_sop %}Mỗi biểu mẫu phải được chọn ở ít nhất một bước trong mục 5.2.{% else %}Không có biểu mẫu thì để trống.{% endif %} Tệp biểu mẫu tải lên ở trang tài liệu.</p>
+  <table class="pt-rows"><thead><tr><th>Ký hiệu</th><th>Tên biểu mẫu / phụ lục</th><th>Hình thức lưu trữ</th><th>Đơn vị lưu trữ</th><th class="tools"></th></tr></thead>
+    <tbody data-rows="forms" data-max="50" data-issued-max="{{ issued_max }}" data-code-prefix="{{ document.code|default:'[Mã]' }}">{% for r in forms %}{% include 'workflows/_row_form.html' %}{% endfor %}</tbody></table>
   <button type="button" class="button secondary small pt-add" data-add="forms">{% icon 'plus' %}Thêm biểu mẫu</button>
 </section>
 
@@ -121,7 +133,7 @@
   <h2>Ghi chú · 8. Lưu đồ quy trình</h2>
   <div class="pt-two">
     <label>*Ghi chú<textarea name="remarks" maxlength="10000">{{ content.remarks|default:'' }}</textarea></label>
-    <label>8. Lưu đồ quy trình (nếu có)<textarea name="flowchart_note" maxlength="2000" placeholder="N/A, hoặc ghi chú về lưu đồ. Ảnh lưu đồ tải lên ở trang tài liệu (loại tệp: Lưu đồ quy trình).">{{ content.flowchart_note|default:'' }}</textarea></label>
+    <label>8. Lưu đồ quy trình (nếu có)<textarea name="flowchart_note" maxlength="2000" placeholder="Để trống nếu không có (bản in ghi N/A). Ảnh lưu đồ tải lên ở trang tài liệu (loại tệp: Lưu đồ quy trình).">{{ content.flowchart_note|default:'' }}</textarea></label>
   </div>
 </section>
 {% endif %}
@@ -130,11 +142,16 @@
 <div class="pt-sticky">
   <button class="button" name="after" value="stay">{% icon 'check' %}Lưu nháp</button>
   <button class="button secondary" name="after" value="print">{% icon 'file' %}Lưu và xem bản in</button>
+  <button class="button secondary" name="after" value="submit">{% icon 'arrow' %}Lưu và gửi trình duyệt</button>
   <button class="button secondary" name="after" value="close">Lưu và đóng</button>
   <span class="grow"></span><span class="pt-dirty" id="pt-dirty" hidden>Có thay đổi chưa lưu</span>
 </div>
 </form>
-<template id="tpl-reviewers">{% include 'workflows/_row_reviewer.html' with r=None %}</template>
+<datalist id="pt-time-hints">{% for h in time_hints %}<option value="{{ h }}">{% endfor %}</datalist>
+<datalist id="pt-tool-hints">{% for h in tool_hints %}<option value="{{ h }}">{% endfor %}</datalist>
+{{ sources|json_script:"pt-sources" }}
+<template id="tpl-author">{% include 'workflows/_row_signer.html' with r=None role='author' role_label='Soạn thảo' options=people.author removable=True %}</template>
+<template id="tpl-reviewer">{% include 'workflows/_row_signer.html' with r=None role='reviewer' role_label='Kiểm soát' options=people.reviewer removable=True numbered=True %}</template>
 <template id="tpl-abbreviations">{% include 'workflows/_row_abbr.html' with r=None %}</template>
 <template id="tpl-glossary">{% include 'workflows/_row_glossary.html' with r=None %}</template>
 <template id="tpl-forms">{% include 'workflows/_row_form.html' with r=None %}</template>

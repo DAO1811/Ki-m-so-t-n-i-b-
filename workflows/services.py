@@ -1,4 +1,10 @@
-"""Business rules of the Quy trình module (codes, editions, issuance)."""
+"""Business rules of the Quy trình module (codes, editions, review, issuance).
+
+An edition goes: Dự thảo -> Kiểm soát (each chosen reviewer accepts) ->
+Phê duyệt (the chosen approver) -> code given -> print and sign -> Ban hành.
+A reviewer or the approver can send it back with a note, and the author can
+take it back, at any time before approval (owner, 19/12/2026).
+"""
 
 import copy
 import re
@@ -10,10 +16,28 @@ from django.utils import timezone
 
 from . import access
 from .content import FIRST_EDITION_NOTE, blocking, checks, default_content
-from .models import CODE_PREFIX, DOC_TYPES, Department, Document, Edition, Member
+from .models import (
+    CODE_PREFIX,
+    DOC_TYPES,
+    Department,
+    Document,
+    Edition,
+    EditionEvent,
+    Member,
+    Signer,
+)
 
 DEPARTMENT_CODE = re.compile(r"^[A-Z][A-Z0-9]{1,11}$")
 REVIEW_YEARS = 2  # HD-RISKC-001: soát xét 2 năm kể từ ngày hiệu lực
+# Department keeping the originals of every document (biểu mẫu BM01 shows
+# INTERNAL CONTROL as "Lưu bản gốc"); used as the default when it exists.
+DOCUMENT_CONTROL = "RISKC"
+OPEN_LABELS = {
+    Edition.DRAFT: "Dự thảo",
+    Edition.REVIEW: "Đang kiểm soát",
+    Edition.APPROVAL: "Chờ phê duyệt",
+    Edition.APPROVED: "Đã phê duyệt – chờ ban hành",
+}
 
 
 def make_code(doc_type, department_code, number):
@@ -30,9 +54,15 @@ def review_due(edition):
         return day.replace(year=day.year + REVIEW_YEARS, day=28)
 
 
-def display_state(document, today=None):
-    """(key, label) shown to people; issue dates decide "sắp hiệu lực"."""
+def display_state(document, today=None, open_status=None):
+    """(key, label) shown to people; issue dates decide "sắp hiệu lực".
+
+    open_status: status of the edition being prepared, which tells where a
+    document that is not issued yet stands (Kiểm soát, Phê duyệt…).
+    """
     today = today or timezone.localdate()
+    if document.state in (Document.DRAFT, Document.REVIEW) and open_status in OPEN_LABELS:
+        return open_status, OPEN_LABELS[open_status]
     if document.state != Document.ACTIVE:
         return document.state, document.get_state_display()
     current = document.current_edition
@@ -76,6 +106,35 @@ def _open_edition(document):
     return edition
 
 
+def _note(value, limit=2000):
+    return str(value or "").replace("\r\n", "\n").strip()[:limit]
+
+
+def _event(edition, action, user, *, role="", comment=""):
+    EditionEvent.objects.create(
+        edition=edition,
+        action=action,
+        role=role,
+        round=edition.round,
+        actor=user,
+        comment=_note(comment),
+    )
+
+
+def person(user, typed_title=""):
+    """Name and job title printed for an account (title set by Admin in
+    Nhân viên & phân quyền; typed only when the account has none)."""
+    name = (user.get_full_name() or "").strip() or user.get_username()
+    job = getattr(getattr(user, "function_access", None), "job_title", "") or ""
+    title = " ".join(job.split()) or " ".join(str(typed_title or "").split())
+    return name[:120], title[:120]
+
+
+def master_department(department):
+    keeper = Department.objects.filter(code=DOCUMENT_CONTROL, is_active=True).first()
+    return (keeper or department).name
+
+
 # ---------------------------------------------------------------- creation
 
 
@@ -94,33 +153,93 @@ def create_document(user, *, doc_type, department_id, title):
         state=Document.DRAFT,
         created_by=user,
     )
-    Edition.objects.create(
+    edition = Edition.objects.create(
         document=document,
         number=1,
         title=title,
-        content=default_content(doc_type, department),
+        content=default_content(doc_type, department, master_department(department)),
         change_summary=FIRST_EDITION_NOTE,
         created_by=user,
         updated_by=user,
     )
+    name, job = person(user)
+    Signer.objects.create(
+        edition=edition, role=Signer.AUTHOR, user=user, name=name, title=job
+    )
     return document
 
 
+def signer_rows(document, chosen):
+    """Check the people chosen on the signature table.
+
+    chosen: [(role, user, typed_title[, name written by hand before
+    v135-thu2])] in order; a row without an account keeps that name until an
+    account replaces it (the self-check blocks sending it for review).
+    Raises ValidationError for an account that cannot hold the role;
+    segregation (one person, one role) is reported by the self-check, so a
+    draft can still be saved meanwhile.
+    """
+    rows, counts, problems = [], {}, []
+    for entry in chosen:
+        role, account, typed = entry[:3]
+        legacy = " ".join(str(entry[3] if len(entry) > 3 else "").split())[:120]
+        if role not in Signer.MAX or (account is None and not legacy):
+            continue
+        counts[role] = counts.get(role, 0) + 1
+        if counts[role] > Signer.MAX[role]:
+            problems.append(
+                f"{dict(Signer.ROLES)[role]}: tối đa {Signer.MAX[role]} người (theo biểu mẫu)."
+            )
+            continue
+        if account is None:
+            rows.append(
+                Signer(
+                    role=role,
+                    user=None,
+                    name=legacy,
+                    title=" ".join(str(typed or "").split())[:120],
+                    position=counts[role] - 1,
+                )
+            )
+            continue
+        if not access.eligible(role, account, document):
+            name, _ = person(account)
+            problems.append(
+                f"{name} không thể nhận vai trò {dict(Signer.ROLES)[role]} cho tài liệu này."
+            )
+            continue
+        name, job = person(account, typed)
+        rows.append(
+            Signer(role=role, user=account, name=name, title=job, position=counts[role] - 1)
+        )
+    if problems:
+        raise ValidationError(list(dict.fromkeys(problems)))
+    return rows
+
+
 @transaction.atomic
-def save_draft(document_pk, user, *, title, content, change_pages, change_summary):
+def save_draft(
+    document_pk, user, *, title, content, change_pages, change_summary, signers=None
+):
     document = _locked(document_pk)
     access.require_edit(user, document)
     edition = _open_edition(document)
     if edition.status != Edition.DRAFT:
         raise ValidationError(
-            "Bản đang chờ trình ký đã khóa nội dung. Trả về dự thảo trước khi sửa."
+            "Bản này đang trình duyệt nên đã khóa nội dung. Rút về để sửa trước."
         )
+    rows = signer_rows(document, signers) if signers is not None else None
     edition.title = _clean_title(title)
     edition.content = content
     edition.change_pages = str(change_pages or "").strip()[:200]
     edition.change_summary = str(change_summary or "").strip()[:2000]
     edition.updated_by = user
     edition.save()
+    if rows is not None:
+        edition.signers.all().delete()
+        for row in rows:
+            row.edition = edition
+            row.save()
     if document.state in (Document.DRAFT, Document.REVIEW):
         document.title = edition.title
         document.save(update_fields=["title", "updated_at"])
@@ -132,39 +251,166 @@ def save_draft(document_pk, user, *, title, content, change_pages, change_summar
 
 @transaction.atomic
 def submit(document_pk, user):
+    """Send the draft to its reviewers (or straight to the approver when a
+    QĐ / HD has no reviewer). Every earlier decision is reset."""
     document = _locked(document_pk)
     access.require_edit(user, document)
     edition = _open_edition(document)
     if edition.status != Edition.DRAFT:
-        raise ValidationError("Bản này đã gửi trình ký.")
-    errors = blocking(checks(edition))
+        raise ValidationError("Bản này đã gửi trình duyệt.")
+    signers = list(
+        edition.signers.select_for_update(of=("self",)).select_related(
+            "user", "user__function_access"
+        )
+    )
+    errors = blocking(checks(edition, signers))
     if errors:
         raise ValidationError(["Chưa gửi được, cần bổ sung:"] + errors)
-    edition.status = Edition.REVIEW
-    edition.submitted_by, edition.submitted_at = user, timezone.now()
+    now = timezone.now()
+    edition.round += 1
+    for signer in signers:
+        signer.name, signer.title = person(signer.user, signer.title)
+        author = signer.role == Signer.AUTHOR
+        signer.decision = Signer.ACCEPTED if author else Signer.PENDING
+        signer.decided_at = now if author else None
+        signer.comment = ""
+        signer.save()
+    reviewed = any(s.role == Signer.REVIEWER for s in signers)
+    edition.status = Edition.REVIEW if reviewed else Edition.APPROVAL
+    edition.submitted_by, edition.submitted_at = user, now
     edition.return_note = ""
+    edition.updated_by = user
     edition.save()
     if document.state == Document.DRAFT:
         document.state = Document.REVIEW
         document.save(update_fields=["state", "updated_at"])
+    _event(edition, EditionEvent.SUBMITTED, user)
     return edition
 
 
-@transaction.atomic
-def reopen(document_pk, user, note=""):
-    """Back to draft: the department's author withdraws, or a manager returns."""
-    document = _locked(document_pk)
-    access.require_edit(user, document)
-    edition = _open_edition(document)
-    if edition.status != Edition.REVIEW:
-        raise ValidationError("Bản này đang là dự thảo.")
+def _to_draft(document, edition, user, note):
     edition.status = Edition.DRAFT
-    edition.return_note = str(note or "").strip()[:1000]
+    edition.return_note = _note(note, 1000)
+    edition.approved_by, edition.approved_at = None, None
     edition.updated_by = user
     edition.save()
     if document.state == Document.REVIEW:
         document.state = Document.DRAFT
         document.save(update_fields=["state", "updated_at"])
+
+
+def _signer(edition, user, role):
+    signer = edition.signers.select_for_update().filter(role=role, user=user).first()
+    if signer is None:
+        raise PermissionDenied(
+            "Bạn không được giao "
+            + ("kiểm soát" if role == Signer.REVIEWER else "phê duyệt")
+            + " tài liệu này."
+        )
+    return signer
+
+
+def _decide(signer, accept, comment):
+    signer.decision = Signer.ACCEPTED if accept else Signer.RETURNED
+    signer.decided_at = timezone.now()
+    signer.comment = comment
+    signer.save(update_fields=["decision", "decided_at", "comment"])
+
+
+@transaction.atomic
+def review(document_pk, user, *, accept, comment=""):
+    """A reviewer ("Kiểm soát") accepts, or sends the draft back to edit."""
+    document = _locked(document_pk)
+    edition = _open_edition(document)
+    signer = _signer(edition, user, Signer.REVIEWER)
+    if edition.status != Edition.REVIEW:
+        raise ValidationError("Bản này không còn ở bước Kiểm soát.")
+    if signer.decision != Signer.PENDING:
+        raise ValidationError("Bạn đã cho ý kiến ở lần trình này.")
+    comment = _note(comment)
+    if not accept and not comment:
+        raise ValidationError("Ghi rõ nội dung cần sửa.")
+    _decide(signer, accept, comment)
+    _event(
+        edition,
+        EditionEvent.ACCEPTED if accept else EditionEvent.RETURNED,
+        user,
+        role=Signer.REVIEWER,
+        comment=comment,
+    )
+    if not accept:
+        _to_draft(document, edition, user, f"Kiểm soát – {signer.name}: {comment}")
+    elif not edition.signers.filter(role=Signer.REVIEWER).exclude(
+        decision=Signer.ACCEPTED
+    ).exists():
+        edition.status = Edition.APPROVAL
+        edition.save(update_fields=["status", "updated_at"])
+    return edition
+
+
+@transaction.atomic
+def approve(document_pk, user, *, accept, comment=""):
+    """The approver ("Phê duyệt") approves -- the code is given now -- or
+    sends the draft back to edit."""
+    document = _locked(document_pk)
+    edition = _open_edition(document)
+    signer = _signer(edition, user, Signer.APPROVER)
+    if edition.status == Edition.REVIEW:
+        raise ValidationError("Bản này chưa qua bước Kiểm soát.")
+    if edition.status != Edition.APPROVAL:
+        raise ValidationError("Bản này không còn chờ phê duyệt.")
+    comment = _note(comment)
+    if not accept:
+        if not comment:
+            raise ValidationError("Ghi rõ nội dung cần sửa.")
+        _decide(signer, False, comment)
+        _event(edition, EditionEvent.RETURNED, user, role=Signer.APPROVER, comment=comment)
+        _to_draft(document, edition, user, f"Phê duyệt – {signer.name}: {comment}")
+        return edition
+    if not access.can_approve(user):
+        raise PermissionDenied("Tài khoản của bạn không còn quyền phê duyệt tài liệu.")
+    if edition.signers.filter(role=Signer.REVIEWER).exclude(
+        decision=Signer.ACCEPTED
+    ).exists():
+        raise ValidationError("Còn người Kiểm soát chưa đồng ý.")
+    if not document.code:
+        _give_code(document)
+    _decide(signer, True, comment)
+    edition.status = Edition.APPROVED
+    edition.approved_by, edition.approved_at = user, timezone.now()
+    edition.save(update_fields=["status", "approved_by", "approved_at", "updated_at"])
+    _event(edition, EditionEvent.APPROVED, user, role=Signer.APPROVER, comment=comment)
+    return edition
+
+
+@transaction.atomic
+def withdraw(document_pk, user, note=""):
+    """The department's author takes the edition back to edit (before approval)."""
+    document = _locked(document_pk)
+    access.require_edit(user, document)
+    edition = _open_edition(document)
+    if edition.status not in Edition.IN_FLOW:
+        raise ValidationError("Chỉ rút về được bản đang Kiểm soát hoặc chờ Phê duyệt.")
+    note = _note(note, 1000)
+    _event(edition, EditionEvent.WITHDRAWN, user, comment=note)
+    _to_draft(document, edition, user, "Rút về để sửa" + (f": {note}" if note else "."))
+    return edition
+
+
+@transaction.atomic
+def reopen(document_pk, user, note):
+    """Document control sends an approved edition back before issuing it
+    (an error found when printing). The code stays with the document."""
+    access.require_manager(user)
+    document = _locked(document_pk)
+    edition = _open_edition(document)
+    if edition.status != Edition.APPROVED:
+        raise ValidationError("Chỉ trả về bản đã phê duyệt và chưa ban hành.")
+    note = _note(note, 1000)
+    if not note:
+        raise ValidationError("Ghi lý do trả về.")
+    _event(edition, EditionEvent.REOPENED, user, comment=note)
+    _to_draft(document, edition, user, f"Trả về sau phê duyệt: {note}")
     return edition
 
 
@@ -173,18 +419,22 @@ def cancel(document_pk, user, reason):
     document = _locked(document_pk)
     access.require_edit(user, document)
     edition = _open_edition(document)
-    reason = str(reason or "").strip()
+    reason = _note(reason, 1000)
     if not reason:
         raise ValidationError("Ghi lý do hủy bản dự thảo.")
+    manager = access.is_manager(user)
+    if edition.status == Edition.APPROVED and not manager:
+        raise PermissionDenied("Bản đã phê duyệt; chỉ người quản lý tài liệu được hủy.")
     first_without_issue = document.current_edition_id is None
-    if first_without_issue and document.code and not access.is_manager(user):
+    if first_without_issue and document.code and not manager:
         raise PermissionDenied(
             "Tài liệu đã được cấp mã; chỉ người quản lý tài liệu được hủy."
         )
     edition.status = Edition.CANCELLED
-    edition.cancel_reason = reason[:1000]
+    edition.cancel_reason = reason
     edition.updated_by = user
     edition.save()
+    _event(edition, EditionEvent.CANCELLED, user, comment=reason)
     if first_without_issue:
         # The code (if any) stays with the cancelled document: never reused.
         document.state = Document.CANCELLED
@@ -202,28 +452,10 @@ def suggested_number(department, doc_type):
     return max(used, department.reserved(doc_type)) + 1
 
 
-@transaction.atomic
-def assign_code(document_pk, user, number=None):
-    access.require_manager(user)
-    document = _locked(document_pk)
-    if document.code:
-        raise ValidationError(f"Tài liệu đã có mã {document.code}.")
-    if document.state == Document.CANCELLED:
-        raise ValidationError("Tài liệu đã hủy, không cấp mã.")
+def _give_code(document):
+    """Next number of the department and type; never given twice or reused."""
     department = Department.objects.select_for_update().get(pk=document.department_id)
-    suggested = suggested_number(department, document.doc_type)
-    if number in (None, ""):
-        number = suggested
-    else:
-        number = _number(number)
-        if number > suggested:
-            raise ValidationError(
-                f"Số thứ tự phải liên tục: số tiếp theo là {suggested:03d}."
-            )
-    if Document.objects.filter(
-        department=department, doc_type=document.doc_type, number=number
-    ).exists():
-        raise ValidationError(f"Số {number:03d} đã được dùng, không cấp trùng.")
+    number = suggested_number(department, document.doc_type)
     document.number = number
     document.code = make_code(document.doc_type, department.code, number)
     try:
@@ -257,14 +489,19 @@ def issue(document_pk, user, *, issue_date, effective_date):
     access.require_manager(user)
     document = _locked(document_pk)
     edition = _open_edition(document)
-    if edition.status != Edition.REVIEW:
-        raise ValidationError("Chỉ ban hành bản đã gửi trình ký và đã có chữ ký.")
+    if edition.status != Edition.APPROVED:
+        raise ValidationError(
+            "Chỉ ban hành bản đã qua Kiểm soát và đã được Phê duyệt."
+        )
     if not document.code:
-        raise ValidationError("Cấp mã tài liệu trước khi ban hành.")
+        raise ValidationError("Tài liệu chưa có mã. Mã được cấp khi phê duyệt.")
     _dates(issue_date, effective_date)
-    errors = blocking(checks(edition))
-    if errors:
-        raise ValidationError(["Chưa ban hành được:"] + errors)
+    current = document.current_edition
+    if current and current.effective_date and effective_date < current.effective_date:
+        raise ValidationError(
+            "Ngày hiệu lực của lần ban hành mới không được trước ngày hiệu lực "
+            f"của lần {current.label} ({current.effective_date:%d/%m/%Y})."
+        )
     edition.status = Edition.ISSUED
     edition.issue_date, edition.effective_date = issue_date, effective_date
     edition.issued_by, edition.issued_at = user, timezone.now()
@@ -275,6 +512,7 @@ def issue(document_pk, user, *, issue_date, effective_date):
     document.state = Document.ACTIVE
     document.title = edition.title
     document.save()
+    _event(edition, EditionEvent.ISSUED, user)
     return edition
 
 
@@ -296,7 +534,7 @@ def revise(document_pk, user):
         if current.composed and current.content
         else default_content(document.doc_type, document.department)
     )
-    return Edition.objects.create(
+    edition = Edition.objects.create(
         document=document,
         number=(last or current.number) + 1,
         title=document.title,
@@ -304,6 +542,22 @@ def revise(document_pk, user):
         created_by=user,
         updated_by=user,
     )
+    # Same people as last time by default; they can be changed in the editor.
+    for signer in current.signers.all():
+        Signer.objects.create(
+            edition=edition,
+            role=signer.role,
+            position=signer.position,
+            user=signer.user,
+            name=signer.name,
+            title=signer.title,
+        )
+    if not edition.signers.filter(role=Signer.AUTHOR).exists():
+        name, job = person(user)
+        Signer.objects.create(
+            edition=edition, role=Signer.AUTHOR, user=user, name=name, title=job
+        )
+    return edition
 
 
 @transaction.atomic
@@ -317,6 +571,12 @@ def retire(document_pk, user, *, retired_on, reason):
     reason = str(reason or "").strip()
     if not reason or not retired_on:
         raise ValidationError("Nhập ngày hết hiệu lực và lý do thu hồi.")
+    current = document.current_edition
+    if current and current.effective_date and retired_on < current.effective_date:
+        raise ValidationError(
+            "Ngày hết hiệu lực không được trước ngày hiệu lực "
+            f"({current.effective_date:%d/%m/%Y})."
+        )
     document.state = Document.RETIRED
     document.retired_on, document.retire_reason = retired_on, reason[:1000]
     document.retired_by = user
@@ -412,8 +672,20 @@ def save_department(user, department, *, code, name, is_active, reserved):
     return department
 
 
+def pending_decisions(account):
+    """Editions waiting for this person's Kiểm soát / Phê duyệt."""
+    return Signer.objects.filter(
+        user=account,
+        decision=Signer.PENDING,
+        edition__status__in=Edition.IN_FLOW,
+        role__in=(Signer.REVIEWER, Signer.APPROVER),
+    )
+
+
 @transaction.atomic
-def save_member(user, target_user, *, role, department_ids, existing=None):
+def save_member(
+    user, target_user, *, role, department_ids, existing=None, can_approve=None
+):
     access.require_manager(user)
     from core.permissions import is_admin
 
@@ -434,6 +706,17 @@ def save_member(user, target_user, *, role, department_ids, existing=None):
     if role == Member.AUTHOR and not departments:
         raise ValidationError("Người soạn thảo phải thuộc ít nhất một phòng ban.")
     row = existing or Member(user=target_user)
+    if can_approve is not None and bool(can_approve) != row.can_approve:
+        if not is_admin(user):
+            raise PermissionDenied("Chỉ Admin được giao hoặc bỏ quyền Phê duyệt tài liệu.")
+        if not can_approve and pending_decisions(target_user).filter(
+            role=Signer.APPROVER
+        ).exists():
+            raise ValidationError(
+                "Người này đang có tài liệu chờ phê duyệt. Người soạn rút về và chọn "
+                "người phê duyệt khác trước khi bỏ quyền."
+            )
+        row.can_approve = bool(can_approve)
     row.role, row.updated_by = role, user
     row.save()
     row.departments.set(departments)
@@ -448,5 +731,11 @@ def remove_member(user, row):
 
     if row.role == Member.MANAGER and not is_admin(user):
         raise PermissionDenied("Chỉ Admin được gỡ người quản lý tài liệu.")
+    waiting = pending_decisions(row.user).count()
+    if waiting:
+        raise ValidationError(
+            f"Người này đang được giao Kiểm soát / Phê duyệt {waiting} tài liệu. "
+            "Người soạn rút về và chọn người khác trước khi gỡ."
+        )
     row.delete()
     access.forget(row.user)

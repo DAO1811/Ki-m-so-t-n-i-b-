@@ -1,4 +1,5 @@
-"""Pages, permissions through the software's middleware, printing and files."""
+"""Pages, permissions through the software's middleware, the Kiểm soát ->
+Phê duyệt screens, printing and files."""
 
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ from activity_log.models import Activity
 from inventory.models import StoredFile
 from inventory.test_support import grant_functions
 from workflows import services
-from workflows.models import Attachment, Document, Edition, Member
+from workflows.models import Attachment, Document, Edition, Member, Signer
 
 from .support import (
     EFFECTIVE,
@@ -18,10 +19,13 @@ from .support import (
     admin,
     complete,
     department,
+    director,
     docx_upload,
     issued,
     member,
+    pass_review,
     pdf_upload,
+    reviewer,
     user,
 )
 
@@ -43,10 +47,12 @@ class ProcessHttpTestCase(TestCase):
         cls.kho = department("KHO", "Kho vận")
         cls.manager = user("qt-manager", first_name="Quản lý")
         member(cls.manager, Member.MANAGER)
-        cls.author = user("qt-author")
+        cls.author = user("qt-author", first_name="Người Soạn")
         member(cls.author, Member.AUTHOR, cls.riskc)
         cls.viewer = user("qt-viewer")
         member(cls.viewer, Member.VIEWER, cls.kho)
+        cls.checker = reviewer()
+        cls.boss = director()
         cls.outsider = user("qt-outsider")
         grant_functions(cls.outsider, ["products_view"])
         cls.active = issued(cls.admin, cls.riskc, title="Quy trình đang dùng")
@@ -70,9 +76,11 @@ class AccessTests(ProcessHttpTestCase):
         ]:
             with self.subTest(name=name):
                 self.assertEqual(self.client.get(reverse(name, args=args)).status_code, 403)
-        self.assertEqual(
-            self.client.post(reverse("process_submit", args=[self.draft.pk])).status_code, 403
-        )
+        for name in ("process_submit", "process_review", "process_approve", "process_withdraw"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.client.post(reverse(name, args=[self.draft.pk])).status_code, 403
+                )
 
     def test_viewer_sees_every_department_in_force_but_only_own_drafts(self):
         self.client.force_login(self.viewer)
@@ -85,6 +93,7 @@ class AccessTests(ProcessHttpTestCase):
         self.assertEqual(self.client.get(reverse("process_detail", args=[self.active.pk])).status_code, 200)
         self.assertEqual(self.client.get(reverse("process_print", args=[self.active.pk, 1])).status_code, 200)
         self.assertEqual(self.client.get(reverse("process_detail", args=[self.draft.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("process_print", args=[self.draft.pk, 1])).status_code, 403)
         self.assertEqual(self.client.get(reverse("process_new")).status_code, 403)
         self.assertEqual(
             self.client.post(reverse("process_revise", args=[self.active.pk])).status_code, 403
@@ -97,7 +106,7 @@ class AccessTests(ProcessHttpTestCase):
 
     def test_author_cannot_reach_manager_actions(self):
         self.client.force_login(self.author)
-        for name in ("process_code", "process_issue", "process_retire"):
+        for name in ("process_issue", "process_retire", "process_reopen"):
             with self.subTest(name=name):
                 response = self.client.post(reverse(name, args=[self.draft.pk]))
                 self.assertEqual(response.status_code, 403)
@@ -106,6 +115,16 @@ class AccessTests(ProcessHttpTestCase):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 403)
         self.draft.refresh_from_db()
         self.assertIsNone(self.draft.code)
+
+    def test_a_member_not_chosen_cannot_decide(self):
+        complete(self.draft)
+        services.submit(self.draft.pk, self.author)
+        self.client.force_login(self.viewer)  # a member, but not on the signature table
+        response = self.client.post(
+            reverse("process_review", args=[self.draft.pk]), {"decision": "accept"}
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.draft.editions.get().status, Edition.REVIEW)
 
     def test_read_only_pages_refuse_posts(self):
         self.client.force_login(self.manager)
@@ -131,53 +150,127 @@ class EditorTests(ProcessHttpTestCase):
         data = {
             "revision": edition.updated_at.isoformat(),
             "title": "Quy trình nhập kho",
-            "author__name": "Người Soạn",
-            "author__title": "Chuyên viên",
-            "approver__name": "Người Duyệt",
-            "approver__title": "Giám đốc",
-            "reviewers__name": ["Soát 1", "Soát 2"],
-            "reviewers__title": ["Trưởng kho", "Kế toán"],
+            "author__user": [self.author.pk],
+            "author__title": ["Chuyên viên"],
+            "author__legacy": [""],
+            "reviewer__user": [self.checker.pk],
+            "reviewer__title": ["Trưởng kho"],
+            "reviewer__legacy": [""],
+            "approver__user": [self.boss.pk],
+            "approver__title": [""],
+            "approver__legacy": [""],
             "purpose": "Mục đích <b>thử</b>",
             "scope": "Phạm vi",
-            "audience": "- Kho",
+            "audience__names": ["Kho vận"],
             "steps__name": ["Lập phiếu", "Duyệt"],
-            "steps__owner": ["Nhân viên", "Trưởng kho"],
+            "steps__owner": ["Kho vận", "Kho vận\nKế toán trưởng"],
             "steps__time": ["Trong ngày", "1 ngày"],
             "steps__description": ["Lập phiếu BM01", "Duyệt phiếu"],
             "steps__forms": ["BM01", "N/A"],
             "steps__tools": ["Phần mềm", "Phần mềm"],
-            "steps__receiver": ["Trưởng kho", "Kế toán"],
+            "steps__receiver": ["Kho vận", "N/A"],
             "forms__no": [""],
             "forms__name": ["Phiếu đề nghị nhập kho"],
             "forms__storage": ["File mềm"],
-            "forms__unit": ["Kho"],
-            "distribution__master": "KSNB",
+            "forms__unit": ["Kho vận"],
+            "distribution__master__names": ["Kiểm soát nội bộ"],
+            "distribution__online__all": "1",
+            "distribution__photo__names": ["Kho vận"],
+            "distribution__training__names": ["Kho vận"],
             "after": "stay",
         }
         data.update(extra)
         return data
 
-    def test_author_saves_structured_content_and_submits(self):
+    def test_editor_offers_choices_from_existing_data(self):
+        self.client.force_login(self.author)
+        response = self.client.get(reverse("process_edit", args=[self.draft.pk]))
+        self.assertContains(response, "5.2. Tên quy trình")
+        self.assertContains(response, 'id="tpl-steps"')
+        self.assertContains(response, 'name="reviewer__user"')
+        self.assertContains(response, 'name="approver__user"')
+        options = response.context["people"]
+        self.assertIn(self.boss.pk, [o["id"] for o in options[Signer.APPROVER]])
+        self.assertNotIn(self.checker.pk, [o["id"] for o in options[Signer.APPROVER]])
+        self.assertNotIn(self.outsider.pk, [o["id"] for o in options[Signer.REVIEWER]])
+        self.assertCountEqual(response.context["department_names"], ["Kiểm soát nội bộ", "Kho vận"])
+        self.assertEqual(
+            [d["value"] for d in response.context["sources"]["documents"]], [self.active.code]
+        )
+        self.assertContains(response, "Cấp khi Phê duyệt")
+
+    def test_author_saves_chosen_content_and_sends_it_for_review(self):
         self.client.force_login(self.author)
         edition = self.draft.editions.get()
         url = reverse("process_edit", args=[self.draft.pk])
-        response = self.client.get(url)
-        self.assertContains(response, "5.2. Tên quy trình")
-        self.assertContains(response, 'id="tpl-steps"')
         response = self.client.post(url, self.form_data(edition))
         self.assertRedirects(response, url)
         edition.refresh_from_db()
         self.assertEqual(edition.title, "Quy trình nhập kho")
         self.assertEqual([s["name"] for s in edition.content["steps"]], ["Lập phiếu", "Duyệt"])
+        self.assertEqual(edition.content["steps"][1]["owner"], ["Kho vận", "Kế toán trưởng"])
         self.assertEqual(edition.content["forms"][0]["no"], 1)
-        self.assertEqual(len(edition.content["reviewers"]), 2)
+        self.assertEqual(edition.content["audience"]["names"], ["Kho vận"])
+        self.assertEqual(
+            list(edition.signers.values_list("role", "user__username", "title")),
+            [
+                ("author", "qt-author", "Chuyên viên"),
+                ("reviewer", "qt-soat", "Trưởng kho"),
+                ("approver", "qt-giamdoc", ""),
+            ],
+        )
         self.draft.refresh_from_db()
         self.assertEqual(self.draft.title, "Quy trình nhập kho")
-        response = self.client.post(reverse("process_submit", args=[self.draft.pk]))
-        self.assertIn("Đã gửi trình ký", said(response))
         edition.refresh_from_db()
-        self.assertEqual(edition.status, "review")
-        self.assertEqual(self.client.get(url).status_code, 302)  # locked while waiting
+        response = self.client.post(url, self.form_data(edition, after="submit"))
+        self.assertRedirects(response, reverse("process_detail", args=[self.draft.pk]))
+        self.assertIn("Chờ bạn kiểm soát", said(response))
+        edition.refresh_from_db()
+        self.assertEqual(edition.status, Edition.REVIEW)
+        self.assertIsNone(Document.objects.get(pk=self.draft.pk).code)
+        self.assertEqual(self.client.get(url).status_code, 302)  # locked while in review
+
+    def test_submit_from_the_editor_saves_and_explains_what_is_missing(self):
+        self.client.force_login(self.author)
+        edition = self.draft.editions.get()
+        url = reverse("process_edit", args=[self.draft.pk])
+        response = self.client.post(
+            url, self.form_data(edition, after="submit", reviewer__user=[""], purpose="")
+        )
+        self.assertRedirects(
+            response, reverse("process_detail", args=[self.draft.pk]) + "#checks"
+        )
+        text = said(response)
+        self.assertIn("Đã lưu bản dự thảo.", text)
+        self.assertIn("ít nhất một người Kiểm soát", text)
+        edition.refresh_from_db()
+        self.assertEqual((edition.status, edition.title), (Edition.DRAFT, "Quy trình nhập kho"))
+
+    def test_values_outside_the_lists_are_refused_and_the_input_is_kept(self):
+        self.client.force_login(self.author)
+        edition = self.draft.editions.get()
+        url = reverse("process_edit", args=[self.draft.pk])
+        response = self.client.post(
+            url,
+            self.form_data(
+                edition,
+                approver__user=[self.checker.pk],  # not allowed to approve
+                audience__names=["Phòng không có"],
+                forms__unit=["Kho tự gõ"],
+                title="Tên mới chưa lưu",
+            ),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "không thể nhận vai trò Phê duyệt")
+        self.assertContains(response, "Phòng ban không có trong danh sách: Phòng không có.")
+        self.assertContains(response, "chọn Đơn vị lưu trữ trong danh sách phòng ban")
+        self.assertContains(response, 'value="Tên mới chưa lưu"')
+        edition.refresh_from_db()
+        self.assertEqual(edition.title, "Quy trình nháp")
+        response = self.client.post(
+            url, self.form_data(edition, approver__user=["999999"])
+        )
+        self.assertContains(response, "không còn trong phân hệ Quy trình")
 
     def test_stale_page_does_not_overwrite_a_newer_save(self):
         self.client.force_login(self.author)
@@ -191,6 +284,30 @@ class EditorTests(ProcessHttpTestCase):
         self.assertContains(response, 'value="Quy trình nhập kho"')  # typed text kept
         edition.refresh_from_db()
         self.assertEqual(edition.title, "Bản mới hơn")
+
+    def test_legacy_typed_signers_stay_until_an_account_is_chosen(self):
+        edition = self.draft.editions.get()
+        Signer.objects.create(
+            edition=edition, role=Signer.REVIEWER, name="Nguyễn Thanh Cũ", title="Pháp chế"
+        )
+        self.client.force_login(self.author)
+        url = reverse("process_edit", args=[self.draft.pk])
+        response = self.client.get(url)
+        self.assertContains(response, "Ghi tay trước đây: <strong>Nguyễn Thanh Cũ</strong>")
+        response = self.client.post(
+            url,
+            self.form_data(
+                edition,
+                reviewer__user=[""],
+                reviewer__title=["Pháp chế"],
+                reviewer__legacy=["Nguyễn Thanh Cũ"],
+            ),
+        )
+        self.assertRedirects(response, url)
+        self.assertEqual(
+            list(edition.signers.filter(role=Signer.REVIEWER).values_list("user", "name")),
+            [(None, "Nguyễn Thanh Cũ")],
+        )
 
     def test_text_document_editor_and_after_print(self):
         self.client.force_login(self.manager)
@@ -209,8 +326,11 @@ class EditorTests(ProcessHttpTestCase):
             {
                 "revision": edition.updated_at.isoformat(),
                 "title": "Quy định kho",
-                "applies_to": "Áp dụng cho phòng Kho vận",
+                "author__user": [self.manager.pk],
+                "approver__user": [self.boss.pk],
+                "applies_to__names": ["Kho vận"],
                 "master_unit": "Kiểm soát nội bộ",
+                "related_docs": self.active.code,
                 "sections__heading": ["Phạm vi", "Nội dung"],
                 "sections__body": ["Kho", "- Ý 1\n- Ý 2"],
                 "after": "print",
@@ -219,27 +339,168 @@ class EditorTests(ProcessHttpTestCase):
         self.assertRedirects(response, reverse("process_print", args=[document.pk, 1]))
         edition.refresh_from_db()
         self.assertEqual([s["heading"] for s in edition.content["sections"]], ["Phạm vi", "Nội dung"])
+        self.assertEqual(edition.content["related_docs"], [self.active.code])
+        response = self.client.get(reverse("process_print", args=[document.pk, 1]))
+        self.assertContains(response, "Áp dụng cho Kho vận tại Lemon Digital")
+        self.assertContains(response, self.active.code)
+
+
+class DecisionPageTests(ProcessHttpTestCase):
+    def test_full_flow_through_the_pages(self):
+        complete(self.draft)
+        self.client.force_login(self.author)
+        response = self.client.post(reverse("process_submit", args=[self.draft.pk]))
+        self.assertIn("Đã gửi trình duyệt", said(response))
+        detail = reverse("process_detail", args=[self.draft.pk])
+
+        self.client.force_login(self.checker)
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, "Việc chờ bạn")
+        self.assertContains(page, "Chờ bạn kiểm soát")
+        self.assertContains(page, detail + "#decide")
+        self.assertContains(self.client.get(detail), 'value="return"')
+        response = self.client.post(
+            reverse("process_review", args=[self.draft.pk]), {"decision": "return", "comment": ""}
+        )
+        self.assertIn("Ghi rõ nội dung cần sửa", said(response))
+        response = self.client.post(
+            reverse("process_review", args=[self.draft.pk]),
+            {"decision": "return", "comment": "Bước 1 thiếu thời gian"},
+        )
+        self.assertIn("Đã trả về người soạn thảo", said(response))
+
+        self.client.force_login(self.author)
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, "Cần sửa và gửi lại")
+        self.assertContains(self.client.get(detail), "Bước 1 thiếu thời gian")
+        self.client.post(reverse("process_submit", args=[self.draft.pk]))
+
+        self.client.force_login(self.checker)
+        response = self.client.post(
+            reverse("process_review", args=[self.draft.pk]), {"decision": "accept"}
+        )
+        self.assertIn("chuyển sang Phê duyệt", said(response))
+
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, "Chờ bạn phê duyệt")
+        self.assertContains(self.client.get(detail), "Phê duyệt và cấp mã")
+        response = self.client.post(
+            reverse("process_approve", args=[self.draft.pk]), {"decision": "accept"}
+        )
+        self.assertIn("Mã tài liệu: SOP-RISKC-002", said(response))
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.code, "SOP-RISKC-002")
+        self.assertEqual(
+            Activity.objects.filter(action="process_approve").get().category, "process"
+        )
+
+        self.client.force_login(self.manager)
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, "Đã phê duyệt – chờ in ký và ban hành")
+        page = self.client.get(detail)
+        self.assertContains(page, "In bản đã duyệt để ký")
+        self.assertContains(page, 'id="issue"')
+        response = self.client.post(
+            reverse("process_issue", args=[self.draft.pk]),
+            {"issue_date": "2026-11-02", "effective_date": "2026-11-04", "signed": pdf_upload()},
+        )
+        self.assertRedirects(response, detail)
+        self.draft.refresh_from_db()
+        self.assertEqual(self.draft.state, "active")
+        signed = Attachment.objects.get(kind="signed")
+        self.assertEqual(signed.edition_id, self.draft.current_edition_id)
+        activity = Activity.objects.filter(action="process_issue").get()
+        self.assertEqual((activity.category, activity.label), ("process", "Ban hành tài liệu"))
+        self.assertEqual(
+            list(self.draft.current_edition.events.values_list("action", flat=True)),
+            ["submitted", "returned", "submitted", "accepted", "approved", "issued"],
+        )
+
+        self.client.force_login(self.viewer)
+        page = self.client.get(detail)
+        self.assertContains(page, "Xem tài liệu (lần 01)")
+        self.assertNotContains(page, "Lịch sử trình duyệt")  # other department: not the drafts
+        response = self.client.get(reverse("process_file", args=[signed.pk]))
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn("attachment", response["Content-Disposition"])
+        self.assertEqual(response["Content-Security-Policy"], "default-src 'none'; sandbox")
+
+    def test_withdraw_and_reopen_through_the_pages(self):
+        complete(self.draft)
+        services.submit(self.draft.pk, self.author)
+        self.client.force_login(self.author)
+        detail = reverse("process_detail", args=[self.draft.pk])
+        self.assertContains(self.client.get(detail), "Rút về để sửa")
+        response = self.client.post(
+            reverse("process_withdraw", args=[self.draft.pk]), {"note": "Thêm bước"}
+        )
+        self.assertIn("Đã rút về dự thảo", said(response))
+        self.assertEqual(self.draft.editions.get().status, Edition.DRAFT)
+        pass_review(self.draft, self.author)
+        self.client.force_login(self.manager)
+        response = self.client.post(reverse("process_reopen", args=[self.draft.pk]), {"note": ""})
+        self.assertIn("Ghi lý do trả về", said(response))
+        response = self.client.post(
+            reverse("process_reopen", args=[self.draft.pk]), {"note": "Sai tên biểu mẫu"}
+        )
+        self.assertIn("Mã tài liệu vẫn giữ", said(response))
+        self.draft.refresh_from_db()
+        self.assertEqual((self.draft.code, self.draft.editions.get().status), ("SOP-RISKC-002", "draft"))
+
+    def test_list_view_buttons_open_the_right_version(self):
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("processes"))
+        row = next(r for r in response.context["rows"] if r["doc"].pk == self.active.pk)
+        self.assertEqual(row["view"], reverse("process_print", args=[self.active.pk, 1]))
+        self.assertContains(response, 'target="_blank"')
+        response = self.client.get(reverse("processes") + "?tab=drafts")
+        row = next(r for r in response.context["rows"] if r["doc"].pk == self.draft.pk)
+        self.assertEqual(row["view"], reverse("process_print", args=[self.draft.pk, 1]))
+        paper = services.register_existing(
+            self.admin, doc_type="HD", department_id=self.riskc.pk, number=1, title="HD giấy",
+            edition_number=1, issue_date=ISSUE, effective_date=EFFECTIVE,
+        )
+        response = self.client.get(reverse("processes"))
+        row = next(r for r in response.context["rows"] if r["doc"].pk == paper.pk)
+        self.assertIsNone(row["view"])  # no signed file yet: only "Chi tiết"
+        self.client.force_login(self.viewer)
+        response = self.client.get(reverse("processes") + "?tab=all")
+        self.assertNotIn(self.draft.pk, [r["doc"].pk for r in response.context["rows"]])
 
 
 class PrintTests(ProcessHttpTestCase):
     def test_sop_print_follows_bm01(self):
-        complete(
-            self.draft,
-            purpose="<script>alert(1)</script>",
-            reviewers=[{"name": "Soát Một", "title": "Trưởng kho"}],
-        )
+        complete(self.draft, purpose="<script>alert(1)</script>")
         self.client.force_login(self.author)
         response = self.client.get(reverse("process_print", args=[self.draft.pk, 1]))
         self.assertContains(response, "size: A4 landscape")
-        self.assertContains(response, "BM: HD-RISKC-001-BM01")
+        self.assertContains(response, 'counter(page) " | " counter(pages)')
+        self.assertContains(response, "lemon-digital-logo-bm01.png")
         self.assertContains(response, "QUY TRÌNH NHÁP")
-        self.assertContains(response, 'rowspan="8"')  # 8 Soát xét rows as in the template
-        self.assertContains(response, "Soát Một")
+        self.assertContains(response, 'rowspan="8"')  # 8 Kiểm soát rows as in the template
+        self.assertContains(response, 'rowspan="2"')  # 2 Soạn thảo rows
+        self.assertContains(response, "Soát Xét")
+        self.assertContains(response, "Giám Đốc")
         self.assertContains(response, "BẢN DỰ THẢO")
-        self.assertContains(response, "Kiểm soát phân phối")
+        self.assertContains(response, "KIỂM SOÁT PHÂN PHỐI")
         self.assertContains(response, "[Mã gốc]-BM01")
+        self.assertContains(response, "Mã tài liệu cấp khi Phê duyệt")
         self.assertNotContains(response, "<script>alert(1)</script>")
         self.assertContains(response, "&lt;script&gt;")
+
+    def test_approved_print_is_the_one_to_sign(self):
+        complete(self.draft)
+        pass_review(self.draft, self.author)
+        self.client.force_login(self.manager)
+        response = self.client.get(reverse("process_print", args=[self.draft.pk, 1]))
+        self.assertContains(response, "Đã phê duyệt – bản in để ký")
+        self.assertContains(response, "Mã số: SOP-RISKC-002")
+        self.assertNotContains(response, "pt-watermark")
+        self.assertContains(response, "SOP-RISKC-002-BM01")  # mục 7: full code
+        # Bước thực hiện: the form's name and its short number, which fits the
+        # 26.5 mm column of BM01.
+        self.assertContains(response, '- Phiếu đề nghị <span class="bm-nowrap">(BM01)</span>')
 
     def test_issued_text_document_print_has_control_table_and_code_footer(self):
         document = issued(self.admin, self.riskc, doc_type="QD", title="Quy định đặt mã")
@@ -252,16 +513,19 @@ class PrintTests(ProcessHttpTestCase):
         self.assertContains(response, "04/11/2026")
         self.assertNotContains(response, "BẢN DỰ THẢO")
         self.assertContains(response, "1. Quy ước")
+        self.assertContains(response, "<td>Soát xét</td><td>N/A</td>")
 
     def test_superseded_edition_is_marked_and_paper_documents_have_no_layout(self):
         services.revise(self.active.pk, self.admin)
-        complete(self.active, change_summary="x")
         Edition.objects.filter(document=self.active, number=2).update(change_summary="Sửa")
-        services.submit(self.active.pk, self.admin)
+        pass_review(self.active, self.admin)
         services.issue(self.active.pk, self.admin, issue_date=ISSUE, effective_date=EFFECTIVE)
         self.client.force_login(self.viewer)
         response = self.client.get(reverse("process_print", args=[self.active.pk, 1]))
         self.assertContains(response, "HẾT HIỆU LỰC")
+        response = self.client.get(reverse("process_print", args=[self.active.pk, 2]))
+        self.assertNotContains(response, "pt-watermark")
+        self.assertContains(response, "- Sửa")  # Kiểm soát sửa đổi, one "- " line per change
         paper = services.register_existing(
             self.admin, doc_type="HD", department_id=self.riskc.pk, number=1, title="HD giấy",
             edition_number=1, issue_date=ISSUE, effective_date=EFFECTIVE,
@@ -271,36 +535,6 @@ class PrintTests(ProcessHttpTestCase):
 
 
 class ManagerFlowTests(ProcessHttpTestCase):
-    def test_code_issue_with_signed_pdf_then_viewer_downloads_it(self):
-        complete(self.draft)
-        services.submit(self.draft.pk, self.author)
-        self.client.force_login(self.manager)
-        detail = reverse("process_detail", args=[self.draft.pk])
-        self.assertContains(self.client.get(detail), "Số tiếp theo")
-        response = self.client.post(reverse("process_code", args=[self.draft.pk]), follow=True)
-        self.assertContains(response, "Đã cấp mã SOP-RISKC-002.")
-        self.draft.refresh_from_db()
-        self.assertEqual(self.draft.code, "SOP-RISKC-002")
-        response = self.client.post(
-            reverse("process_issue", args=[self.draft.pk]),
-            {"issue_date": "2026-11-02", "effective_date": "2026-11-04", "signed": pdf_upload()},
-        )
-        self.assertRedirects(response, detail)
-        self.draft.refresh_from_db()
-        self.assertEqual(self.draft.state, "active")
-        signed = Attachment.objects.get(kind="signed")
-        self.assertEqual(signed.edition_id, self.draft.current_edition_id)
-        activity = Activity.objects.filter(action="process_issue").get()
-        self.assertEqual((activity.category, activity.label), ("process", "Ban hành tài liệu"))
-        page = self.client.get(detail)
-        self.assertContains(page, reverse("process_file", args=[signed.pk]))
-        self.assertNotContains(page, "Chưa tải bản đã ký")
-        self.client.force_login(self.viewer)
-        response = self.client.get(reverse("process_file", args=[signed.pk]))
-        self.assertEqual(response["Content-Type"], "application/pdf")
-        self.assertIn("attachment", response["Content-Disposition"])
-        self.assertEqual(response["Content-Security-Policy"], "default-src 'none'; sandbox")
-
     def test_form_files_check_word_files_and_follow_draft_visibility(self):
         complete(self.draft)
         self.client.force_login(self.author)
@@ -323,6 +557,10 @@ class ManagerFlowTests(ProcessHttpTestCase):
         self.client.force_login(self.viewer)  # other department, draft not visible
         self.assertEqual(self.client.get(reverse("process_file", args=[attachment.pk])).status_code, 403)
         self.client.force_login(self.author)
+        services.submit(self.draft.pk, self.author)
+        response = self.client.post(reverse("process_file_remove", args=[attachment.pk]))
+        self.assertEqual(response.status_code, 403)  # locked while in review
+        services.withdraw(self.draft.pk, self.author)
         self.client.post(reverse("process_file_remove", args=[attachment.pk]))
         attachment.refresh_from_db()
         self.assertIsNotNone(attachment.removed_at)
@@ -339,12 +577,15 @@ class ManagerFlowTests(ProcessHttpTestCase):
         staff = user("qt-new")
         response = self.client.get(reverse("process_members"))
         self.assertNotContains(response, 'value="manager"')  # managers cannot appoint managers
+        self.assertNotContains(response, 'name="can_approve"')  # nor approvers
+        self.assertContains(response, "Được phê duyệt")  # the director is listed as approver
         response = self.client.post(
             reverse("process_members"),
-            {"user": staff.pk, "role": "author", "departments": [self.kho.pk]},
+            {"user": staff.pk, "role": "author", "departments": [self.kho.pk], "can_approve": "on"},
         )
         self.assertRedirects(response, reverse("process_members"))
         row = Member.objects.get(user=staff)
+        self.assertFalse(row.can_approve)
         response = self.client.post(
             reverse("process_member_edit", args=[row.pk]),
             {"user": staff.pk, "role": "manager", "departments": []},
@@ -356,6 +597,15 @@ class ManagerFlowTests(ProcessHttpTestCase):
         self.assertEqual(
             self.client.get(reverse("process_member_edit", args=[manager_row.pk])).status_code, 403
         )
+        self.client.force_login(self.admin)
+        response = self.client.post(
+            reverse("process_member_edit", args=[row.pk]),
+            {"user": staff.pk, "role": "author", "departments": [self.kho.pk], "can_approve": "on"},
+        )
+        self.assertRedirects(response, reverse("process_members"))
+        row.refresh_from_db()
+        self.assertTrue(row.can_approve)
+        self.client.force_login(self.manager)
         response = self.client.post(
             reverse("process_register"),
             {
@@ -371,7 +621,7 @@ class ManagerFlowTests(ProcessHttpTestCase):
     def test_list_tabs_filters_and_department_summary(self):
         self.client.force_login(self.manager)
         response = self.client.get(reverse("processes"))
-        self.assertContains(response, "Đang soạn / chờ ký")
+        self.assertContains(response, "Đang soạn / trình duyệt")
         self.assertContains(response, self.active.code)
         self.assertNotContains(response, "Quy trình nháp")
         response = self.client.get(reverse("processes") + "?tab=drafts")

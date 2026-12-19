@@ -2,7 +2,7 @@
 {% load ui %}
 {% block content %}
 {% include 'workflows/_css.html' %}
-<div class="page-heading"><div><a class="back-link" href="{% url 'processes' %}">← Quy trình &amp; tài liệu</a><h1>{% icon 'plus' %}Soạn tài liệu mới</h1><p>Tạo bản dự thảo. Mã tài liệu do người quản lý tài liệu cấp sau khi thống nhất nội dung (HD-RISKC-001).</p></div></div>
+<div class="page-heading"><div><a class="back-link" href="{% url 'processes' %}">← Quy trình &amp; tài liệu</a><h1>{% icon 'plus' %}Soạn tài liệu mới</h1><p>Tạo bản dự thảo. Soạn xong gửi trình duyệt: người Kiểm soát đồng ý, người Phê duyệt duyệt thì phần mềm mới cấp mã tài liệu.</p></div></div>
 {% if no_departments %}
 <div class="notice warning">{% icon 'alert' %}<div>Bạn chưa thuộc phòng ban nào đang sử dụng trong phân hệ Quy trình. Liên hệ người quản lý tài liệu để được thêm vào phòng ban.</div></div>
 {% else %}

@@ -2,9 +2,10 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ document.code|default:'Dự thảo' }} · {{ edition.title }} · lần {{ edition.label }}</title>
+<title>{{ document.code|default:'Chưa cấp mã' }} · {{ edition.title }} · lần {{ edition.label }}</title>
 <link rel="stylesheet" href="{% static 'workflows/print.css' %}">
-<style>@page { size: A4 landscape; margin: 8mm 12.7mm 12mm 12.7mm; @bottom-right { content: "BM: HD-RISKC-001-BM01\2003\2003\2003" counter(page) " | " counter(pages); font-family: "Times New Roman", Times, serif; font-size: 9pt; } }</style>
+{# Biểu mẫu HD-RISKC-001-BM01: A4 ngang, lề trên 24,7 mm (đầu trang cách mép 6,4 mm), phải 12,7, dưới 12,3, trái 12,7; chân trang "trang | số trang" 10pt bên phải. #}
+<style>@page { size: A4 landscape; margin: 6.4mm 12.7mm 12.3mm 12.7mm; @bottom-right { content: counter(page) " | " counter(pages); font-family: "Times New Roman", Times, "Liberation Serif", serif; font-size: 10pt; vertical-align: middle; } }</style>
 </head>
 <body class="pt-sop">
 {% include 'workflows/_print_toolbar.html' with orientation='ngang' %}
@@ -12,89 +13,115 @@
 <div class="pt-sheet">
 <table class="pt-frame">
 <thead><tr><td>
-  <div class="pt-head">
-    <div class="logo"><img src="{% static 'workflows/lemon-digital-logo.png' %}" alt="Lemon Digital"></div>
-    <div class="title">{{ edition.title|upper }}</div>
-    <div class="meta">Mã quy trình: {{ document.code|default:'' }}<br>Lần ban hành: {{ edition.label }}<br>Ngày hiệu lực: {{ edition.effective_date|date:'d/m/Y' }}</div>
-  </div>
+  <table class="bm-head">
+    <colgroup><col style="width:54mm"><col style="width:160.7mm"><col style="width:57mm"></colgroup>
+    <tr>
+      <td class="logo"><img src="{% static 'workflows/lemon-digital-logo-bm01.png' %}" alt="Lemon Digital"></td>
+      <td class="title">{{ edition.title|upper }}</td>
+      <td class="meta"><p>Mã số: {{ document.code|default:'' }}</p><p>Lần ban hành: {{ edition.label }}</p><p>Ngày hiệu lực: {{ edition.effective_date|date:'d/m/Y' }}</p></td>
+    </tr>
+  </table>
+  <div class="bm-gap"></div>
 </td></tr></thead>
 <tbody><tr><td>
 
-<table class="pt-grid-table pt-sign">
-  <thead><tr><th style="width:17%"></th><th style="width:21%">Họ và Tên</th><th style="width:21%">Chức vụ</th><th style="width:20%">Ký tên</th><th>Ngày ký</th></tr></thead>
-  <tbody>
-    <tr><td class="role">Soạn thảo</td><td>{{ author.name }}</td><td>{{ author.title }}</td><td></td><td></td></tr>
-    {% for r in reviewer_rows %}<tr>{% if forloop.first %}<td class="role rowspan" rowspan="{{ reviewer_rows|length }}">Soát xét</td>{% endif %}<td>{{ r.name }}</td><td>{{ r.title }}</td><td></td><td></td></tr>{% endfor %}
-    <tr><td class="role">Phê duyệt</td><td>{{ approver.name }}</td><td>{{ approver.title }}</td><td></td><td></td></tr>
-  </tbody>
+{# Trang 1: khung ký (2 dòng Soạn thảo, 8 dòng Kiểm soát, 1 dòng Phê duyệt). #}
+<table class="bm-table bm-sign">
+  <colgroup><col style="width:44.1mm"><col style="width:61.7mm"><col style="width:65.3mm"><col style="width:58.2mm"><col style="width:42.3mm"></colgroup>
+  <tr class="bm-sign-head"><th></th><th>Họ Tên</th><th>Chức vụ</th><th>Ký tên</th><th>Ngày ký</th></tr>
+  {% for s in authors %}<tr>{% if forloop.first %}<td class="role" rowspan="{{ authors|length }}">Soạn thảo</td>{% endif %}<td>{{ s.name }}</td><td class="c">{{ s.title }}</td><td></td><td class="c"></td></tr>{% endfor %}
+  {% for s in reviewers %}<tr>{% if forloop.first %}<td class="role" rowspan="{{ reviewers|length }}">Kiểm soát</td>{% endif %}<td>{{ s.name }}</td><td class="c">{{ s.title }}</td><td></td><td class="c"></td></tr>{% endfor %}
+  {% for s in approvers %}<tr>{% if forloop.first %}<td class="role" rowspan="{{ approvers|length }}">Phê duyệt</td>{% endif %}<td>{{ s.name }}</td><td class="c">{{ s.title }}</td><td></td><td class="c"></td></tr>{% endfor %}
 </table>
 
-<div class="pt-break"></div>
-<div class="pt-h">Kiểm soát sửa đổi</div>
-<table class="pt-grid-table">
-  <thead><tr><th style="width:11%">Lần ban hành</th><th style="width:15%">Ngày ban hành</th><th style="width:15%">Ngày hiệu lực</th><th style="width:17%">Trang sửa đổi</th><th>Nội dung sửa đổi chính</th></tr></thead>
-  <tbody>
-    {% for e in history %}<tr><td class="c">{{ e.label }}</td><td class="c">{{ e.issue_date|date:'d/m/Y' }}</td><td class="c">{{ e.effective_date|date:'d/m/Y' }}</td><td class="c">{{ e.change_pages }}</td><td>{{ e.change_summary|linebreaksbr }}</td></tr>{% endfor %}
-    <tr><td class="c">{{ edition.label }}</td><td class="c">{{ edition.issue_date|date:'d/m/Y' }}</td><td class="c">{{ edition.effective_date|date:'d/m/Y' }}</td><td class="c">{{ edition.change_pages }}</td><td>{{ edition.change_summary|linebreaksbr }}</td></tr>
-  </tbody>
+<h2 class="bm-h bm-break" style="margin-top:0">KIỂM SOÁT SỬA ĐỔI</h2>
+<table class="bm-table bm-9">
+  <colgroup><col style="width:37mm"><col style="width:47.6mm"><col style="width:47.6mm"><col style="width:40.6mm"><col style="width:98.7mm"></colgroup>
+  <thead><tr class="bm-fill"><th>Lần ban hành</th><th>Ngày ban hành</th><th>Ngày hiệu lực</th><th>Trang sửa đổi</th><th>Nội dung sửa đổi chính</th></tr></thead>
+  <tbody>{% for r in revisions %}<tr class="bm-row-58"><td class="c">{{ r.label }}</td><td class="c">{{ r.issue_date|date:'d/m/Y' }}</td><td class="c">{{ r.effective_date|date:'d/m/Y' }}</td><td>{{ r.pages }}</td><td>{% for line in r.lines %}{{ line }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endfor %}</tbody>
 </table>
-<ul><li>Ngày soát xét: 2 năm kể từ thời điểm hiệu lực hoặc khi có điều chỉnh theo thực tế.</li></ul>
+<p class="bm-dash bm-10">Ngày soát xét: 2 năm kể từ thời điểm hiệu lực hoặc khi có điều chỉnh theo thực tế.</p>
 
-<div class="pt-h">Kiểm soát phân phối</div>
-<table class="pt-grid-table pt-avoid">
-  <thead><tr><th style="width:18%">Lưu bản gốc</th><th style="width:24%">Xem online</th><th style="width:28%">Lưu bản photo</th><th>Đào tạo</th></tr></thead>
-  <tbody><tr><td>{{ distribution.master|linebreaksbr }}</td><td>{{ distribution.online|linebreaksbr }}</td><td>{{ distribution.photo|linebreaksbr }}</td><td>{{ distribution.training|linebreaksbr }}</td></tr></tbody>
+<h2 class="bm-h" style="margin-top:4pt">KIỂM SOÁT PHÂN PHỐI</h2>
+<table class="bm-table bm-avoid">
+  <colgroup><col style="width:31.7mm"><col style="width:91.7mm"><col style="width:31.7mm"><col style="width:116.4mm"></colgroup>
+  <thead><tr class="bm-fill bm-9"><th>Lưu bản gốc</th><th>Xem online</th><th>Lưu bản photo</th><th>Đào tạo</th></tr></thead>
+  <tbody><tr>
+    <td class="c bm-master">{% for p in distribution.master.parts %}{{ p }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if distribution.master.note %}{% if distribution.master.parts %}<br>{% endif %}{{ distribution.master.note|linebreaksbr }}{% endif %}</td>
+    <td class="j">{{ distribution.online.parts|join:', ' }}{% if distribution.online.note %}{% if distribution.online.parts %}; {% endif %}{{ distribution.online.note|linebreaksbr }}{% endif %}</td>
+    <td class="c">{% for p in distribution.photo.parts %}{{ p }}{% if not forloop.last %}<br>{% endif %}{% endfor %}{% if distribution.photo.note %}{% if distribution.photo.parts %}<br>{% endif %}{{ distribution.photo.note|linebreaksbr }}{% endif %}</td>
+    <td class="j">{{ distribution.training.parts|join:', ' }}{% if distribution.training.note %}{% if distribution.training.parts %}; {% endif %}{{ distribution.training.note|linebreaksbr }}{% endif %}</td>
+  </tr></tbody>
 </table>
+<div class="bm-space"></div>
 
-<table class="pt-grid-table" style="margin-top:4mm">
-  <thead><tr><th class="pt-box-title" style="width:50%">1. Mục đích</th><th class="pt-box-title">2. Phạm vi áp dụng</th></tr></thead>
-  <tbody><tr><td>{{ text.purpose }}</td><td>{{ text.scope }}</td></tr></tbody>
+<table class="bm-table bm-avoid">
+  <colgroup><col style="width:135.8mm"><col style="width:135.8mm"></colgroup>
+  <thead><tr class="bm-fill bm-9 bm-left"><th>1.&nbsp;&nbsp;MỤC ĐÍCH</th><th>2.&nbsp;&nbsp;Phạm vi áp dụng</th></tr></thead>
+  <tbody><tr><td class="bm-text">{{ text.purpose }}</td><td class="bm-text">{{ text.scope }}</td></tr></tbody>
 </table>
+<div class="bm-space"></div>
 
-<div class="pt-h">3. Đối tượng áp dụng</div>
-{{ text.audience }}
+<h2 class="bm-h bm-num">3.&nbsp;&nbsp;ĐỐI TƯỢNG ÁP DỤNG</h2>
+<div class="bm-text">{% if audience_parts %}<ul>{% for p in audience_parts %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}{{ audience_note }}{% if not audience_parts and not audience_note %}<p>N/A</p>{% endif %}</div>
 
-<div class="pt-h">4. Các chữ viết tắt và phiên dịch ngôn ngữ.</div>
-<div class="pt-h2">4.1. Các chữ viết tắt.</div>
-<table class="pt-grid-table">
-  <thead><tr><th style="width:14%">Viết tắt</th><th style="width:30%">Tiếng Anh đầy đủ</th><th>Giải nghĩa</th></tr></thead>
-  <tbody>{% for r in content.abbreviations %}<tr><td>{{ r.abbr }}</td><td>{{ r.full }}</td><td>{{ r.meaning }}</td></tr>{% empty %}<tr><td>N/A</td><td>N/A</td><td>N/A</td></tr>{% endfor %}</tbody>
+<h2 class="bm-h bm-num">4.&nbsp;&nbsp;CÁC CHỮ VIẾT TẮT VÀ PHIÊN DỊCH NGÔN NGỮ.</h2>
+<h3 class="bm-h3">4.1 Các chữ viết tắt.</h3>
+<table class="bm-table bm-9">
+  <colgroup><col style="width:35.3mm"><col style="width:70.5mm"><col style="width:165.7mm"></colgroup>
+  <thead><tr class="bm-left bm-row-58"><th>Viết tắt</th><th>Tiếng Anh đầy đủ</th><th>Giải nghĩa</th></tr></thead>
+  <tbody>{% for r in content.abbreviations %}<tr class="bm-row-58"><td>{{ r.abbr }}</td><td>{{ r.full|default:'N/A' }}</td><td>{{ r.meaning }}</td></tr>{% empty %}<tr class="bm-row-58"><td>N/A</td><td>N/A</td><td>N/A</td></tr>{% endfor %}</tbody>
 </table>
-<div class="pt-h2">4.2. Phiên dịch ngôn ngữ.</div>
-<table class="pt-grid-table">
-  <thead><tr><th style="width:24%">Thuật ngữ</th><th>Dịch nghĩa</th></tr></thead>
-  <tbody>{% for r in content.glossary %}<tr><td>{{ r.term }}</td><td>{{ r.meaning }}</td></tr>{% empty %}<tr><td>N/A</td><td>N/A</td></tr>{% endfor %}</tbody>
+<div class="bm-space-4"></div>
+<h3 class="bm-h3" style="margin-top:0">4.2 Phiên dịch ngôn ngữ.</h3>
+<div class="bm-space-4"></div>
+<table class="bm-table bm-9">
+  <colgroup><col style="width:52.9mm"><col style="width:218.7mm"></colgroup>
+  <thead><tr class="bm-fill"><th>Thuật ngữ</th><th>Dịch nghĩa</th></tr></thead>
+  <tbody>{% for r in content.glossary %}<tr class="bm-row-58"><td>{{ r.term }}</td><td>{{ r.meaning }}</td></tr>{% empty %}<tr class="bm-row-58"><td>N/A</td><td>N/A</td></tr>{% endfor %}</tbody>
 </table>
+<div class="bm-space-4"></div>
 
-<div class="pt-h">5. Nội dung</div>
-<div class="pt-h2">5.1. Quy định chung:</div>
-{% if content.general_rules %}{{ text.general_rules }}{% else %}<p>N/A</p>{% endif %}
-<div class="pt-h2">5.2. {{ content.process_name|default:'Quy trình' }}</div>
-<table class="pt-grid-table pt-steps">
-  <thead><tr><th style="width:15%">Bước thực hiện</th><th style="width:11%">Trách nhiệm thực hiện</th><th style="width:9%">Thời gian</th><th>Mô tả nội dung</th><th style="width:10%">Biểu mẫu sử dụng</th><th style="width:10%">Công cụ thực hiện/đo lường</th><th style="width:10%">Đơn vị tiếp nhận</th></tr></thead>
+<h2 class="bm-h bm-num">5.&nbsp;&nbsp;&nbsp;NỘI DUNG</h2>
+<h3 class="bm-h4">5.1&nbsp;&nbsp;&nbsp;Quy định chung:</h3>
+<div class="bm-text">{% if content.general_rules %}{{ text.general_rules }}{% else %}<p>N/A</p>{% endif %}</div>
+
+<h3 class="bm-h4 bm-break">5.2&nbsp;&nbsp;&nbsp;{{ process_name }}</h3>
+<table class="bm-table bm-9 bm-steps">
+  <colgroup><col style="width:40.6mm"><col style="width:30mm"><col style="width:31.7mm"><col style="width:91.7mm"><col style="width:26.5mm"><col style="width:26.5mm"><col style="width:24.7mm"></colgroup>
+  <thead><tr class="bm-fill"><th>Bước thực hiện</th><th>Trách nhiệm thực hiện</th><th>Thời gian</th><th>Mô tả nội dung</th><th>Biểu mẫu sử dụng</th><th>Công cụ thực hiện/đo lường</th><th>Đơn vị tiếp nhận</th></tr></thead>
   <tbody>{% for step in steps %}<tr>
-    <td><div class="pt-step-box">{{ forloop.counter }}. {{ step.name }}</div>{% if not forloop.last %}<div class="pt-step-arrow">▼</div>{% endif %}</td>
-    <td>{{ step.owner|linebreaksbr }}</td><td>{{ step.time|linebreaksbr }}</td><td>{{ step.description_html }}</td><td>{{ step.forms|linebreaksbr }}</td><td>{{ step.tools|linebreaksbr }}</td><td>{{ step.receiver|linebreaksbr }}</td>
-  </tr>{% empty %}<tr><td colspan="7" class="pt-blank">Chưa có bước thực hiện.</td></tr>{% endfor %}</tbody>
+    <td class="c"><div class="bm-step">{{ forloop.counter }}. {{ step.name }}</div>{% if not forloop.last %}<div class="bm-arrow">▼</div>{% endif %}</td>
+    <td class="c">{% for x in step.owner_items %}{{ x }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td>
+    <td class="c">{{ step.time|linebreaksbr }}</td>
+    <td class="j bm-text">{{ step.description_html }}</td>
+    <td>{% for f in step.form_items %}<div>{% if f.name == 'N/A' %}N/A{% else %}- {{ f.name }}{% if f.code %} <span class="bm-nowrap">({{ f.code }})</span>{% endif %}{% endif %}</div>{% endfor %}</td>
+    <td class="c">{{ step.tools|linebreaksbr }}</td>
+    <td>{% for x in step.receiver_items %}<div>{% if x == 'N/A' %}N/A{% else %}- {{ x }}{% endif %}</div>{% endfor %}</td>
+  </tr>{% empty %}<tr><td colspan="7" class="c">N/A</td></tr>{% endfor %}</tbody>
 </table>
 
-<p class="pt-h2" style="margin-top:6pt">6. Lưu ý:</p>
-{% if content.notes %}{{ text.notes }}{% else %}<p>N/A</p>{% endif %}
+<h3 class="bm-h4 bm-break">6. Lưu ý:</h3>
+<div class="bm-text">{% if content.notes %}{{ text.notes }}{% else %}<p>N/A</p>{% endif %}</div>
 
-<div class="pt-h">7. Biểu mẫu sử dụng</div>
-<table class="pt-grid-table">
-  <thead><tr><th style="width:6%">STT</th><th>Tên biểu mẫu/Phụ lục</th><th style="width:22%">Mã biểu mẫu</th><th style="width:16%">Hình thức lưu trữ</th><th style="width:18%">Đơn vị lưu trữ</th></tr></thead>
-  <tbody>{% for f in forms %}<tr><td class="c">{{ forloop.counter }}</td><td>{{ f.name }}</td><td class="c">{{ f.code }}</td><td class="c">{{ f.storage }}</td><td class="c">{{ f.unit }}</td></tr>{% empty %}<tr><td class="c">—</td><td>N/A</td><td class="c">N/A</td><td class="c">N/A</td><td class="c">N/A</td></tr>{% endfor %}</tbody>
+<h2 class="bm-h bm-break">7.&nbsp;&nbsp;&nbsp;BIỂU MẪU SỬ DỤNG</h2>
+<table class="bm-table">
+  <colgroup><col style="width:12.3mm"><col style="width:114.6mm"><col style="width:51.1mm"><col style="width:38.8mm"><col style="width:54.6mm"></colgroup>
+  <thead><tr class="bm-fill"><th>STT</th><th>Tên biểu mẫu/Phụ lục</th><th>Ký hiệu</th><th>Hình thức lưu trữ</th><th>Đơn vị lưu trữ</th></tr></thead>
+  <tbody>{% for f in forms %}<tr class="bm-row-74"><td class="c">{{ forloop.counter }}</td><td>{{ f.name }}</td><td class="c">{{ f.code }}</td><td class="c">{{ f.storage }}</td><td class="c">{{ f.unit }}</td></tr>{% empty %}<tr class="bm-row-74"><td class="c">—</td><td>N/A</td><td class="c">N/A</td><td class="c">N/A</td><td class="c">N/A</td></tr>{% endfor %}</tbody>
 </table>
 
-<p style="margin-top:6pt"><strong><em>*Ghi chú:</em></strong></p>
-{% if content.remarks %}{{ text.remarks }}{% else %}<p>N/A</p>{% endif %}
+<p class="bm-note-title"><strong><em>*Ghi chú:</em></strong></p>
+<div class="bm-text">{% if content.remarks %}{{ text.remarks }}{% else %}<p>N/A</p>{% endif %}</div>
 
-<div class="pt-avoid">
-<p class="pt-h2" style="margin-top:6pt">8. Lưu đồ quy trình (nếu có):</p>
-{% if content.flowchart_note %}{{ text.flowchart_note }}{% elif not flowcharts %}<p>N/A</p>{% endif %}
-{% if flowcharts %}<div class="pt-flowchart">{% for f in flowcharts %}<img src="{% url 'process_file' f.pk %}" alt="Lưu đồ quy trình">{% endfor %}</div>{% endif %}
+{% if flowcharts or content.flowchart_note %}
+<div class="bm-break"><p class="bm-flow-title"><strong>8. Lưu đồ quy trình :</strong></p>
+<div class="bm-text">{{ text.flowchart_note }}</div>
+{% for f in flowcharts %}<div class="bm-flowchart"><img src="{% url 'process_file' f.pk %}" alt="Lưu đồ quy trình"></div>{% endfor %}
 </div>
+{% else %}
+<p class="bm-flow-title" style="margin-top:8pt"><strong>8. Lưu đồ quy trình :</strong> N/A</p>
+{% endif %}
 
 </td></tr></tbody>
 </table>

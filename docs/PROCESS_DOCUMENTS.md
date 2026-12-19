@@ -10,25 +10,40 @@ Vai trò nằm trong bảng riêng của phân hệ (`workflows_member`), không
 
 | Vai trò | Ai giao | Làm được |
 |---|---|---|
-| Xem tài liệu | Người quản lý tài liệu, Admin | Xem, in tài liệu đang hiệu lực và hết hiệu lực của mọi phòng ban; xem dự thảo của phòng ban mình |
-| Soạn thảo | Người quản lý tài liệu, Admin | Thêm: soạn dự thảo, gửi trình ký, soạn lần ban hành mới, tải biểu mẫu/lưu đồ cho tài liệu của phòng ban mình |
-| Quản lý tài liệu | Chỉ Admin | Mọi phòng ban; cấp mã, ban hành, trả về, hủy, thu hồi, đăng ký tài liệu giấy đã có, quản lý phòng ban và thành viên |
+| Xem tài liệu | Người quản lý tài liệu, Admin | Xem, in tài liệu đang hiệu lực và hết hiệu lực của mọi phòng ban; xem dự thảo của phòng ban mình; được chọn làm người **Kiểm soát** |
+| Soạn thảo | Người quản lý tài liệu, Admin | Thêm: soạn dự thảo, gửi trình duyệt, rút về để sửa, soạn lần ban hành mới, tải biểu mẫu/lưu đồ cho tài liệu của phòng ban mình |
+| Quản lý tài liệu | Chỉ Admin | Mọi phòng ban; in bản đã phê duyệt để ký, ban hành, trả về sau phê duyệt, hủy, thu hồi, đăng ký tài liệu giấy đã có, quản lý phòng ban và thành viên |
+| Được phê duyệt tài liệu | Chỉ Admin (ô đánh dấu ở Thành viên) | Được chọn ở ô **Phê duyệt** (Giám đốc). Không đổi vai trò xem/soạn của người đó |
 | Admin | Sẵn có | Toàn quyền phân hệ |
 
-Người chưa được thêm vào phân hệ không thấy menu Quy trình và nhận 403 nếu mở đường dẫn.
+Người chưa được thêm vào phân hệ không thấy menu Quy trình và nhận 403 nếu mở đường dẫn. Người được chọn Kiểm soát/Phê duyệt xem được bản trình duyệt của tài liệu đó dù khác phòng ban.
 
-## Luồng một tài liệu
+## Luồng một tài liệu (từ v135-thu2)
 
-1. **Soạn dự thảo**: "Soạn tài liệu mới" → chọn loại (SOP/QĐ/HD), phòng ban, tên → điền theo mẫu, lưu nháp nhiều lần.
-2. **Tự kiểm tra** theo HD-RISKC-001: lỗi đỏ (thiếu người soạn/phê duyệt, thiếu mục đích/phạm vi/đối tượng, chưa có bước, bước thiếu tên/người làm/mô tả…) phải sửa trước khi gửi; nhắc vàng nên xem lại.
-3. **Gửi trình ký**: nội dung khóa. Cần sửa thì "Trả về dự thảo" kèm lý do.
-4. **Cấp mã** (người quản lý tài liệu): `SOP-[PB]-[STT]`, `QĐ-[PB]-[STT]`, `HD-[PB]-[STT]`; STT riêng theo phòng ban và loại, tăng liên tục, không trùng, không dùng lại (kể cả tài liệu đã hủy). Biểu mẫu = mã gốc + `BM01`, `BM02`… cấp tự động, không dùng lại.
-5. **In & lấy chữ ký**: SOP in khổ A4 ngang đúng BM01 (đầu trang lặp lại mỗi trang: logo, tên quy trình, mã/lần ban hành/ngày hiệu lực; chân trang "BM: HD-RISKC-001-BM01  x | y"; bảng ký 8 dòng Soát xét). QĐ/HD in A4 dọc như QĐ-RISKC-001 (bảng thông tin kiểm soát, bảng ký, các mục đánh số; chân trang "x/y" và mã). Bản dự thảo in có chữ chìm "BẢN DỰ THẢO".
-6. **Ban hành**: nhập ngày ban hành, ngày hiệu lực ghi trên bản ký, tải bản scan PDF (có thể tải sau). Hạn soát xét = 2 năm kể từ ngày hiệu lực; danh sách đánh dấu tài liệu sắp/quá hạn.
-7. **Sửa đổi**: "Soạn lần ban hành mới" giữ nguyên mã, tăng lần ban hành (01 → 02…), ghi trang và nội dung sửa đổi. Lần cũ vẫn xem/in được với chữ chìm "HẾT HIỆU LỰC" khi lần mới có hiệu lực.
-8. **Thu hồi**: tài liệu hết hiệu lực, mã giữ nguyên, không cấp lại.
+Yêu cầu ngày 19/12/2026: "nếu chưa duyệt chưa qua các tài khoản soát xét chấp nhận thì chưa cấp mã và phải cho sửa lại trước khi giám đốc duyệt"; "các trường đã có thông tin phải cho chọn không cho nhập".
+
+1. **Soạn dự thảo**: "Soạn tài liệu mới" → chọn loại (SOP/QĐ/HD), phòng ban, tên → điền theo mẫu, lưu nháp nhiều lần. Chưa có mã: ô Mã ghi "Cấp khi Phê duyệt", bản in ghi "[Mã gốc]".
+2. **Chọn người ký từ tài khoản**: Soạn thảo (tối đa 2), Kiểm soát (tối đa 8, SOP cần ít nhất 1), Phê duyệt (1, người được đánh dấu "Được phê duyệt tài liệu" hoặc Admin). Chức vụ lấy theo hồ sơ nhân viên; tài khoản chưa có chức vụ thì ghi vào ô Chức vụ. Một người không giữ hai vai trò trên cùng tài liệu.
+3. **Chọn từ danh sách thay vì gõ**: phòng ban (phân phối, đối tượng áp dụng, đơn vị quản lý bản gốc, đơn vị lưu trữ biểu mẫu), trách nhiệm thực hiện và đơn vị tiếp nhận của từng bước (phòng ban hoặc chức vụ có trong phần mềm; "Khác…" khi cần ghi tay), biểu mẫu sử dụng (chỉ biểu mẫu ở mục 7 hoặc N/A), hình thức lưu trữ, tài liệu áp dụng cùng (mã đang hiệu lực). Máy chủ kiểm lại: giá trị không có trong danh sách bị từ chối, trừ giá trị đã lưu từ trước.
+4. **Tự kiểm tra** theo HD-RISKC-001: lỗi đỏ (thiếu người ký, thiếu mục đích/phạm vi/đối tượng, chưa có bước, bước chọn biểu mẫu không còn ở mục 7…) phải sửa trước khi gửi; nhắc vàng nên xem lại.
+5. **Gửi trình duyệt → Kiểm soát**: nội dung khóa. Từng người Kiểm soát mở bản in, bấm **Đồng ý** hoặc **Yêu cầu sửa** (bắt buộc ghi ý kiến). Một yêu cầu sửa trả bản về người soạn; khi gửi lại, mọi người Kiểm soát cho ý kiến lại từ đầu.
+6. **Phê duyệt**: khi mọi người Kiểm soát đã đồng ý, người Phê duyệt bấm **Phê duyệt và cấp mã** hoặc **Trả về để sửa** (ghi ý kiến). Mã chỉ cấp ở bước này: `SOP-[PB]-[STT]`, `QĐ-[PB]-[STT]`, `HD-[PB]-[STT]`; STT riêng theo phòng ban và loại, tăng liên tục, không trùng, không dùng lại (kể cả tài liệu đã hủy). Biểu mẫu = mã gốc + `BM01`, `BM02`…
+7. **Sửa trước khi Giám đốc duyệt**: trong lúc Kiểm soát hoặc chờ Phê duyệt, người soạn **Rút về để sửa** bất cứ lúc nào. Sau khi đã phê duyệt mà phát hiện sai khi in, người quản lý tài liệu **Trả về dự thảo** (ghi lý do); mã giữ nguyên, bản phải qua Kiểm soát và Phê duyệt lại.
+8. **In & lấy chữ ký**: SOP in khổ A4 ngang đúng BM01 (đầu trang lặp lại mỗi trang: logo, tên quy trình, mã/lần ban hành/ngày hiệu lực; chân trang "BM: HD-RISKC-001-BM01  x | y"; bảng ký 2 dòng Soạn thảo, 8 dòng Kiểm soát, Phê duyệt; khoảng cách và cỡ ô theo tệp Word của biểu mẫu). QĐ/HD in A4 dọc như QĐ-RISKC-001 (bảng thông tin kiểm soát, bảng ký, các mục đánh số; chân trang "x/y" và mã). Bản chưa phê duyệt in có chữ chìm "BẢN DỰ THẢO" hoặc "BẢN TRÌNH DUYỆT".
+9. **Ban hành**: nhập ngày ban hành, ngày hiệu lực ghi trên bản ký, tải bản scan PDF (có thể tải sau). Hạn soát xét = 2 năm kể từ ngày hiệu lực; danh sách đánh dấu tài liệu sắp/quá hạn.
+10. **Sửa đổi**: "Soạn lần ban hành mới" giữ nguyên mã, tăng lần ban hành (01 → 02…), chép sẵn người ký lần trước, đi lại Kiểm soát → Phê duyệt. Lần cũ vẫn xem/in được với chữ chìm "HẾT HIỆU LỰC" khi lần mới có hiệu lực.
+11. **Thu hồi**: tài liệu hết hiệu lực, mã giữ nguyên, không cấp lại.
+
+**Việc chờ bạn** (đầu trang Quy trình): tài liệu chờ bạn Kiểm soát, chờ bạn Phê duyệt, bị trả về cần sửa, đã phê duyệt chờ in ký và ban hành. **Mở xem**: mỗi dòng danh sách có nút **Xem** (bản đang hiệu lực, bản đã ký hoặc bản in của dự thảo, mở tab mới) và **Chi tiết**; trang tài liệu có nút xem ở đầu trang và ở từng lần ban hành. Lịch sử trình duyệt ghi ai gửi, đồng ý, yêu cầu sửa, rút về, phê duyệt, ban hành, kèm ý kiến.
 
 Tài liệu giấy đã ban hành trước khi dùng phần mềm: "Đăng ký tài liệu đã có" (mã có sẵn, ngày ban hành/hiệu lực, bản ký PDF). Phòng ban có ô "đã dùng đến số" để số tiếp theo không trùng số đã dùng trên giấy.
+
+### Nâng cấp dữ liệu từ v135-thu
+
+Migration `0002` (cấu trúc) và `0003` (dữ liệu) chạy tự động khi khởi động:
+- Tên người ký ghi tay trước đây chuyển thành dòng người ký **chưa có tài khoản**; trang soạn hiện "Ghi tay trước đây: …" và tự kiểm tra chặn gửi cho tới khi chọn tài khoản.
+- Bản đang "chờ ký" theo luồng cũ trở về dự thảo kèm ghi chú; mã đã cấp theo luồng cũ giữ nguyên.
+- Tài liệu đã ban hành giữ người ký ghi tay, đánh dấu đã đồng ý.
 
 ## Tệp
 
@@ -38,12 +53,12 @@ Hạn chế đã biết của bản thử (có sẵn từ trước, chung mọi 
 
 ## Dữ liệu và điểm tích hợp
 
-- Bảng riêng: `workflows_department`, `workflows_member`, `workflows_document`, `workflows_edition`, `workflows_attachment`. Không tạo quyền Django hay nhóm mới.
+- Bảng riêng: `workflows_department`, `workflows_member`, `workflows_document`, `workflows_edition`, `workflows_attachment`, `workflows_signer` (người ký, ý kiến từng người), `workflows_editionevent` (lịch sử trình duyệt). Không tạo quyền Django hay nhóm mới.
 - Điểm dùng chung (nhỏ, có kiểm thử hồi quy): menu (`inventory/navigation.py`, `inventory/workspace.py`), kiểm tra quyền theo route (`inventory/permission_middleware.py` chuyển route `workflows.*` cho `workflows/access.py`), nhánh thư mục Drive `process` (`inventory/drive.py`), nhóm "Quy trình & tài liệu" trong nhật ký hoạt động (`activity_log`), câu trả lời của Trợ lý AI về phân hệ.
-- Bản thử nạp dữ liệu mẫu một lần (`seed_process_demo`, chỉ khi `APP_ENVIRONMENT=staging`): phòng ban RISKC/KHO/KT, QĐ-RISKC-001, HD-RISKC-001, SOP-KHO-001 chờ ký, một dự thảo phòng KT. Bản chính không nạp dữ liệu mẫu; Admin tạo phòng ban và thành viên trong menu Quy trình.
+- Bản thử nạp dữ liệu mẫu (`seed_process_demo`, chỉ khi `APP_ENVIRONMENT=staging`): phòng ban RISKC/KHO/KT, QĐ-RISKC-001, HD-RISKC-001, SOP-KHO-001, một dự thảo phòng KT; từ v135-thu2 bổ sung tài khoản `thu_giamdoc` (được phê duyệt) và "Quy trình xuất kho hàng hóa" chờ Kiểm soát. Bản chính không nạp dữ liệu mẫu; Admin tạo phòng ban và thành viên trong menu Quy trình, đánh dấu "Được phê duyệt tài liệu" cho Giám đốc.
 
 ## Ngoài phạm vi lần này
 
 - Ký điện tử trên phần mềm (bản ký vẫn là chữ ký tay, scan PDF).
 - Nhắc hạn soát xét qua email/tin nhắn (chỉ hiển thị trên danh sách).
-- Luồng duyệt nhiều cấp trên phần mềm cho từng người soát xét.
+- Thông báo qua email/tin nhắn khi có tài liệu chờ Kiểm soát/Phê duyệt (hiện trong mục "Việc chờ bạn").

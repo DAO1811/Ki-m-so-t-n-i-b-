@@ -7,15 +7,20 @@ have full access, as in every other module.
 - Xem tài liệu: every document in force, of every department (owner decision
   18/12/2026: "Xem tất cả phòng ban"); drafts only of their own departments.
 - Soạn thảo: also drafts and revises documents of their own departments.
-- Quản lý tài liệu: all departments; gives codes, issues, retires, manages
-  departments and members (only an Admin can appoint or change a manager).
+- Quản lý tài liệu: all departments; issues, retires, registers paper
+  documents, manages departments and members (only an Admin can appoint or
+  change a manager or an approver).
+- Kiểm soát / Phê duyệt are given per edition: the people chosen on its
+  signature table see that edition (even from another department) and decide
+  on it. Only members marked "Được phê duyệt tài liệu" and Admins can be
+  chosen to approve.
 """
 
 from django.core.exceptions import PermissionDenied
 
 from core.permissions import is_admin
 
-from .models import Member
+from .models import Edition, Member, Signer
 
 _MISSING = object()
 
@@ -29,13 +34,18 @@ ROUTES = {
     "process_new": "author",
     "process_edit": "author",
     "process_submit": "author",
-    "process_reopen": "author",
+    # Document control sends an approved edition back (checked in the service).
+    "process_reopen": "manager",
     "process_cancel": "author",
     "process_revise": "author",
     "process_file_add": "author",
     "process_file_remove": "author",
+    "process_withdraw": "author",
+    # Reviewers and approvers may hold any role; the service checks that the
+    # edition was given to them.
+    "process_review": "member",
+    "process_approve": "member",
     "process_register": "manager",
-    "process_code": "manager",
     "process_issue": "manager",
     "process_retire": "manager",
     "process_departments": "manager",
@@ -88,6 +98,39 @@ def can_author(user):
     return bool(row and row.role in (Member.AUTHOR, Member.MANAGER))
 
 
+def can_approve(user):
+    """May be chosen as "Phê duyệt" (director) on a signature table."""
+    if is_admin(user):
+        return True
+    row = member(user)
+    return bool(row and row.can_approve)
+
+
+def eligible(role, user, document):
+    """May this account hold this role on the document's signature table?"""
+    if user is None or not user.is_active:
+        return False
+    if role == Signer.AUTHOR:
+        return can_edit(user, document)
+    if role == Signer.REVIEWER:
+        return can_use(user)
+    if role == Signer.APPROVER:
+        return can_approve(user)
+    return False
+
+
+def is_signer(user, document):
+    """Chosen to review or approve the document's edition being prepared."""
+    if not user or not user.is_authenticated:
+        return False
+    return Signer.objects.filter(
+        edition__document=document,
+        edition__status__in=Edition.OPEN,
+        user=user,
+        role__in=(Signer.REVIEWER, Signer.APPROVER),
+    ).exists()
+
+
 def department_ids(user):
     """Departments the user belongs to (managers and Admins: None = all)."""
     if is_manager(user):
@@ -107,8 +150,10 @@ def can_edit(user, document):
 
 
 def can_see_unissued(user, document):
-    """Drafts, documents waiting for signatures and cancelled ones."""
-    return can_use(user) and in_department(user, document.department_id)
+    """Drafts, editions under review, approved ones, cancelled ones."""
+    if not can_use(user):
+        return False
+    return in_department(user, document.department_id) or is_signer(user, document)
 
 
 def can_see(user, document):

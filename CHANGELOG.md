@@ -4,15 +4,18 @@ Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng 
 
 ## v134 – 19/12/2026
 
-Theo yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo quy trình trên phần mềm này sau đó in ra cho sếp ký", "có phần quản lý tài liệu quy trình, hướng dẫn, quy định theo từng phòng ban", "làm phần này tuyệt đối không ảnh hưởng đến các chức năng khác"; chọn "Xem tất cả phòng ban" và "Soạn trên phần mềm" (cả Quy định, Hướng dẫn). Phân hệ mới có bảng dữ liệu và vai trò riêng; không đổi dữ liệu, quyền hay luồng nghiệp vụ của phân hệ khác. Xây trên v132, v133 (chưa phát hành). Bản thử từ nay mang nhãn `v135-thu`.
+Theo yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo quy trình trên phần mềm này sau đó in ra cho sếp ký", "có phần quản lý tài liệu quy trình, hướng dẫn, quy định theo từng phòng ban", "làm phần này tuyệt đối không ảnh hưởng đến các chức năng khác"; chọn "Xem tất cả phòng ban" và "Soạn trên phần mềm" (cả Quy định, Hướng dẫn). Phân hệ mới có bảng dữ liệu và vai trò riêng; không đổi dữ liệu, quyền hay luồng nghiệp vụ của phân hệ khác. Xây trên v132, v133 (chưa phát hành). Bản thử mang nhãn `v135-thu`; chủ phần mềm báo chưa đạt ngày 19/12/2026 ("nếu chưa duyệt chưa qua các tài khoản soát xét chấp nhận thì chưa cấp mã và phải cho sửa lại trước khi giám đốc duyệt", "các trường đã có thông tin phải cho chọn không cho nhập", ô biểu mẫu chưa đúng, "các quy trình đã có không thấy chỗ mở xem"); đã sửa ở `v135-thu2`.
 
 ### Quy trình & tài liệu theo phòng ban (menu **Quy trình**)
 - Soạn **Quy trình (SOP)** đúng biểu mẫu HD-RISKC-001-BM01 (thông tin kiểm soát, mục đích, phạm vi, thuật ngữ, các bước với người thực hiện/thời gian/biểu mẫu, biểu mẫu kèm theo, kiểm soát sửa đổi); soạn **Quy định (QĐ)** và **Hướng dẫn (HD)** theo mẫu QĐ-RISKC-001 (thông tin kiểm soát và các mục tự đánh số).
-- Trước khi gửi trình ký, phần mềm tự kiểm tra các mục bắt buộc theo HD-RISKC-001 và chỉ rõ mục còn thiếu.
-- Cấp mã theo QĐ-RISKC-001 (`SOP/QĐ/HD-<mã phòng ban>-<số>`, biểu mẫu `-BM01`…): số tự tăng theo phòng ban, không trùng, không dùng lại số đã hủy hoặc thu hồi.
-- In A4 trình ký: quy trình in ngang, quy định/hướng dẫn in dọc; mỗi trang lặp khung đầu (logo, tên, mã, lần ban hành, ngày hiệu lực), có bảng ký Soạn thảo/Soát xét/Phê duyệt và số trang. Bản nháp in kèm chữ chìm "BẢN DỰ THẢO", lần ban hành đã bị thay thế in kèm "HẾT HIỆU LỰC".
+- Trước khi gửi trình duyệt, phần mềm tự kiểm tra các mục bắt buộc theo HD-RISKC-001 và chỉ rõ mục còn thiếu.
+- **Kiểm soát → Phê duyệt trên phần mềm**: người soạn chọn người ký từ tài khoản (Soạn thảo, tối đa 8 người Kiểm soát, Giám đốc Phê duyệt; chức vụ lấy theo hồ sơ nhân viên). Từng người Kiểm soát bấm Đồng ý hoặc Yêu cầu sửa (ghi ý kiến); khi tất cả đồng ý, Giám đốc phê duyệt. Trước khi Giám đốc phê duyệt, bản luôn trả về hoặc rút về để sửa được; gửi lại thì mọi người Kiểm soát cho ý kiến lại. Lịch sử trình duyệt ghi đủ ai làm gì, lúc nào, ý kiến gì.
+- **Chỉ cấp mã khi Giám đốc phê duyệt**, theo QĐ-RISKC-001 (`SOP/QĐ/HD-<mã phòng ban>-<số>`, biểu mẫu `-BM01`…): số tự tăng theo phòng ban, không trùng, không dùng lại số đã hủy hoặc thu hồi.
+- **Chọn trong danh sách thay vì gõ**: phòng ban, người thực hiện/đơn vị tiếp nhận của từng bước, biểu mẫu sử dụng, hình thức lưu trữ, tài liệu áp dụng cùng; máy chủ từ chối giá trị không có trong danh sách.
+- **Chỗ mở xem**: mỗi tài liệu trong danh sách có nút Xem (bản in hoặc bản đã ký, mở tab mới) và Chi tiết; đầu trang Quy trình có mục "Việc chờ bạn" (chờ Kiểm soát, chờ Phê duyệt, cần sửa, chờ in ký và ban hành).
+- In A4 để ký: quy trình in ngang đúng cỡ ô, khoảng cách của tệp Word BM01; quy định/hướng dẫn in dọc như QĐ-RISKC-001 (bảng có nền tiêu đề, dòng xen màu); mỗi trang lặp khung đầu (logo, tên, mã, lần ban hành, ngày hiệu lực), có bảng ký Soạn thảo/Kiểm soát/Phê duyệt và số trang. Bản chưa duyệt in kèm chữ chìm "BẢN DỰ THẢO" hoặc "BẢN TRÌNH DUYỆT", lần ban hành đã bị thay thế in kèm "HẾT HIỆU LỰC".
 - Ban hành kèm bản ký PDF (bản chính lưu vào Google Drive đã kết nối, thư mục QuyTrinhTaiLieu → phòng ban → tài liệu), soạn lần ban hành mới khi sửa đổi, thu hồi, hạn soát xét 2 năm; đăng ký tài liệu giấy đã ban hành trước đây.
-- Vai trò riêng của phân hệ: **Xem tài liệu** (tài liệu đang/hết hiệu lực của mọi phòng ban), **Soạn thảo** (phòng ban được giao), **Quản lý tài liệu** (cấp mã, ban hành, phòng ban, thành viên; chỉ Admin giao vai trò này); Admin toàn quyền. Vai trò Quy trình không cho thêm quyền kho hay phân hệ khác.
+- Vai trò riêng của phân hệ: **Xem tài liệu** (tài liệu đang/hết hiệu lực của mọi phòng ban; được chọn làm người Kiểm soát), **Soạn thảo** (phòng ban được giao), **Quản lý tài liệu** (in ký, ban hành, phòng ban, thành viên; chỉ Admin giao vai trò này), đánh dấu **Được phê duyệt tài liệu** cho Giám đốc (chỉ Admin); Admin toàn quyền. Vai trò Quy trình không cho thêm quyền kho hay phân hệ khác.
 
 ### Điểm nối với phần dùng chung (nhỏ, có kiểm thử bảo vệ)
 - Menu Quy trình hiện cho thành viên phân hệ và Admin (trước đây là trang chuẩn bị chỉ Admin thấy); Quản lý nhân sự vẫn là trang chuẩn bị chỉ Admin thấy.
@@ -20,8 +23,8 @@ Theo yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo
 - Quyền và lưu tệp đi qua cửa chung `core/permissions.py`, `core/files.py` như các phân hệ khác (v133).
 
 ### Kiểm chứng
-- 44 kiểm thử mới (`workflows/tests/`, `inventory/test_module_navigation.py`): đánh số mã, tự kiểm tra theo HD-RISKC-001, quyền từng vai trò, chặn địa chỉ lạ, bản in, tệp Word có macro bị từ chối, thư mục Drive, nhật ký, dữ liệu mẫu chỉ ở bản thử, mã trạng thái các trang phân hệ khác không đổi trước/sau khi cấp vai trò Quy trình.
-- Chạy thử trên máy (database thử riêng, tài khoản thử): soạn, gửi trình ký, cấp mã, in, ban hành kèm bản ký PDF, người xem bị chặn ở dự thảo phòng khác. Chi tiết: [docs/nghiem-thu/v135-thu.md](docs/nghiem-thu/v135-thu.md).
+- Kiểm thử của phân hệ (`workflows/tests/`, 67 kiểm thử) và `inventory/test_module_navigation.py`: đánh số mã chỉ khi phê duyệt, Kiểm soát/Phê duyệt (đồng ý, yêu cầu sửa, rút về, trả về sau phê duyệt, người không đủ quyền), chọn trong danh sách, tự kiểm tra theo HD-RISKC-001, quyền từng vai trò, chặn địa chỉ lạ, bản in, tệp Word có macro bị từ chối, thư mục Drive, nhật ký, dữ liệu mẫu chỉ ở bản thử, nâng cấp dữ liệu từ `v135-thu`, mã trạng thái các trang phân hệ khác không đổi trước/sau khi cấp vai trò Quy trình. Toàn bộ 798/798 kiểm thử đạt.
+- Chạy thử trên máy (database thử riêng dựng từ dữ liệu `v135-thu` rồi nâng cấp, tài khoản thử): Kiểm soát yêu cầu sửa, người soạn sửa và gửi lại, Kiểm soát đồng ý, Giám đốc phê duyệt và cấp mã, in, người ngoài phân hệ bị chặn. Chi tiết: [docs/nghiem-thu/v135-thu2.md](docs/nghiem-thu/v135-thu2.md) (bảng `v135-thu` cũ: [docs/nghiem-thu/v135-thu.md](docs/nghiem-thu/v135-thu.md)).
 
 ## v133 – 06/12/2026
 

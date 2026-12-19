@@ -1,5 +1,8 @@
 """The module must not change anything outside itself (AGENTS.md, 03/11/2026)."""
 
+from io import StringIO
+
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
 from django.test import TestCase, override_settings
@@ -8,8 +11,8 @@ from django.urls import reverse
 from activity_log.catalog import category
 from inventory.permission_middleware import FunctionAccessMiddleware
 from inventory.test_support import grant_functions
-from workflows import access
-from workflows.models import Department, Document, Member
+from workflows import access, services
+from workflows.models import Department, Document, Edition, Member
 
 from .support import admin, member, user
 
@@ -72,11 +75,41 @@ class IsolationTests(TestCase):
 
     @override_settings(APP_ENVIRONMENT="staging")
     def test_demo_data_loads_once_on_staging(self):
-        admin()
-        call_command("seed_process_demo", "--auto", verbosity=0)
-        call_command("seed_process_demo", "--auto", verbosity=0)
+        call_command("seed_staging", stdout=StringIO())  # thu_admin, thu_nguoilap…
+        call_command("seed_process_demo", "--auto", stdout=StringIO())
+        output = StringIO()
+        call_command("seed_process_demo", "--auto", stdout=output)
+        self.assertIn("đã đủ, không thay đổi", output.getvalue())
         self.assertEqual(Department.objects.count(), 3)
         self.assertEqual(
             sorted(Document.objects.values_list("code", flat=True).exclude(code=None)),
             ["HD-RISKC-001", "QĐ-RISKC-001", "SOP-KHO-001"],
+        )
+        director = get_user_model().objects.get(username="thu_giamdoc")
+        self.assertTrue(access.can_approve(director))
+        waiting = Document.objects.get(title="Quy trình xuất kho hàng hóa")
+        self.assertIsNone(waiting.code)
+        self.assertEqual(waiting.editions.get().status, Edition.REVIEW)
+        checker = get_user_model().objects.get(username="thu_nguoiduyet")
+        self.assertEqual(services.pending_decisions(checker).count(), 1)
+
+    @override_settings(APP_ENVIRONMENT="staging")
+    def test_demo_data_is_topped_up_on_a_test_copy_seeded_before(self):
+        call_command("seed_staging", stdout=StringIO())
+        call_command("seed_process_demo", "--auto", stdout=StringIO())
+        Document.objects.filter(title="Quy trình xuất kho hàng hóa").delete()
+        Member.objects.filter(user__username="thu_giamdoc").delete()
+        output = StringIO()
+        call_command("seed_process_demo", "--auto", stdout=output)
+        self.assertIn("thành viên Phê duyệt", output.getvalue())
+        self.assertIn("chờ Kiểm soát", output.getvalue())
+        self.assertEqual(Document.objects.filter(title="Quy trình xuất kho hàng hóa").count(), 1)
+
+    @override_settings(APP_ENVIRONMENT="staging")
+    def test_demo_data_without_the_test_accounts_does_not_fail(self):
+        admin()
+        call_command("seed_process_demo", stdout=StringIO())
+        self.assertEqual(Department.objects.count(), 3)
+        self.assertEqual(
+            Document.objects.get(title="Quy trình nhập kho hàng hóa").state, Document.DRAFT
         )

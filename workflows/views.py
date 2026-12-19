@@ -1,4 +1,5 @@
-"""Quy trình: SOP / QĐ / HD theo phòng ban, soạn theo mẫu và in trình ký."""
+"""Quy trình: SOP / QĐ / HD theo phòng ban: soạn theo mẫu, trình Kiểm soát
+và Phê duyệt, in bản đã duyệt để ký, ban hành."""
 
 from datetime import timedelta
 from io import BytesIO
@@ -9,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -20,10 +21,19 @@ from core.permissions import is_admin
 
 from . import access, files, services
 from .content import (
+    ALL_DEPARTMENTS,
+    COMPANY,
     DISTRIBUTION,
+    FORM_TOKEN,
+    NA,
     STEP_LABELS,
+    STORAGE_CHOICES,
     checks,
+    codes,
+    dept_list,
+    dept_parts,
     form_code,
+    items,
     parse,
 )
 from .forms import (
@@ -35,11 +45,20 @@ from .forms import (
     RetireForm,
 )
 from .markup import render as markup
-from .models import DOC_TYPES, Attachment, Department, Document, Edition, Member
+from .models import (
+    DOC_TYPES,
+    Attachment,
+    Department,
+    Document,
+    Edition,
+    EditionEvent,
+    Member,
+    Signer,
+)
 
 TABS = [
     ("active", "Đang hiệu lực"),
-    ("drafts", "Dự thảo & chờ ký"),
+    ("drafts", "Đang soạn & trình duyệt"),
     ("retired", "Hết hiệu lực"),
     ("cancelled", "Đã hủy"),
     ("all", "Tất cả"),
@@ -50,10 +69,31 @@ TAB_STATES = {
     "retired": [Document.RETIRED],
     "cancelled": [Document.CANCELLED],
 }
+TIME_HINTS = [
+    "Ngay khi phát sinh",
+    "Trong ngày",
+    "Trong 1 ngày làm việc",
+    "Trong 2 ngày làm việc",
+    "Trong 3 ngày làm việc",
+    "Hằng tuần",
+    "Hằng tháng",
+    NA,
+]
+TOOL_HINTS = ["Phần mềm DHD KSNB", "Email", "Điện thoại", "Bản giấy", NA]
 
 
 def _error_text(exc):
     return " ".join(getattr(exc, "messages", None) or [str(exc)])
+
+
+def _assigned(user):
+    """Editions being prepared on which the user reviews or approves."""
+    return Signer.objects.filter(
+        edition__document=OuterRef("pk"),
+        edition__status__in=Edition.OPEN,
+        user=user,
+        role__in=(Signer.REVIEWER, Signer.APPROVER),
+    )
 
 
 def _visible(user):
@@ -63,6 +103,7 @@ def _visible(user):
     return qs.filter(
         Q(state__in=[Document.ACTIVE, Document.RETIRED])
         | Q(department_id__in=access.department_ids(user) or [])
+        | Q(Exists(_assigned(user)))
     )
 
 
@@ -78,6 +119,89 @@ def _back(document, anchor=""):
     return redirect(reverse("process_detail", args=[document.pk]) + anchor)
 
 
+def _tasks(user):
+    """What waits for this person, shown on top of the list."""
+    mine = Signer.objects.filter(user=user)
+    groups = [
+        (
+            "review",
+            "Chờ bạn kiểm soát",
+            Edition.objects.filter(
+                status=Edition.REVIEW,
+                pk__in=mine.filter(role=Signer.REVIEWER, decision=Signer.PENDING).values(
+                    "edition_id"
+                ),
+            ),
+        ),
+        (
+            "approve",
+            "Chờ bạn phê duyệt",
+            Edition.objects.filter(
+                status=Edition.APPROVAL,
+                pk__in=mine.filter(role=Signer.APPROVER, decision=Signer.PENDING).values(
+                    "edition_id"
+                ),
+            ),
+        ),
+        (
+            "returned",
+            "Cần sửa và gửi lại (bạn soạn thảo)",
+            Edition.objects.filter(
+                status=Edition.DRAFT,
+                round__gt=0,
+                pk__in=mine.filter(role=Signer.AUTHOR).values("edition_id"),
+            ),
+        ),
+    ]
+    if access.is_manager(user):
+        groups.append(
+            (
+                "issue",
+                "Đã phê duyệt – chờ in ký và ban hành",
+                Edition.objects.filter(status=Edition.APPROVED),
+            )
+        )
+    out = []
+    for key, label, qs in groups:
+        rows = list(
+            qs.select_related("document", "document__department").order_by("-updated_at")[:30]
+        )
+        if rows:
+            out.append({"key": key, "label": label, "rows": rows})
+    return out
+
+
+def _view_targets(documents, user):
+    """Where the "Xem" button of each listed document leads."""
+    ids = [d.pk for d in documents]
+    open_rows = {
+        document_id: (status, number)
+        for document_id, status, number in Edition.objects.filter(
+            document_id__in=ids, status__in=Edition.OPEN
+        ).values_list("document_id", "status", "number")
+    }
+    signed = {}
+    for attachment in Attachment.objects.filter(
+        edition_id__in=[d.current_edition_id for d in documents if d.current_edition_id],
+        kind=Attachment.SIGNED,
+        removed_at__isnull=True,
+    ).order_by("-pk"):
+        signed.setdefault(attachment.edition_id, attachment.pk)
+    targets = {}
+    for document in documents:
+        current = document.current_edition
+        url = None
+        if current and document.state in (Document.ACTIVE, Document.RETIRED):
+            if current.composed:
+                url = reverse("process_print", args=[document.pk, current.number])
+            elif current.pk in signed:
+                url = reverse("process_file", args=[signed[current.pk]])
+        elif document.pk in open_rows and access.can_see_unissued(user, document):
+            url = reverse("process_print", args=[document.pk, open_rows[document.pk][1]])
+        targets[document.pk] = url
+    return open_rows, targets
+
+
 @login_required
 @require_safe
 def overview(request):
@@ -86,7 +210,8 @@ def overview(request):
     tab = request.GET.get("tab", "active")
     if tab not in dict(TABS):
         tab = "active"
-    qs = _visible(user)
+    visible = _visible(user)
+    qs = visible
     if tab in TAB_STATES:
         qs = qs.filter(state__in=TAB_STATES[tab])
     doc_type = request.GET.get("type", "")
@@ -100,16 +225,20 @@ def overview(request):
         qs = qs.filter(Q(code__icontains=query) | Q(title__icontains=query))
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
     today = timezone.localdate()
-    open_status = dict(
-        Edition.objects.filter(
-            document__in=[d.pk for d in page], status__in=Edition.OPEN
-        ).values_list("document_id", "status")
-    )
+    documents = list(page)
+    open_rows, targets = _view_targets(documents, user)
     rows = []
-    for document in page:
-        state, label = services.display_state(document, today)
+    for document in documents:
+        open_status = open_rows.get(document.pk, (None, None))[0]
+        state, label = services.display_state(document, today, open_status)
         due = services.review_due(document.current_edition)
-        revising = open_status.get(document.pk) if document.state == Document.ACTIVE else None
+        revising = (
+            services.OPEN_LABELS.get(open_status)
+            if document.state == Document.ACTIVE
+            and open_status
+            and access.can_see_unissued(user, document)
+            else None
+        )
         rows.append(
             {
                 "doc": document,
@@ -118,42 +247,53 @@ def overview(request):
                 "due": due,
                 "overdue": bool(due and due < today),
                 "due_soon": bool(due and today <= due <= today + timedelta(days=60)),
-                "revising": revising
-                and access.can_see_unissued(user, document),
+                "revising": revising,
+                "view": targets.get(document.pk),
             }
         )
+    counts = {
+        row["state"]: row["n"]
+        for row in visible.values("state").annotate(n=Count("pk")).order_by()
+    }
+    tab_counts = {
+        key: sum(counts.get(state, 0) for state in states)
+        for key, states in TAB_STATES.items()
+    }
+    tab_counts["all"] = sum(counts.values())
     summary = []
     if tab == "active":
-        counts = {}
-        for row in (
-            _visible(user)
-            .values("department_id", "doc_type", "state")
-            .annotate(n=Count("pk"))
-        ):
-            key = (row["department_id"], row["doc_type"], row["state"])
-            counts[key] = row["n"]
+        cells = {}
+        for row in visible.values("department_id", "doc_type", "state").annotate(
+            n=Count("pk")
+        ).order_by():
+            cells[(row["department_id"], row["doc_type"], row["state"])] = row["n"]
         for dept in Department.objects.filter(is_active=True):
-            cells = [
-                (code, counts.get((dept.pk, code, Document.ACTIVE), 0))
-                for code, _ in DOC_TYPES
-            ]
-            drafting = sum(
-                counts.get((dept.pk, code, state), 0)
-                for code, _ in DOC_TYPES
-                for state in (Document.DRAFT, Document.REVIEW)
+            summary.append(
+                {
+                    "department": dept,
+                    "cells": [
+                        (code, cells.get((dept.pk, code, Document.ACTIVE), 0))
+                        for code, _ in DOC_TYPES
+                    ],
+                    "drafting": sum(
+                        cells.get((dept.pk, code, state), 0)
+                        for code, _ in DOC_TYPES
+                        for state in (Document.DRAFT, Document.REVIEW)
+                    ),
+                }
             )
-            summary.append({"department": dept, "cells": cells, "drafting": drafting})
     return render(
         request,
         "workflows/list.html",
         {
-            "tabs": TABS,
+            "tabs": [(key, label, tab_counts.get(key, 0)) for key, label in TABS],
             "tab": tab,
             "rows": rows,
             "page_obj": page,
             "doc_types": DOC_TYPES,
             "departments": Department.objects.all(),
             "summary": summary,
+            "tasks": _tasks(user),
             "can_author": access.can_author(user),
             "is_manager": access.is_manager(user),
             "filters": {"type": doc_type, "department": department, "q": query},
@@ -271,26 +411,42 @@ def _edition_rows(document, user):
     return visible
 
 
-def _flow(document, edition):
-    if edition is None or not edition.composed:
+FLOW = [
+    ("Soạn dự thảo", "Người soạn thảo của phòng ban"),
+    ("Kiểm soát", "Mọi người kiểm soát đồng ý"),
+    ("Phê duyệt", "Giám đốc duyệt – cấp mã"),
+    ("In & ký", "In bản đã duyệt, lấy chữ ký"),
+    ("Ban hành", "Nhập ngày, tải bản đã ký"),
+]
+FLOW_STEP = {
+    Edition.DRAFT: 0,
+    Edition.REVIEW: 1,
+    Edition.APPROVAL: 2,
+    Edition.APPROVED: 3,
+    Edition.ISSUED: 5,
+}
+
+
+def _flow(edition, has_reviewers):
+    if edition is None or not edition.composed or edition.status not in FLOW_STEP:
         return []
-    review = edition.status == Edition.REVIEW
-    coded = bool(document.code)
-    return [
-        ("Soạn dự thảo", "Điền nội dung theo mẫu", "done" if review else "now"),
-        ("Gửi trình ký", "Khóa nội dung để rà soát", "done" if review else ""),
-        (
-            "Cấp mã",
-            "Người quản lý tài liệu",
-            "done" if coded else ("now" if review else ""),
-        ),
-        (
-            "In & lấy chữ ký",
-            "Soạn thảo – Soát xét – Phê duyệt",
-            "now" if review and coded else "",
-        ),
-        ("Ban hành", "Nhập ngày, tải bản đã ký", ""),
-    ]
+    now = FLOW_STEP[edition.status]
+    steps = []
+    for index, (label, hint) in enumerate(FLOW):
+        if index == 1 and not has_reviewers and now > 0:
+            hint = "Không có người kiểm soát"
+        mark = "done" if index < now else ("now" if index == now else "")
+        steps.append((label, hint, mark))
+    return steps
+
+
+def _view_url(document, edition):
+    if edition is None:
+        return None
+    if edition.composed:
+        return reverse("process_print", args=[document.pk, edition.number])
+    signed = getattr(edition, "signed_files", None)
+    return reverse("process_file", args=[signed[0].pk]) if signed else None
 
 
 @login_required
@@ -303,10 +459,19 @@ def detail(request, pk):
     current = document.current_edition
     if current is not None:  # the listed row carries its files
         current = next((e for e in editions if e.pk == current.pk), current)
-    state, state_label = services.display_state(document)
+    state, state_label = services.display_state(
+        document, open_status=open_edition.status if open_edition else None
+    )
     can_edit = access.can_edit(user, document)
     is_manager = access.is_manager(user)
-    found = checks(open_edition) if open_edition else []
+    signers = list(open_edition.signers.select_related("user")) if open_edition else []
+    found = []
+    if open_edition and open_edition.status == Edition.DRAFT:
+        found = checks(open_edition, signers)
+    mine = {s.role: s for s in signers if s.user_id == user.pk}
+    status = open_edition.status if open_edition else None
+    my_review = mine.get(Signer.REVIEWER)
+    my_approval = mine.get(Signer.APPROVER)
     upload_kinds = []
     if open_edition:
         upload_kinds = [
@@ -314,13 +479,16 @@ def detail(request, pk):
             for k, label in Attachment.KINDS
             if files.can_attach(user, open_edition, k)
         ]
-    signed_target = None
-    if is_manager and current and not open_edition:
-        signed_target = current
-    suggested = (
-        services.suggested_number(document.department, document.doc_type)
-        if is_manager and not document.code and document.state != Document.CANCELLED
-        else None
+    signed_target = current if is_manager and current and not open_edition else None
+    see_unissued = access.can_see_unissued(user, document)
+    events = (
+        list(
+            EditionEvent.objects.filter(edition__document=document)
+            .select_related("actor", "edition")
+            .order_by("-created_at", "-pk")[:60]
+        )
+        if see_unissued
+        else []
     )
     today = timezone.localdate()
     return render(
@@ -333,23 +501,43 @@ def detail(request, pk):
             "editions": editions,
             "open_edition": open_edition,
             "current": current,
+            "current_url": _view_url(document, current)
+            if document.state in (Document.ACTIVE, Document.RETIRED)
+            else None,
+            "open_url": _view_url(document, open_edition)
+            if open_edition and see_unissued
+            else None,
+            "open_label": services.OPEN_LABELS.get(status, ""),
+            "see_unissued": see_unissued,
             "review_due": services.review_due(current),
             "checks": found,
             "has_errors": any(level == "error" for level, _ in found),
+            "signers": signers,
+            "has_reviewers": any(s.role == Signer.REVIEWER for s in signers),
             "can_edit": can_edit,
             "is_manager": is_manager,
+            "can_review": status == Edition.REVIEW
+            and my_review is not None
+            and my_review.decision == Signer.PENDING,
+            "can_approve": status == Edition.APPROVAL
+            and my_approval is not None
+            and my_approval.decision == Signer.PENDING,
+            "can_withdraw": can_edit and status in Edition.IN_FLOW,
+            "can_cancel": can_edit
+            and open_edition is not None
+            and (status != Edition.APPROVED or is_manager),
             "upload_kinds": upload_kinds,
             "signed_target": signed_target,
             "forms_of_open": [
                 (row["no"], form_code(document, row["no"]), row.get("name", ""))
                 for row in ((open_edition.content or {}).get("forms", []) if open_edition else [])
             ],
-            "suggested": suggested,
             "issue_form": IssueForm(
                 initial={"issue_date": today, "effective_date": today}
             ),
             "retire_form": RetireForm(initial={"retired_on": today}),
-            "flow": _flow(document, open_edition),
+            "flow": _flow(open_edition, any(s.role == Signer.REVIEWER for s in signers)),
+            "events": events,
             "can_revise": can_edit
             and document.state == Document.ACTIVE
             and open_edition is None,
@@ -364,6 +552,128 @@ def _form_rows(content, key, minimum):
     return rows + [{}] * max(0, minimum - len(rows))
 
 
+def _people():
+    """Accounts that can be put on a signature table (members and Admins)."""
+    people = list(
+        get_user_model()
+        .objects.filter(is_active=True)
+        .filter(Q(is_superuser=True) | Q(process_member__isnull=False))
+        .select_related("function_access", "process_member")
+        .prefetch_related("process_member__departments")
+        .order_by("first_name", "last_name", "username")
+    )
+    for account in people:  # fills access.member()'s cache: no query per person
+        account._workflows_member = getattr(account, "process_member", None)
+    return people
+
+
+def _person_options(people, role, document):
+    options = []
+    for account in people:
+        if not access.eligible(role, account, document):
+            continue
+        name, title = services.person(account)
+        options.append(
+            {"id": account.pk, "label": name + (f" – {title}" if title else ""), "title": title}
+        )
+    return options
+
+
+def _signer_rows(signers, role, minimum, options):
+    """Rows of the signature table in the editor. "missing": the account
+    chosen earlier can no longer hold the role (it is shown so the author
+    sees it, and saving asks to choose someone else)."""
+    allowed = {option["id"] for option in options}
+    rows = [
+        {
+            "user_id": s.user_id,
+            "name": s.name,
+            "title": s.title,
+            "legacy": s.name if s.user_id is None else "",
+            "missing": bool(s.user_id) and s.user_id not in allowed,
+        }
+        for s in signers
+        if s.role == role
+    ]
+    blank = {"user_id": None, "name": "", "title": "", "legacy": "", "missing": False}
+    return rows + [blank] * max(0, minimum - len(rows))
+
+
+def _posted_signers(post, people):
+    """[(role, account, typed title, name written before v135-thu2)].
+
+    A row with no account keeps the name written by hand before accounts
+    were chosen (shown in the editor until an account replaces it)."""
+    by_id = {account.pk: account for account in people}
+    chosen, errors = [], []
+    for role in (Signer.AUTHOR, Signer.REVIEWER, Signer.APPROVER):
+        ids = post.getlist(role + "__user")
+        titles = post.getlist(role + "__title")
+        legacy = post.getlist(role + "__legacy")
+        for index, raw in enumerate(ids):
+            title = titles[index] if index < len(titles) else ""
+            raw = str(raw).strip()
+            if not raw:
+                name = " ".join(str(legacy[index] if index < len(legacy) else "").split())
+                if name:
+                    chosen.append((role, None, title, name[:120]))
+                continue
+            account = by_id.get(int(raw)) if raw.isdigit() else None
+            if account is None:
+                errors.append(
+                    "Có người được chọn không còn trong phân hệ Quy trình hoặc tài khoản đã khóa. "
+                    "Chọn người khác."
+                )
+                continue
+            chosen.append((role, account, title, ""))
+    return chosen, list(dict.fromkeys(errors))
+
+
+def _department_choices(document, content):
+    """Active departments, plus names kept in this content (renamed since)."""
+    active = list(Department.objects.filter(is_active=True))
+    names = [d.name for d in active]
+    known = set(names)
+    kept = []
+    for value in list((content.get("distribution") or {}).values()) + [
+        content.get("audience"),
+        content.get("applies_to"),
+    ]:
+        kept.extend(dept_list(value, known)["names"])
+    kept.append(content.get("master_unit") or "")
+    kept.extend(row.get("unit") or "" for row in content.get("forms") or [])
+    extra = [n for n in dict.fromkeys(kept) if n and n not in known]
+    return active, extra, names
+
+
+def _editor_sources(document, departments, extra):
+    """Lists the editor's pickers choose from (sent to the page as JSON)."""
+    from core.permissions import FunctionAccess
+
+    titles = sorted(
+        set(
+            FunctionAccess.objects.filter(user__is_active=True)
+            .exclude(job_title="")
+            .values_list("job_title", flat=True)
+        ),
+        key=str.lower,
+    )
+    roles = [
+        {"label": "Phòng ban", "items": [d.name for d in departments] + extra},
+        {"label": "Chức vụ", "items": titles},
+    ]
+    documents = [
+        {"value": code, "label": f"{code} – {title}"}
+        for code, title in Document.objects.filter(
+            state=Document.ACTIVE, code__isnull=False
+        )
+        .exclude(pk=document.pk)
+        .order_by("code")
+        .values_list("code", "title")
+    ]
+    return {"roles": roles, "documents": documents}
+
+
 @login_required
 def edit(request, pk):
     user = request.user
@@ -376,18 +686,42 @@ def edit(request, pk):
     if edition.status != Edition.DRAFT:
         messages.warning(
             request,
-            "Bản này đang chờ trình ký nên đã khóa nội dung. Trả về dự thảo nếu cần sửa.",
+            "Bản này đang trình duyệt nên đã khóa nội dung. Bấm “Rút về để sửa” nếu cần sửa.",
         )
         return _back(document)
-    content = edition.content or {}
+    stored = edition.content or {}
+    content = stored
     errors = []
     title = edition.title
     change_pages, change_summary = edition.change_pages, edition.change_summary
+    people = _people()
+    signers = list(edition.signers.all())
+    departments, extra, names = _department_choices(document, stored)
+    documents = [
+        code
+        for code in Document.objects.filter(
+            state=Document.ACTIVE, code__isnull=False
+        ).values_list("code", flat=True)
+    ]
     if request.method == "POST":
         title = request.POST.get("title", "")
         change_pages = request.POST.get("change_pages", "")
         change_summary = request.POST.get("change_summary", "")
-        content, errors = parse(request.POST, document.doc_type, document.forms_issued_max)
+        content, errors = parse(
+            request.POST,
+            document.doc_type,
+            document.forms_issued_max,
+            departments=names,
+            documents=documents,
+            keep=stored,
+        )
+        chosen, signer_errors = _posted_signers(request.POST, people)
+        errors.extend(signer_errors)
+        try:  # report every problem at once, not one after another
+            services.signer_rows(document, chosen)
+        except ValidationError as exc:
+            errors.extend(exc.messages)
+        after = request.POST.get("after")
         if request.POST.get("revision") != edition.updated_at.isoformat():
             errors.append(
                 "Bản dự thảo vừa được người khác lưu. Nội dung bạn nhập vẫn còn dưới đây; "
@@ -402,19 +736,44 @@ def edit(request, pk):
                     content=content,
                     change_pages=change_pages,
                     change_summary=change_summary,
+                    signers=chosen,
                 )
             except ValidationError as exc:
-                errors.append(_error_text(exc))
+                errors.extend(getattr(exc, "messages", None) or [str(exc)])
             else:
-                after = request.POST.get("after")
                 if after == "print":
                     return redirect("process_print", document.pk, edition.number)
-                if after == "close":
-                    messages.success(request, "Đã lưu bản dự thảo.")
+                if after == "submit":
+                    try:
+                        sent = services.submit(document.pk, user)
+                    except ValidationError as exc:
+                        messages.success(request, "Đã lưu bản dự thảo.")
+                        messages.error(request, _error_text(exc))
+                        return _back(document, "#checks")
+                    messages.success(request, _submitted_message(sent))
                     return _back(document)
                 messages.success(request, "Đã lưu bản dự thảo.")
+                if after == "close":
+                    return _back(document)
                 return redirect("process_edit", document.pk)
+        # Show what was chosen, not what is stored, when saving failed.
+        signers = [
+            Signer(
+                role=role,
+                user=account,
+                name=services.person(account)[0] if account else legacy,
+                title=typed,
+            )
+            for role, account, typed, legacy in chosen
+        ]
     previous = document.editions.filter(status=Edition.ISSUED).order_by("number")
+    is_sop = document.doc_type == "SOP"
+    known = set(names) | set(extra)
+    distribution = content.get("distribution") or {}
+    options = {
+        role: _person_options(people, role, document)
+        for role in (Signer.AUTHOR, Signer.REVIEWER, Signer.APPROVER)
+    }
     return render(
         request,
         "workflows/edit.html",
@@ -426,23 +785,44 @@ def edit(request, pk):
             "change_summary": change_summary,
             "content": content,
             "errors": errors,
-            "reviewers": _form_rows(content, "reviewers", 1),
+            "people": options,
+            "authors": _signer_rows(signers, Signer.AUTHOR, 1, options[Signer.AUTHOR]),
+            "reviewers": _signer_rows(signers, Signer.REVIEWER, 1, options[Signer.REVIEWER]),
+            "approvers": _signer_rows(signers, Signer.APPROVER, 1, options[Signer.APPROVER])[:1],
+            "departments": departments,
+            "extra_departments": extra,
+            "department_names": names + extra,
+            "dist_columns": [
+                {"key": key, "label": label, "value": dept_list(distribution.get(key), known)}
+                for key, label in DISTRIBUTION.items()
+            ],
+            "audience": dept_list(content.get("audience"), known),
+            "applies_to": dept_list(content.get("applies_to"), known),
+            "related_text": "\n".join(codes(content.get("related_docs"))),
             "abbreviations": _form_rows(content, "abbreviations", 2),
             "glossary": _form_rows(content, "glossary", 1),
-            "steps": _form_rows(content, "steps", 1),
+            "steps": [
+                {
+                    **step,
+                    **{key: "\n".join(items(step.get(key))) for key in ("owner", "forms", "receiver")},
+                }
+                for step in _form_rows(content, "steps", 1)
+            ],
             "forms": [
                 {**row, "code": form_code(document, row["no"]) if row.get("no") else ""}
                 for row in (content.get("forms") or [])
             ],
+            "storage_choices": STORAGE_CHOICES,
             "sections": _form_rows(content, "sections", 1),
-            "distribution": [
-                (key, label, (content.get("distribution") or {}).get(key, ""))
-                for key, label in DISTRIBUTION.items()
-            ],
             "step_labels": STEP_LABELS,
             "previous": previous,
-            "is_sop": document.doc_type == "SOP",
+            "is_sop": is_sop,
             "revision": edition.updated_at.isoformat(),
+            "sources": _editor_sources(document, departments, extra),
+            "issued_max": document.forms_issued_max,
+            "time_hints": TIME_HINTS,
+            "tool_hints": TOOL_HINTS,
+            "all_label": ALL_DEPARTMENTS,
         },
     )
 
@@ -450,22 +830,88 @@ def edit(request, pk):
 def _action(request, pk, run, success):
     document = _document(request, pk)
     try:
-        run(document)
+        result = run(document)
     except ValidationError as exc:
         messages.error(request, _error_text(exc))
     else:
-        messages.success(request, success)
+        messages.success(request, success(result) if callable(success) else success)
     return _back(document)
+
+
+def _submitted_message(edition):
+    if edition.status == Edition.REVIEW:
+        return (
+            "Đã gửi trình duyệt. Người Kiểm soát thấy tài liệu ở mục “Chờ bạn kiểm soát” "
+            "trên trang Quy trình."
+        )
+    return (
+        "Đã gửi trình duyệt. Người Phê duyệt thấy tài liệu ở mục “Chờ bạn phê duyệt” "
+        "trên trang Quy trình."
+    )
 
 
 @login_required
 @require_POST
 def submit(request, pk):
     return _action(
+        request, pk, lambda d: services.submit(d.pk, request.user), _submitted_message
+    )
+
+
+@login_required
+@require_POST
+def review(request, pk):
+    accept = request.POST.get("decision") == "accept"
+
+    def message(edition):
+        if not accept:
+            return "Đã trả về người soạn thảo để sửa."
+        if edition.status == Edition.APPROVAL:
+            return "Đã đồng ý. Mọi người Kiểm soát đã đồng ý; tài liệu chuyển sang Phê duyệt."
+        return "Đã đồng ý. Đang chờ những người Kiểm soát khác."
+
+    return _action(
         request,
         pk,
-        lambda d: services.submit(d.pk, request.user),
-        "Đã gửi trình ký. Người quản lý tài liệu cấp mã, in bản trình ký và lấy chữ ký.",
+        lambda d: services.review(
+            d.pk, request.user, accept=accept, comment=request.POST.get("comment", "")
+        ),
+        message,
+    )
+
+
+@login_required
+@require_POST
+def approve(request, pk):
+    accept = request.POST.get("decision") == "accept"
+
+    def message(edition):
+        if not accept:
+            return "Đã trả về người soạn thảo để sửa."
+        # The code goes into the message, hence into the activity log too.
+        return (
+            f"Đã phê duyệt. Mã tài liệu: {edition.document.code}. "
+            "Người quản lý tài liệu in bản đã duyệt để ký rồi ban hành."
+        )
+
+    return _action(
+        request,
+        pk,
+        lambda d: services.approve(
+            d.pk, request.user, accept=accept, comment=request.POST.get("comment", "")
+        ),
+        message,
+    )
+
+
+@login_required
+@require_POST
+def withdraw(request, pk):
+    return _action(
+        request,
+        pk,
+        lambda d: services.withdraw(d.pk, request.user, request.POST.get("note", "")),
+        "Đã rút về dự thảo. Sửa xong bấm “Gửi trình duyệt” để trình lại từ đầu.",
     )
 
 
@@ -476,7 +922,7 @@ def reopen(request, pk):
         request,
         pk,
         lambda d: services.reopen(d.pk, request.user, request.POST.get("note", "")),
-        "Đã trả về dự thảo để sửa.",
+        "Đã trả về dự thảo. Mã tài liệu vẫn giữ; bản sửa phải trình duyệt lại.",
     )
 
 
@@ -509,21 +955,6 @@ def revise(request, pk):
 
 @login_required
 @require_POST
-def assign_code(request, pk):
-    document = _document(request, pk)
-    try:
-        document = services.assign_code(
-            document.pk, request.user, request.POST.get("number", "").strip() or None
-        )
-    except ValidationError as exc:
-        messages.error(request, _error_text(exc))
-    else:  # the code goes into the message, hence into the activity log too
-        messages.success(request, f"Đã cấp mã {document.code}.")
-    return _back(document)
-
-
-@login_required
-@require_POST
 def issue(request, pk):
     document = _document(request, pk)
     access.require_manager(request.user)
@@ -545,7 +976,7 @@ def issue(request, pk):
     except ValidationError as exc:
         messages.error(request, _error_text(exc))
         return _back(document, "#issue")
-    messages.success(request, f"Đã ban hành lần {edition.label}.")
+    messages.success(request, f"Đã ban hành {document.code} lần {edition.label}.")
     if validated:
         try:
             files.attach(
@@ -658,9 +1089,43 @@ def file_view(request, pk):
 # ------------------------------------------------------------------ print
 
 
-def _person(person):
-    person = person or {}
-    return {"name": person.get("name", ""), "title": person.get("title", "")}
+def _pad(rows, size):
+    return rows + [None] * max(0, size - len(rows))
+
+
+def _step_forms(values, forms):
+    """Cells of "Biểu mẫu sử dụng": the form's name and its short number
+    (the full code is in section 7; the 26.5 mm column cannot hold it)."""
+    by_no = {int(row["no"]): row for row in forms}
+    out = []
+    for value in items(values):
+        numbers = [int(n) for n in FORM_TOKEN.findall(value)]
+        if numbers and value.upper().startswith("BM") and numbers[0] in by_no:
+            row = by_no[numbers[0]]
+            out.append({"name": row.get("name") or value, "code": f"BM{int(row['no']):02d}"})
+        else:
+            out.append({"name": value, "code": ""})
+    return out
+
+
+def _dash_lines(text):
+    """"Nội dung sửa đổi chính" as BM01 prints it: one "- " line per change."""
+    lines = [line.strip() for line in str(text or "").splitlines() if line.strip()]
+    return [line if line.startswith("-") else f"- {line}" for line in lines]
+
+
+def _watermark(document, edition):
+    if edition.status == Edition.DRAFT:
+        return "BẢN DỰ THẢO"
+    if edition.status in Edition.IN_FLOW:
+        return "BẢN TRÌNH DUYỆT"
+    if edition.status == Edition.CANCELLED:
+        return "ĐÃ HỦY"
+    if edition.status == Edition.ISSUED and (
+        document.state == Document.RETIRED or document.current_edition_id != edition.pk
+    ):
+        return "HẾT HIỆU LỰC"
+    return ""
 
 
 @login_required
@@ -684,16 +1149,9 @@ def print_view(request, pk, number):
             "number"
         )
     )
-    reviewers = [_person(r) for r in content.get("reviewers", [])]
-    watermark = ""
-    if edition.status == Edition.DRAFT:
-        watermark = "BẢN DỰ THẢO"
-    elif edition.status == Edition.CANCELLED:
-        watermark = "ĐÃ HỦY"
-    elif document.state == Document.RETIRED or (
-        edition.status == Edition.ISSUED and document.current_edition_id != edition.pk
-    ):
-        watermark = "HẾT HIỆU LỰC"
+    signers = list(edition.signers.all())
+    by_role = {role: [s for s in signers if s.role == role] for role, _ in Signer.ROLES}
+    forms = content.get("forms", [])
     flowcharts = Attachment.objects.filter(
         edition=edition,
         kind=Attachment.FLOWCHART,
@@ -701,46 +1159,76 @@ def print_view(request, pk, number):
         file__content_type__startswith="image/",
     )
     is_sop = document.doc_type == "SOP"
+    distribution = {}
+    for key, label in DISTRIBUTION.items():
+        parts, note = dept_parts((content.get("distribution") or {}).get(key))
+        distribution[key] = {"parts": parts, "note": note}
+    audience_parts, audience_note = dept_parts(content.get("audience"))
+    applies_parts, applies_note = dept_parts(content.get("applies_to"))
+    if not applies_parts or ALL_DEPARTMENTS in applies_parts:
+        applies = f"Áp dụng cho tất cả phòng ban tại {COMPANY}"
+    else:
+        applies = "Áp dụng cho " + ", ".join(applies_parts) + f" tại {COMPANY}"
+    watermark = _watermark(document, edition)
     context = {
         "document": document,
         "edition": edition,
         "content": content,
         "history": history,
-        "author": _person(content.get("author")),
-        "approver": _person(content.get("approver")),
-        "reviewers": reviewers,
-        "reviewer_rows": (reviewers + [_person({})] * 8)[: max(8, len(reviewers))]
-        if is_sop
-        else reviewers,
-        "forms": [
-            {**row, "code": form_code(document, row["no"])}
-            for row in content.get("forms", [])
-        ],
+        "authors": _pad(by_role[Signer.AUTHOR], 2) if is_sop else by_role[Signer.AUTHOR],
+        "reviewers": _pad(by_role[Signer.REVIEWER], 8) if is_sop else by_role[Signer.REVIEWER],
+        "approvers": _pad(by_role[Signer.APPROVER], 1),
+        "forms": [{**row, "code": form_code(document, row["no"])} for row in forms],
         "watermark": watermark,
+        "status_note": {
+            Edition.DRAFT: "Bản dự thảo – chưa dùng để ký",
+            Edition.REVIEW: "Đang kiểm soát – chưa dùng để ký",
+            Edition.APPROVAL: "Chờ phê duyệt – chưa dùng để ký",
+            Edition.APPROVED: "Đã phê duyệt – bản in để ký",
+        }.get(edition.status, ""),
         "flowcharts": flowcharts,
-        "printed_at": timezone.localtime(),
         "text": {
             key: markup(content.get(key, ""))
             for key in (
                 "purpose",
                 "scope",
-                "audience",
                 "general_rules",
                 "notes",
                 "remarks",
                 "flowchart_note",
             )
         },
-        "distribution": content.get("distribution", {}),
+        "distribution": distribution,
+        "audience_parts": audience_parts,
+        "audience_note": markup(audience_note),
+        "applies": applies,
+        "master_unit": content.get("master_unit") or "",
+        "related_docs": ", ".join(codes(content.get("related_docs"))) or NA,
+        "process_name": content.get("process_name") or edition.title,
         "steps": [
-            {**step, "description_html": markup(step.get("description", ""))}
+            {
+                **step,
+                "owner_items": items(step.get("owner")),
+                "receiver_items": items(step.get("receiver")),
+                "form_items": _step_forms(step.get("forms"), forms),
+                "description_html": markup(step.get("description", "")),
+            }
             for step in content.get("steps", [])
         ],
         "sections": [
             {"heading": s.get("heading", ""), "body": markup(s.get("body", ""))}
             for s in content.get("sections", [])
         ],
-        "change_summary": markup(edition.change_summary),
+        "revisions": [
+            {
+                "label": e.label,
+                "issue_date": e.issue_date,
+                "effective_date": e.effective_date,
+                "pages": e.change_pages,
+                "lines": _dash_lines(e.change_summary),
+            }
+            for e in history + [edition]
+        ],
         "no_code": not document.code,
     }
     template = "workflows/print_sop.html" if is_sop else "workflows/print_text.html"
@@ -848,7 +1336,10 @@ def members(request):
         .order_by("first_name", "last_name", "username")
     )
     form = MemberForm(
-        request.POST or None, users=candidates, roles=_role_choices(user)
+        request.POST or None,
+        users=candidates,
+        roles=_role_choices(user),
+        can_appoint=is_admin(user),
     )
     if request.method == "POST" and form.is_valid():
         try:
@@ -857,6 +1348,9 @@ def members(request):
                 form.cleaned_data["user"],
                 role=form.cleaned_data["role"],
                 department_ids=[d.pk for d in form.cleaned_data["departments"]],
+                can_approve=form.cleaned_data.get("can_approve")
+                if is_admin(user)
+                else None,
             )
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _error_text(exc))
@@ -887,16 +1381,18 @@ def member_edit(request, pk):
         request.POST or None,
         users=users,
         roles=_role_choices(user),
+        can_appoint=is_admin(user),
         initial={
             "user": row.user,
             "role": row.role,
             "departments": list(row.departments.all()),
+            "can_approve": row.can_approve,
         },
     )
     if request.method == "POST" and request.POST.get("remove") == "1":
         try:
             services.remove_member(user, row)
-        except PermissionDenied as exc:
+        except (PermissionDenied, ValidationError) as exc:
             messages.error(request, _error_text(exc))
         else:
             messages.success(request, "Đã gỡ thành viên khỏi phân hệ Quy trình.")
@@ -909,6 +1405,9 @@ def member_edit(request, pk):
                 role=form.cleaned_data["role"],
                 department_ids=[d.pk for d in form.cleaned_data["departments"]],
                 existing=row,
+                can_approve=form.cleaned_data.get("can_approve")
+                if is_admin(user)
+                else None,
             )
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _error_text(exc))
@@ -916,5 +1415,12 @@ def member_edit(request, pk):
             messages.success(request, "Đã lưu thành viên.")
             return redirect("process_members")
     return render(
-        request, "workflows/member_form.html", {"form": form, "row": row}
+        request,
+        "workflows/member_form.html",
+        {
+            "form": form,
+            "row": row,
+            "can_appoint": is_admin(user),
+            "waiting": services.pending_decisions(row.user).count(),
+        },
     )

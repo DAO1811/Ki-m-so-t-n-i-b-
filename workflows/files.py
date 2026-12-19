@@ -97,15 +97,17 @@ def safe_name(name, fallback="tai-lieu"):
 
 
 def can_attach(user, edition, kind):
+    """Files follow the edition: free while drafting, locked while reviewers
+    and the approver look at it; the signed scan once approved."""
     document = edition.document
     if kind == Attachment.SIGNED:
         return access.is_manager(user) and edition.status in (
-            Edition.REVIEW,
+            Edition.APPROVED,
             Edition.ISSUED,
         )
     if edition.status == Edition.DRAFT:
         return access.can_edit(user, document)
-    return edition.status == Edition.REVIEW and access.is_manager(user)
+    return edition.status == Edition.APPROVED and access.is_manager(user)
 
 
 @transaction.atomic

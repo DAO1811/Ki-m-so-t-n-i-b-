@@ -3,18 +3,31 @@
 {% block content %}
 {% include 'workflows/_css.html' %}
 <div class="page-heading">
-  <div><h1>{% icon 'file' %}Quy trình &amp; tài liệu</h1><p>Quy trình (SOP), Quy định (QĐ), Hướng dẫn (HD) của từng phòng ban. Mã theo QĐ-RISKC-001.</p></div>
+  <div><h1>{% icon 'file' %}Quy trình &amp; tài liệu</h1><p>SOP, QĐ, HD của từng phòng ban: Soạn → Kiểm soát → Phê duyệt (cấp mã) → In ký → Ban hành.</p></div>
   <div class="heading-actions">
     {% if can_author %}<a class="button" href="{% url 'process_new' %}">{% icon 'plus' %}Soạn tài liệu mới</a>{% endif %}
     {% if is_manager %}<a class="button secondary" href="{% url 'process_register' %}">{% icon 'upload' %}Đăng ký tài liệu đã có</a>{% endif %}
   </div>
 </div>
+
+{% if tasks %}
+<section class="panel pt-pad pt-tasks">
+  <h2 class="pt-panel-title">{% icon 'bell' %}Việc chờ bạn</h2>
+  <div class="pt-task-groups">{% for group in tasks %}
+    <div class="pt-task-group tk-{{ group.key }}">
+      <h3>{{ group.label }} <span class="pt-count">{{ group.rows|length }}</span></h3>
+      <ul>{% for e in group.rows %}<li><a href="{% url 'process_detail' e.document.pk %}{% if group.key == 'review' or group.key == 'approve' %}#decide{% elif group.key == 'issue' %}#issue{% endif %}"><span class="pt-type">{{ e.document.prefix }}</span> {% if e.document.code %}<span class="pt-code">{{ e.document.code }}</span> · {% endif %}{{ e.title }}</a> <span class="pt-muted pt-small">{{ e.document.department.code }} · lần {{ e.label }}{% if e.submitted_at and group.key != 'returned' %} · gửi {{ e.submitted_at|date:'d/m/Y' }}{% endif %}</span></li>{% endfor %}</ul>
+    </div>{% endfor %}
+  </div>
+</section>
+{% endif %}
+
 <div class="tabs">
-  {% for value, label in tabs %}<a class="{% if tab == value %}active{% endif %}" href="?tab={{ value }}{% if filters.type %}&amp;type={{ filters.type }}{% endif %}{% if filters.department %}&amp;department={{ filters.department }}{% endif %}">{{ label }}</a>{% endfor %}
+  {% for value, label, count in tabs %}<a class="{% if tab == value %}active{% endif %}" href="?tab={{ value }}{% if filters.type %}&amp;type={{ filters.type }}{% endif %}{% if filters.department %}&amp;department={{ filters.department }}{% endif %}">{{ label }} <span class="pt-count">{{ count }}</span></a>{% endfor %}
 </div>
 {% if summary and not filters.type and not filters.department and not filters.q %}
 <section class="panel pt-summary"><div class="table-scroll"><table>
-  <thead><tr><th>Phòng ban</th>{% for code, label in doc_types %}<th>{{ label }} đang hiệu lực</th>{% endfor %}<th>Đang soạn / chờ ký</th></tr></thead>
+  <thead><tr><th>Phòng ban</th>{% for code, label in doc_types %}<th>{{ label }} đang hiệu lực</th>{% endfor %}<th>Đang soạn / trình duyệt</th></tr></thead>
   <tbody>{% for row in summary %}<tr>
     <td><a href="?tab=all&amp;department={{ row.department.pk }}">{{ row.department.code }}</a> <span class="pt-muted">{{ row.department.name }}</span></td>
     {% for code, count in row.cells %}<td>{% if count %}<a href="?tab=active&amp;department={{ row.department.pk }}&amp;type={{ code }}">{{ count }}</a>{% else %}<span class="pt-muted">0</span>{% endif %}</td>{% endfor %}
@@ -29,17 +42,18 @@
   <select name="department" aria-label="Phòng ban"><option value="">Tất cả phòng ban</option>{% for d in departments %}<option value="{{ d.pk }}"{% if filters.department == d.pk|stringformat:'s' %} selected{% endif %}>{{ d.code }} – {{ d.name }}</option>{% endfor %}</select>
   <button class="button secondary">Lọc</button>
 </form>
-<section class="panel"><div class="table-scroll"><table>
-<thead><tr><th>Mã</th><th>Tên tài liệu</th><th>Phòng ban</th><th>Lần BH</th><th>Ngày hiệu lực</th><th>Hạn soát xét</th><th>Trạng thái</th></tr></thead>
+<section class="panel"><div class="table-scroll"><table class="pt-list">
+<thead><tr><th>Mã</th><th>Tên tài liệu</th><th>Phòng ban</th><th>Lần BH</th><th>Ngày hiệu lực</th><th>Hạn soát xét</th><th>Trạng thái</th><th>Xem</th></tr></thead>
 <tbody>
 {% for row in rows %}{% with doc=row.doc %}<tr>
-<td><span class="pt-type">{{ doc.prefix }}</span> {% if doc.code %}<span class="pt-code">{{ doc.code }}</span>{% else %}<span class="pt-muted">Chưa cấp mã</span>{% endif %}</td>
-<td><a href="{% url 'process_detail' doc.pk %}"><strong>{{ doc.title }}</strong></a>{% if row.revising %}<br><span class="pt-muted pt-small">Đang soạn lần ban hành mới</span>{% endif %}</td>
+<td><span class="pt-type">{{ doc.prefix }}</span> {% if doc.code %}<span class="pt-code">{{ doc.code }}</span>{% else %}<span class="pt-muted pt-nowrap">Chưa cấp mã</span>{% endif %}</td>
+<td><a href="{% url 'process_detail' doc.pk %}"><strong>{{ doc.title }}</strong></a>{% if row.revising %}<br><span class="pt-muted pt-small">Lần ban hành mới: {{ row.revising|lower }}</span>{% endif %}</td>
 <td>{{ doc.department.code }}</td>
 <td>{% if doc.current_edition %}{{ doc.current_edition.label }}{% else %}<span class="pt-muted">—</span>{% endif %}</td>
 <td>{% if doc.current_edition.effective_date %}{{ doc.current_edition.effective_date|date:'d/m/Y' }}{% else %}<span class="pt-muted">—</span>{% endif %}</td>
 <td>{% if row.due and doc.state == 'active' %}{{ row.due|date:'d/m/Y' }}{% if row.overdue %} <span class="pt-badge st-late">Quá hạn</span>{% elif row.due_soon %} <span class="pt-badge st-draft">Sắp đến hạn</span>{% endif %}{% else %}<span class="pt-muted">—</span>{% endif %}</td>
 <td>{% include 'workflows/_state.html' with state=row.state label=row.state_label %}</td>
-</tr>{% endwith %}{% empty %}<tr><td colspan="7" class="muted">Chưa có tài liệu trong mục này.</td></tr>{% endfor %}
+<td class="pt-nowrap">{% if row.view %}<a class="button secondary small" href="{{ row.view }}" target="_blank" rel="noopener" title="Mở bản in / bản đã ký">{% icon 'file' %}Xem</a>{% endif %} <a class="button secondary small" href="{% url 'process_detail' doc.pk %}" title="Thông tin, lịch sử, tệp đính kèm">Chi tiết</a></td>
+</tr>{% endwith %}{% empty %}<tr><td colspan="8" class="muted">Chưa có tài liệu trong mục này.</td></tr>{% endfor %}
 </tbody></table></div>{% include 'pagination.html' %}</section>
 {% endblock %}

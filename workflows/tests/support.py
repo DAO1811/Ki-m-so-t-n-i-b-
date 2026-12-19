@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from pypdf import PdfWriter
 
 from workflows import services
-from workflows.models import Department, Edition, Member
+from workflows.models import Department, Edition, Member, Signer
 
 ISSUE = date(2026, 11, 2)
 EFFECTIVE = date(2026, 11, 4)
@@ -20,8 +20,8 @@ def admin(username="qt-admin"):
     return get_user_model().objects.create_superuser(username, password="x")
 
 
-def member(account, role, *departments):
-    row = Member.objects.create(user=account, role=role)
+def member(account, role, *departments, can_approve=False):
+    row = Member.objects.create(user=account, role=role, can_approve=can_approve)
     row.departments.set(departments)
     return row
 
@@ -30,38 +30,72 @@ def department(code="RISKC", name="Kiểm soát nội bộ", **extra):
     return Department.objects.create(code=code, name=name, **extra)
 
 
-def complete(document, **content):
+def _account(username, first_name, **row):
+    account = get_user_model().objects.filter(username=username).first()
+    if account is None:
+        account = user(username, first_name=first_name)
+        member(account, Member.VIEWER, **row)
+    return account
+
+
+def reviewer(username="qt-soat"):
+    """A member who can be chosen as "Kiểm soát"."""
+    return _account(username, "Soát Xét")
+
+
+def director(username="qt-giamdoc"):
+    """A member marked "Được phê duyệt tài liệu"."""
+    return _account(username, "Giám Đốc", can_approve=True)
+
+
+def sign(document, *, reviewers=None, approver=None):
+    """Choose who reviews and approves the open edition (the author stays)."""
+    edition = document.editions.get(status__in=Edition.OPEN)
+    edition.signers.exclude(role=Signer.AUTHOR).delete()
+    if reviewers is None:
+        reviewers = [reviewer()] if document.doc_type == "SOP" else []
+    for position, account in enumerate(reviewers):
+        name, title = services.person(account)
+        Signer.objects.create(
+            edition=edition,
+            role=Signer.REVIEWER,
+            user=account,
+            name=name,
+            title=title,
+            position=position,
+        )
+    account = approver or director()
+    name, title = services.person(account)
+    Signer.objects.create(
+        edition=edition, role=Signer.APPROVER, user=account, name=name, title=title
+    )
+    return edition
+
+
+def complete(document, *, signers=True, **content):
     """Fill the open edition with everything the template requires."""
     edition = document.editions.get(status__in=Edition.OPEN)
     data = dict(edition.content)
-    data["author"] = {"name": "Người Soạn", "title": "Chuyên viên"}
-    data["approver"] = {"name": "Người Duyệt", "title": "Giám đốc"}
     if document.doc_type == "SOP":
         data.update(
             {
                 "purpose": "Mục đích thử",
                 "scope": "Phạm vi thử",
-                "audience": "- Phòng thử",
+                "audience": {"names": ["Kiểm soát nội bộ"], "all": False, "note": ""},
                 "steps": [
                     {
                         "name": "Lập phiếu",
-                        "owner": "Nhân viên",
+                        "owner": ["Nhân viên"],
                         "time": "Trong ngày",
                         "description": "Lập phiếu đề nghị",
-                        "forms": "BM01",
+                        "forms": ["BM01"],
                         "tools": "Phần mềm",
-                        "receiver": "Trưởng phòng",
+                        "receiver": ["Trưởng phòng"],
                     }
                 ],
                 "forms": [
-                    {"no": 1, "name": "Phiếu đề nghị", "storage": "File mềm", "unit": "KSNB"}
+                    {"no": 1, "name": "Phiếu đề nghị", "storage": "File mềm", "unit": "Kiểm soát nội bộ"}
                 ],
-                "distribution": {
-                    "master": "KSNB",
-                    "online": "Tất cả",
-                    "photo": "Kho",
-                    "training": "Kho",
-                },
             }
         )
     else:
@@ -69,7 +103,21 @@ def complete(document, **content):
     data.update(content)
     edition.content = data
     edition.save()
+    if signers:
+        sign(document)
     return edition
+
+
+def pass_review(document, author):
+    """Send for review, every reviewer accepts, the approver approves."""
+    services.submit(document.pk, author)
+    edition = document.editions.get(status__in=Edition.OPEN)
+    for row in edition.signers.filter(role=Signer.REVIEWER).select_related("user"):
+        services.review(document.pk, row.user, accept=True)
+    approver = edition.signers.get(role=Signer.APPROVER).user
+    services.approve(document.pk, approver, accept=True)
+    document.refresh_from_db()
+    return document
 
 
 def issued(account, dept, doc_type="SOP", title="Quy trình thử"):
@@ -77,8 +125,7 @@ def issued(account, dept, doc_type="SOP", title="Quy trình thử"):
         account, doc_type=doc_type, department_id=dept.pk, title=title
     )
     complete(document)
-    services.submit(document.pk, account)
-    services.assign_code(document.pk, account)
+    pass_review(document, account)
     services.issue(document.pk, account, issue_date=ISSUE, effective_date=EFFECTIVE)
     document.refresh_from_db()
     return document

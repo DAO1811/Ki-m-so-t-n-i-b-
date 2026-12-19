@@ -1,82 +1,126 @@
 /* Print layouts of the Quy trình module.
-   SOP: biểu mẫu HD-RISKC-001-BM01, A4 ngang. QĐ / HD: A4 dọc như QĐ-RISKC-001. */
-:root { --pt-line: #000; --pt-head: #d9d9d9; --pt-soft: #f2f2f2; }
+   SOP: biểu mẫu HD-RISKC-001-BM01, A4 ngang. Column widths, row heights, font
+   sizes, cell padding and page breaks are taken from the Word file itself
+   (twips / 56.7 = mm): cells pad 0.44 mm top/bottom and 1.59 mm left/right,
+   borders 0.5 pt, Times New Roman 11 pt, tables 9 pt.
+   QĐ / HD: A4 dọc as the signed QĐ-RISKC-001.
+   @page (size, margins, footer) is set in each print template. */
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #e9eaee; color: #000; }
-body { font-family: "Times New Roman", Times, "Liberation Serif", "DejaVu Serif", serif; font-size: 11pt; line-height: 1.3; }
-.pt-toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px; background: #1f2530; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+body { font-family: "Times New Roman", Times, "Liberation Serif", "Nimbus Roman", serif; font-size: 11pt; line-height: 1.2; }
+.pt-toolbar { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 16px; background: #1f2530; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13.5px; line-height: 1.4; }
 .pt-toolbar a, .pt-toolbar button { font: inherit; border-radius: 8px; padding: 7px 14px; border: 1px solid #5b6576; background: #2c3442; color: #fff; text-decoration: none; cursor: pointer; }
 .pt-toolbar button.primary { background: #e3c47d; border-color: #e3c47d; color: #332710; font-weight: 700; }
-.pt-toolbar .warn { color: #ffd38a; }
+.pt-toolbar .warn { color: #ffd38a; font-weight: 600; }
+.pt-toolbar .ok { color: #9be3b4; font-weight: 600; }
 .pt-toolbar .grow { flex: 1; }
-.pt-sheet { background: #fff; margin: 16px auto; padding: 8mm 12.7mm 14mm; box-shadow: 0 2px 10px #0003; }
-.pt-sop .pt-sheet { width: 297mm; min-height: 210mm; }
-.pt-text .pt-sheet { width: 210mm; min-height: 297mm; padding: 8mm 18mm 16mm 22mm; }
+.pt-sheet { position: relative; background: #fff; margin: 16px auto; box-shadow: 0 2px 10px #0003; }
+/* On screen the sheet shows the page margins of the print. */
+.pt-sop .pt-sheet { width: 297mm; min-height: 210mm; padding: 6.4mm 12.7mm 12.3mm 12.7mm; }
+.pt-text .pt-sheet { width: 210mm; min-height: 297mm; padding: 10mm 18mm 14mm 22mm; }
 .pt-frame { width: 100%; border-collapse: collapse; }
-.pt-frame > thead > tr > td, .pt-frame > tbody > tr > td { padding: 0; border: 0; }
-table { border-collapse: collapse; width: 100%; }
-.pt-grid-table th, .pt-grid-table td { border: 1px solid var(--pt-line); padding: 3px 6px; vertical-align: top; text-align: left; }
-.pt-grid-table th { background: var(--pt-head); font-weight: 700; text-align: center; vertical-align: middle; }
-.pt-grid-table td.c { text-align: center; }
-.pt-grid-table .i, .pt-i { font-style: italic; }
-p { margin: 0 0 3pt; }
-ul { margin: 0 0 3pt; padding-left: 16pt; }
-li { margin: 0; }
-.pt-h { font-weight: 700; text-transform: uppercase; margin: 8pt 0 3pt; font-size: 11pt; }
-.pt-h2 { font-weight: 700; margin: 6pt 0 3pt; }
-.pt-break { break-before: page; page-break-before: always; }
-.pt-h, .pt-h2, .pt-num { break-after: avoid; page-break-after: avoid; }
-tr, .pt-avoid { break-inside: avoid; page-break-inside: avoid; }
-thead { display: table-header-group; }
+.pt-frame > thead > tr > td, .pt-frame > tbody > tr > td { padding: 0; border: 0; vertical-align: top; }
+.pt-frame > thead { display: table-header-group; }
+table { border-collapse: collapse; }
+p { margin: 0; }
+.pt-break, .bm-break { break-before: page; page-break-before: always; }
 .pt-watermark { position: fixed; top: 42%; left: 0; right: 0; text-align: center; font-size: 64pt; font-weight: 700; color: #0000001a; transform: rotate(-24deg); pointer-events: none; z-index: 0; font-family: Arial, sans-serif; letter-spacing: 4pt; }
-.pt-blank { color: #666; }
 
-/* SOP header (every page), as in BM01 */
-.pt-head { display: grid; grid-template-columns: 52mm 1fr 52mm; border: 1px solid var(--pt-line); margin-bottom: 4mm; }
-.pt-head > div { display: flex; align-items: center; padding: 1.5mm 3mm; }
-.pt-head .logo { border-right: 1px solid var(--pt-line); justify-content: center; }
-.pt-head .logo img { height: 12mm; width: auto; }
-.pt-head .title { justify-content: center; text-align: center; font-size: 17pt; font-weight: 700; font-style: italic; text-transform: uppercase; padding: 1.5mm 4mm; }
-.pt-head .meta { border-left: 1px solid var(--pt-line); display: block; font-size: 9.5pt; line-height: 1.35; }
-.pt-sign th { background: #fff; }
-.pt-sign td { height: 9.5mm; vertical-align: middle; }
-.pt-sign td.role { width: 20%; }
-.pt-sign .rowspan { vertical-align: middle; }
-.pt-side { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
-.pt-side > table + table td, .pt-side > table + table th { border-left: 0; }
-.pt-box-title { background: var(--pt-head); font-weight: 700; text-transform: uppercase; text-align: left !important; }
-.pt-steps th { font-size: 10pt; }
-.pt-steps td { font-size: 10pt; }
-.pt-step-box { border: 1px solid var(--pt-line); padding: 2mm; text-align: center; font-weight: 700; }
-.pt-step-arrow { text-align: center; font-size: 9pt; line-height: 1; margin-top: 1mm; }
-.pt-flowchart img { max-width: 100%; max-height: 170mm; display: block; margin: 2mm auto; }
+/* ------------------------------------------------ SOP: biểu mẫu BM01 */
+.bm-head { width: 100%; table-layout: fixed; }
+.bm-head td { border: 0.5pt solid #000; padding: 0.44mm 1.59mm; vertical-align: middle; height: 12.3mm; }
+.bm-head td.logo { padding: 0.44mm 0.2mm; }
+.bm-head td.logo img { display: block; width: 50.6mm; height: 17.6mm; margin: 0 auto; }
+.bm-head td.title { text-align: center; font-size: 22pt; font-weight: 700; font-style: italic; line-height: 1.1; overflow-wrap: anywhere; }
+.bm-head td.meta { font-size: 10pt; line-height: 1.26; }
+.bm-gap { height: 4.5mm; }
+.bm-table { width: 100%; table-layout: fixed; }
+.bm-table th, .bm-table td { border: 0.5pt solid #000; padding: 0.44mm 1.59mm; vertical-align: middle; text-align: left; font-weight: 400; overflow-wrap: anywhere; }
+.bm-table th { font-weight: 700; text-align: center; }
+.bm-table thead { display: table-header-group; }
+.bm-table tr { break-inside: avoid; page-break-inside: avoid; }
+.bm-table td > div + div { margin-top: 1pt; }
+.bm-table .c { text-align: center; }
+.bm-table .j { text-align: justify; }
+.bm-fill th, tr.bm-fill > th { background: #f2f2f2; }
+.bm-left th, tr.bm-left > th { text-align: left; }
+.bm-9 th, .bm-9 td, tr.bm-9 > th { font-size: 9pt; }
+.bm-10 { font-size: 10pt; }
+.bm-row-58 > td, .bm-row-58 > th { height: 5.8mm; }
+.bm-row-74 > td { height: 7.4mm; }
+.bm-sign tr > td { height: 12.3mm; }
+.bm-sign .bm-sign-head > th { height: 8.8mm; background: #fff; }
+.bm-sign td.role { text-align: left; }
+.bm-master { font-size: 8pt; font-style: italic; }
+.bm-h { font-size: 11pt; font-weight: 700; margin: 3pt 0; break-after: avoid; page-break-after: avoid; }
+.bm-num { margin: 3pt 0 1pt; }
+.bm-h3 { font-size: 11pt; font-weight: 700; margin: 8pt 0 2pt; break-after: avoid; page-break-after: avoid; }
+.bm-h4 { font-size: 11pt; font-weight: 700; margin: 3pt 0 2pt; break-after: avoid; page-break-after: avoid; }
+.bm-dash { margin: 1pt 0 2pt 4.6mm; padding-left: 5mm; text-indent: -5mm; }
+.bm-dash::before { content: "-"; display: inline-block; width: 5mm; text-indent: 0; }
+/* Blank paragraphs of the template between a table and what follows
+   (11pt, spacing after 3pt; 4.x: 0.5 line, 8pt before, 2pt after). */
+.bm-space { height: 15.5pt; }
+.bm-space-4 { height: 16pt; }
+.bm-avoid { break-inside: avoid; page-break-inside: avoid; }
+.bm-text p { margin: 0 0 2pt; }
+.bm-text p:last-child, .bm-text ul:last-child { margin-bottom: 0; }
+.bm-text ul { list-style: none; margin: 0 0 2pt; padding: 0; }
+.bm-text li { padding-left: 2.6mm; text-indent: -2.6mm; margin: 0 0 1pt; }
+.bm-text li::before { content: "- "; }
+.bm-step { border: 0.5pt solid #000; padding: 0.4mm 1mm; text-align: center; }
+.bm-arrow { text-align: center; line-height: 1; margin-top: 0.6mm; }
+.bm-nowrap { white-space: nowrap; }
+.bm-note-title { margin: 21pt 0 1pt; }
+.bm-flow-title { margin: 0 0 3pt; }
+.bm-flowchart img { max-width: 100%; max-height: 150mm; display: block; margin: 2mm auto; }
 
-/* QĐ / HD header (every page), as in QĐ-RISKC-001 */
-.pt-thead { display: grid; grid-template-columns: 34mm 1fr 34mm; align-items: center; margin-bottom: 6mm; }
-.pt-thead img { width: 30mm; height: auto; }
-.pt-thead .title { text-align: center; }
-.pt-thead .title strong { display: block; font-size: 15pt; text-transform: uppercase; }
-.pt-thead .title span { font-style: italic; font-size: 10pt; }
-.pt-num { font-weight: 700; font-size: 12pt; margin: 8pt 0 5pt; }
-.pt-control td:first-child { font-weight: 700; width: 38%; }
-.pt-control td, .pt-control th { padding: 4px 8px; }
-.pt-signers td { height: 24mm; vertical-align: middle; text-align: center; }
-.pt-signers td:first-child { font-weight: 700; text-align: left; }
-.pt-body { font-size: 12pt; line-height: 1.4; }
-.pt-body p { margin: 0 0 4pt; text-align: justify; }
-.pt-text-table th, .pt-text-table td { border: 1px solid var(--pt-line); padding: 3px 6px; vertical-align: top; }
-.pt-text-table thead th { background: var(--pt-head); font-weight: 700; text-align: center; }
-.pt-text-table tbody tr:nth-child(even) td { background: var(--pt-soft); }
-.pt-text-table { margin: 3pt 0 6pt; }
-.pt-footer-preview { display: none; }
+/* markup tables inside cells / text (| a | b |) */
+.pt-text-table { width: 100%; margin: 2pt 0 4pt; }
+.pt-text-table th, .pt-text-table td { border: 0.5pt solid #000; padding: 0.44mm 1.59mm; vertical-align: top; text-align: left; }
+.pt-text-table thead th { background: #f2f2f2; font-weight: 700; text-align: center; }
 
-/* @page rules (size, margins, footer text) are set in each print template. */
+/* ------------------------------------------------ QĐ / HD: QĐ-RISKC-001 */
+.pt-text { font-size: 12pt; line-height: 1.3; }
+.qd-head { display: grid; grid-template-columns: 34mm 1fr 34mm; align-items: center; margin-bottom: 6mm; }
+.qd-head img { width: 30mm; height: auto; display: block; }
+.qd-head .title { text-align: center; }
+.qd-head .title strong { display: block; font-size: 15pt; }
+.qd-head .title span { display: block; font-style: italic; font-size: 10pt; margin-top: 1mm; }
+.qd-num { font-weight: 700; font-size: 12.5pt; margin: 8pt 0 5pt; break-after: avoid; page-break-after: avoid; }
+.qd-table { width: 100%; table-layout: fixed; font-size: 11pt; }
+.qd-table th, .qd-table td { border: 0.5pt solid #000; padding: 1.4mm 2.5mm; vertical-align: middle; text-align: left; }
+.qd-table thead th { background: #bfbfbf; font-weight: 700; text-align: center; font-size: 10pt; }
+.qd-table .c { text-align: center; }
+.qd-control tbody td:first-child { font-weight: 700; }
+.qd-control tbody tr:nth-child(even) td { background: #d9d9d9; }
+.qd-signers tbody td { height: 25mm; text-align: center; }
+.qd-signers tbody td:first-child { font-weight: 700; text-align: left; }
+.qd-table tr { break-inside: avoid; page-break-inside: avoid; }
+.qd-body { font-size: 12pt; line-height: 1.4; }
+.qd-body p { margin: 0 0 4pt; text-align: justify; }
+.qd-body ul { margin: 0 0 4pt; padding-left: 16pt; }
+/* Tables inside a QĐ / HD read like the signed QĐ-RISKC-001: shaded
+   header, banded rows, no column lines. */
+.qd-body .pt-text-table { border-top: 0.5pt solid #7f7f7f; border-bottom: 0.5pt solid #7f7f7f; }
+.qd-body .pt-text-table th, .qd-body .pt-text-table td { border: 0; padding: 1.2mm 2mm; vertical-align: middle; }
+.qd-body .pt-text-table thead th { background: #bfbfbf; }
+.qd-body .pt-text-table tbody tr:nth-child(even) td { background: #d9d9d9; }
+
 @media print {
   html, body { background: #fff; }
   .pt-toolbar { display: none !important; }
   .pt-sheet, .pt-sop .pt-sheet, .pt-text .pt-sheet { margin: 0; padding: 0; box-shadow: none; width: auto !important; min-height: 0 !important; }
-  .pt-grid-table th, .pt-head, .pt-box-title, .pt-text-table thead th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* The logo touches the top edge of its image: start the repeated page
+     header 0.5 mm into the page (the @page top margin is 0.5 mm smaller)
+     so Chrome cannot paint its first pixel row at the foot of the page
+     before. */
+  .pt-text .pt-frame > thead > tr > td { padding-top: 0.5mm; }
+  .bm-fill th, .bm-table th, .pt-text-table thead th, .pt-text-table td, .qd-table thead th, .qd-control td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
-@media screen and (max-width: 900px) {
-  .pt-sheet { width: auto !important; margin: 8px; overflow-x: auto; }
+@media screen and (max-width: 1000px) {
+  .pt-sheet { margin: 8px; }
+  .pt-sop .pt-sheet, .pt-text .pt-sheet { width: auto; min-width: 0; overflow-x: auto; }
+  .pt-sop .pt-frame { min-width: 271.6mm; }
+  .pt-text .pt-frame { min-width: 170mm; }
 }

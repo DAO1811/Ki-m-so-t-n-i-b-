@@ -335,7 +335,7 @@ ARTICLES = (
             "kho huy",
             "quy trinh email",
         ),
-        "Tôi chưa có căn cứ trong phiên bản hiện tại để hướng dẫn nghiệp vụ này như một chức năng hoàn chỉnh. Nhân sự đang là phân hệ chuẩn bị. Phân hệ Quy trình chỉ quản lý văn bản SOP/QĐ/HD theo phòng ban (soạn theo mẫu, cấp mã, in trình ký, ban hành), không chạy luồng phê duyệt nghiệp vụ; các quy trình xuất hủy/email riêng chưa được xác nhận là đã triển khai. Không dùng xuất kho thông thường để giả lập một quy trình phê duyệt chưa có. Bạn có thể hỏi rõ thao tác hiện tại hoặc gửi yêu cầu để Admin xác nhận phạm vi.",
+        "Tôi chưa có căn cứ trong phiên bản hiện tại để hướng dẫn nghiệp vụ này như một chức năng hoàn chỉnh. Nhân sự đang là phân hệ chuẩn bị. Phân hệ Quy trình chỉ quản lý văn bản SOP/QĐ/HD theo phòng ban (soạn theo mẫu, Kiểm soát rồi Phê duyệt văn bản mới cấp mã, in trình ký, ban hành), không chạy luồng phê duyệt nghiệp vụ; các quy trình xuất hủy/email riêng chưa được xác nhận là đã triển khai. Không dùng xuất kho thông thường để giả lập một quy trình phê duyệt chưa có. Bạn có thể hỏi rõ thao tác hiện tại hoặc gửi yêu cầu để Admin xác nhận phạm vi.",
         ("people/views.py", "workflows/views.py", "inventory/urls.py"),
     ),
 )

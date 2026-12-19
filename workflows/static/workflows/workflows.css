@@ -2,6 +2,11 @@
 .pt-badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; background: var(--silver-soft, #eef0f4); color: var(--silver, #697586); }
 .pt-badge.st-draft { background: #fff4e0; color: #9a5b00; }
 .pt-badge.st-review { background: #e8f0fe; color: #1f4fb4; }
+.pt-badge.st-approval { background: #f3e8fd; color: #6b2fb3; }
+.pt-badge.st-approved { background: #e3f6f3; color: #0f6b5c; }
+.pt-badge.dc-pending { background: #fff4e0; color: #9a5b00; }
+.pt-badge.dc-accepted { background: #e6f6ec; color: #1f7a45; }
+.pt-badge.dc-returned { background: #fde8ea; color: #b42335; }
 .pt-badge.st-active, .pt-badge.st-issued { background: #e6f6ec; color: #1f7a45; }
 .pt-badge.st-upcoming { background: #f3e8fd; color: #6b2fb3; }
 .pt-badge.st-retired { background: #eef0f4; color: #4b5565; }
@@ -38,6 +43,9 @@
 .pt-inline-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted, #697383); }
 .pt-inline-form .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .pt-panel-title { font-size: 15px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+/* In a form panel (Thêm thành viên, Thêm phòng ban) the children carry the
+   padding: line the title up with the text and fields below it. */
+.form-panel > .pt-panel-title { padding: 19px 22px 0; }
 .pt-pad, .pt-editor > .panel { padding: 18px 20px; }
 .pt-pad > .table-scroll { margin: 0 -20px; }
 .pt-details summary { cursor: pointer; font-weight: 600; color: var(--accent-ink, #795715); }
@@ -52,7 +60,7 @@
 .pt-editor input[type="text"], .pt-editor textarea { width: 100%; box-sizing: border-box; font: inherit; color: var(--ink, #242a35); }
 .pt-editor textarea { min-height: 76px; resize: vertical; line-height: 1.5; }
 .pt-editor textarea.tall { min-height: 220px; }
-.pt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.pt-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
 .pt-four { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .pt-rows { width: 100%; border-collapse: collapse; }
 .pt-rows th { text-align: left; font-size: 12px; color: var(--muted, #697383); font-weight: 600; padding: 4px 6px; }
@@ -67,8 +75,18 @@
 .pt-step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .pt-step-no { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; border-radius: 999px; background: var(--accent-soft, #fbf4e4); color: var(--accent-ink, #795715); font-weight: 800; }
 .pt-step-head .grow { flex: 1; }
-.pt-step-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 12px; }
+/* A step: Trách nhiệm | Thời gian | Đơn vị tiếp nhận, then Mô tả, then
+   Biểu mẫu (two columns: form names are long) | Công cụ. Items never grow
+   past their column (a long chip wraps instead of covering the next field)
+   and keep their own height. */
+.pt-step-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; align-items: start; }
+.pt-step-grid > * { min-width: 0; }
 .pt-step-grid .wide { grid-column: 1 / -1; }
+.pt-step-grid .pt-forms-cell { grid-column: span 2; }
+@media (max-width: 760px) {
+  .pt-step-grid { grid-template-columns: minmax(0, 1fr); }
+  .pt-step-grid .pt-forms-cell { grid-column: auto; }
+}
 .pt-section { border: 1px solid var(--line, #dfe2e7); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
 .pt-sticky { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; margin-top: 4px; background: var(--surface, #fff); border: 1px solid var(--line, #dfe2e7); border-radius: 12px; box-shadow: 0 -2px 10px #0000000f; }
 .pt-sticky .grow { flex: 1; }
@@ -78,6 +96,68 @@
 .pt-guide h2 { font-size: 16px; margin: 18px 0 8px; }
 .pt-guide table { margin: 6px 0 12px; }
 .pt-guide li { margin: 3px 0; }
+/* Việc chờ bạn, list */
+.pt-tasks { margin-bottom: 16px; border-color: var(--accent-line, #d8c290); }
+.pt-task-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 20px; }
+.pt-task-group h3 { font-size: 13.5px; margin: 0 0 6px; display: flex; align-items: center; gap: 6px; }
+.pt-task-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pt-task-group li { font-size: 13.5px; line-height: 1.45; }
+.pt-count { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--silver-soft, #eef0f4); color: var(--ink, #242a35); font-size: 11.5px; font-weight: 700; text-align: center; }
+.tabs .pt-count { margin-left: 4px; }
+.pt-nowrap { white-space: nowrap; }
+/* Checkbox fields (Thành viên, Phòng ban): box and text on one line; the
+   departments of a member as chips, like the editor. */
+.form-panel label.check { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 12.5px; }
+.pt-multi > div { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.pt-multi > div > div > label { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 5px 12px; border: 1px solid var(--line, #dfe2e7); border-radius: 999px; font-size: 12.5px; background: var(--surface, #fff); cursor: pointer; }
+.pt-multi > div > div > label:has(input:checked) { border-color: var(--accent-line, #d8c290); background: var(--accent-soft, #fbf4e4); }
+/* "Xem" (with an icon) and "Chi tiết" (text only) side by side in a cell. */
+td.pt-nowrap > .button { vertical-align: middle; }
+.pt-list td { vertical-align: middle; }
+
+/* Decisions, signers, timeline (detail page) */
+.pt-decide { margin-bottom: 16px; border: 2px solid var(--accent-line, #d8c290); background: var(--accent-soft, #fbf4e4); }
+.dark .pt-decide { background: #2a2414; }
+.pt-signer-table td { vertical-align: top; }
+.pt-comment { display: block; margin-top: 4px; padding: 6px 8px; border-left: 3px solid var(--line, #dfe2e7); background: var(--surface-alt, #f6f7f8); font-size: 12.5px; white-space: normal; }
+.pt-timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line, #dfe2e7); display: grid; gap: 10px; }
+.pt-timeline li { position: relative; display: grid; gap: 2px; font-size: 13px; }
+.pt-timeline li::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 999px; background: var(--silver, #697586); }
+.pt-timeline li.ev-accepted::before, .pt-timeline li.ev-approved::before, .pt-timeline li.ev-issued::before { background: #1f7a45; }
+.pt-timeline li.ev-returned::before, .pt-timeline li.ev-cancelled::before { background: #b42335; }
+.pt-timeline li.ev-submitted::before { background: #1f4fb4; }
+.pt-timeline .when { color: var(--muted, #697383); font-size: 12px; }
+
+/* Editor: pickers (chosen, not typed) */
+.pt-warn-line { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #fff5e7; color: #7a4a0e; font-size: 13px; }
+.dark .pt-warn-line { background: #33270f; color: #f3cc8a; }
+.pt-subfield { margin-top: 12px; display: grid; gap: 6px; }
+.pt-label { font-size: 13px; color: var(--muted, #697383); }
+.pt-field { display: grid; gap: 4px; align-content: start; }
+.pt-note-field { margin-top: 6px; max-width: 560px; }
+.pt-depts { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.pt-editor .pt-check { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line, #dfe2e7); border-radius: 999px; font-size: 13px; color: var(--ink, #242a35); background: var(--surface, #fff); cursor: pointer; }
+.pt-editor .pt-check:has(input:checked) { border-color: var(--accent-line, #d8c290); background: var(--accent-soft, #fbf4e4); }
+.pt-editor .pt-check-all { font-weight: 700; }
+.pt-off { opacity: .45; }
+.pt-matrix { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pt-matrix th, .pt-matrix td { padding: 6px 8px; border-bottom: 1px solid var(--line, #dfe2e7); text-align: center; }
+.pt-matrix th:first-child, .pt-matrix td:first-child { text-align: left; }
+.pt-matrix input[type="checkbox"], .pt-matrix input[type="radio"] { width: 18px; height: 18px; cursor: pointer; }
+.pt-matrix .pt-matrix-all td { font-weight: 700; background: var(--surface-alt, #f6f7f8); }
+.pt-matrix .pt-matrix-note input { min-width: 140px; }
+.pt-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px; min-height: 40px; border: 1px solid var(--line, #dfe2e7); border-radius: 8px; background: var(--surface, #fff); }
+.pt-chips { display: contents; }
+.pt-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 9px; border-radius: 999px; background: var(--accent-soft, #fbf4e4); border: 1px solid var(--accent-line, #d8c290); color: var(--ink, #242a35); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.pt-chip-x { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 15px; line-height: 1; width: 22px; height: 22px; border-radius: 999px; }
+.pt-chip-x:hover { background: #0000000f; }
+.pt-chip-empty { font-size: 12.5px; color: var(--muted, #697383); padding: 0 4px; }
+.pt-editor .pt-pick-add { width: auto; min-width: 120px; max-width: 100%; flex: 0 1 auto; font-size: 13px; padding: 4px 8px; }
+.pt-editor .pt-pick-other { flex: 1 1 180px; width: auto; }
+.pt-signers select { width: 100%; }
+.pt-legacy { display: block; margin-top: 4px; font-size: 12px; color: #9a5b00; }
+.pt-editor input[readonly] { background: var(--surface-alt, #f6f7f8); }
+
 @media (max-width: 720px) {
   .pt-pad, .pt-editor > .panel { padding: 14px; }
   .pt-pad > .table-scroll { margin: 0 -14px; }

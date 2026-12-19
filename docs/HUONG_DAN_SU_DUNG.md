@@ -13,7 +13,7 @@ Phiên bản `v129` (03/12/2026). Địa chỉ: https://kiemsoatnoibolemon.onren
 | Trợ lý AI | Tra cứu nội bộ (không cần mạng ngoài) và Trò chuyện AI (Groq Free) tra số liệu theo đúng quyền người hỏi; chỉ đọc |
 | Cho thuê đồ | Danh mục đồ cho thuê, đơn thuê, cọc giữ đồ (có mã QR chuyển khoản online), giao/nhận đồ, tiền thế chân, phụ thu, sổ quỹ, báo cáo, in phiếu thuê |
 | Quản trị | Tài khoản & phân quyền theo chức năng và theo kho, mở khóa đăng nhập, đặt lại khuôn mặt, **nhật ký hoạt động** (ai làm gì, lúc nào), nhật ký quét khuôn mặt, nhật ký tra cứu AI |
-| Quy trình & tài liệu | Quy trình (SOP), quy định (QĐ), hướng dẫn (HD) theo phòng ban: soạn theo biểu mẫu HD-RISKC-001-BM01, cấp mã theo QĐ-RISKC-001, in trình ký, ban hành, sửa đổi, thu hồi, hạn soát xét 2 năm |
+| Quy trình & tài liệu | Quy trình (SOP), quy định (QĐ), hướng dẫn (HD) theo phòng ban: soạn theo biểu mẫu HD-RISKC-001-BM01, Kiểm soát → Phê duyệt rồi mới cấp mã theo QĐ-RISKC-001, in ký, ban hành, sửa đổi, thu hồi, hạn soát xét 2 năm |
 | Nhân sự | Đang chờ mô tả nghiệp vụ; chỉ Admin thấy |
 
 Nguyên tắc chung: mọi số liệu kho chỉ thay đổi khi phiếu được **người có quyền duyệt**; không cho phép âm tồn; mỗi người chỉ thấy kho và chức năng được cấp.
@@ -111,14 +111,18 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 
 ## 6c. Quy trình & tài liệu (menu **Quy trình**)
 
-**Chuẩn bị (Admin, làm một lần):** **Phòng ban** → thêm mã và tên từng phòng ban (mã viết hoa, ví dụ RISKC); nếu trên giấy đã dùng đến số nào thì ghi ở "đã dùng đến số" để mã mới không trùng. **Thành viên** → thêm người với vai trò **Xem tài liệu**, **Soạn thảo** (chọn phòng ban) hoặc **Quản lý tài liệu**. Người chưa được thêm không thấy menu.
+**Chuẩn bị (Admin, làm một lần):** **Phòng ban** → thêm mã và tên từng phòng ban (mã viết hoa, ví dụ RISKC); nếu trên giấy đã dùng đến số nào thì ghi ở "đã dùng đến số" để mã mới không trùng. **Thành viên** → thêm người với vai trò **Xem tài liệu**, **Soạn thảo** (chọn phòng ban) hoặc **Quản lý tài liệu**; đánh dấu **Được phê duyệt tài liệu** cho Giám đốc (người ký ô Phê duyệt). Người chưa được thêm không thấy menu.
 
 **Mỗi tài liệu:**
-1. Người soạn: **Soạn tài liệu mới** → loại (Quy trình/Quy định/Hướng dẫn), phòng ban, tên → điền theo mẫu → **Lưu nháp**. Mục không áp dụng ghi N/A.
-2. Trang tài liệu liệt kê mục còn thiếu theo HD-RISKC-001; sửa hết lỗi đỏ rồi **Gửi trình ký**.
-3. Người quản lý tài liệu: **Cấp mã** (số tự động, không trùng, không dùng lại) → **In bản trình ký** → In / Lưu PDF → lấy chữ ký Soạn thảo, Soát xét, Phê duyệt.
-4. **Ban hành**: nhập ngày ban hành, ngày hiệu lực ghi trên bản ký, tải bản scan PDF. Hạn soát xét tự tính 2 năm.
-5. Sửa nội dung: **Soạn lần ban hành mới** (giữ mã, tăng lần ban hành). Không dùng nữa: **Thu hồi**.
+1. Người soạn: **Soạn tài liệu mới** → loại (Quy trình/Quy định/Hướng dẫn), phòng ban, tên → điền theo mẫu → **Lưu nháp**. Người ký (Soạn thảo, Kiểm soát, Phê duyệt), phòng ban, người thực hiện, biểu mẫu… **chọn trong danh sách**; mục không áp dụng chọn hoặc ghi N/A. Chưa có mã cho tới khi Phê duyệt.
+2. Trang tài liệu liệt kê mục còn thiếu theo HD-RISKC-001; sửa hết lỗi đỏ rồi **Gửi trình duyệt**.
+3. Người **Kiểm soát** (thấy ở mục "Việc chờ bạn"): mở bản in → **Đồng ý** hoặc **Yêu cầu sửa** (ghi ý kiến). Yêu cầu sửa trả bản về người soạn; sửa xong gửi lại, mọi người Kiểm soát cho ý kiến lại.
+4. Khi mọi người Kiểm soát đồng ý, **Giám đốc** bấm **Phê duyệt và cấp mã** (hoặc **Trả về để sửa**). Trước lúc này người soạn có thể **Rút về để sửa** bất cứ lúc nào.
+5. Người quản lý tài liệu: **In bản đã duyệt để ký** → In / Lưu PDF → lấy chữ ký. Phát hiện sai khi in: **Trả về dự thảo** (giữ mã, duyệt lại).
+6. **Ban hành**: nhập ngày ban hành, ngày hiệu lực ghi trên bản ký, tải bản scan PDF. Hạn soát xét tự tính 2 năm.
+7. Sửa nội dung: **Soạn lần ban hành mới** (giữ mã, tăng lần ban hành, duyệt lại). Không dùng nữa: **Thu hồi**.
+
+Xem tài liệu đã có: danh sách **Tài liệu theo phòng ban** → nút **Xem** (mở bản in hoặc bản đã ký) hoặc **Chi tiết** (thông tin, lịch sử trình duyệt, tệp).
 
 Khi in: chọn khổ A4 (quy trình in ngang, quy định/hướng dẫn in dọc) và bỏ chọn "Đầu trang và chân trang" của trình duyệt. Tài liệu giấy đã ban hành trước đây: **Đăng ký tài liệu đã có**. Chi tiết: [PROCESS_DOCUMENTS.md](PROCESS_DOCUMENTS.md).
 

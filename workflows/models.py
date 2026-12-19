@@ -4,6 +4,11 @@ Own tables only (workflows_*). Codes follow QĐ-RISKC-001 "Quy định đặt m�
 liệu": [Loại]-[Mã phòng ban]-[STT]; forms are [Mã gốc]-BM[XX]. A code, once
 given, is never reused: documents that carry a code are never deleted.
 
+Flow of an edition (owner decision 19/12/2026): Dự thảo -> Kiểm soát (every
+assigned reviewer accepts) -> Phê duyệt (the assigned approver) -> the code is
+given -> print, sign -> Ban hành. A reviewer or the approver can send it back,
+and the author can take it back to edit, at any time before approval.
+
 Access uses the module's own roles (workflows_member), so the models create no
 Django permissions (default_permissions = ()): names such as add_document
 would otherwise duplicate the warehouse permissions.
@@ -62,6 +67,8 @@ class Member(models.Model):
         related_name="process_member",
     )
     role = models.CharField("Vai trò", max_length=10, choices=ROLES, default=VIEWER)
+    # Director / approver: may be chosen as "Phê duyệt" (only an Admin sets it).
+    can_approve = models.BooleanField("Được phê duyệt tài liệu", default=False)
     departments = models.ManyToManyField(
         Department, blank=True, related_name="members", verbose_name="Thuộc phòng ban"
     )
@@ -92,7 +99,7 @@ class Document(models.Model):
     CANCELLED = "cancelled"
     STATES = [
         (DRAFT, "Dự thảo"),
-        (REVIEW, "Chờ trình ký"),
+        (REVIEW, "Đang trình duyệt"),
         (ACTIVE, "Đã ban hành"),
         (RETIRED, "Hết hiệu lực"),
         (CANCELLED, "Đã hủy"),
@@ -167,15 +174,22 @@ class Edition(models.Model):
 
     DRAFT = "draft"
     REVIEW = "review"
+    APPROVAL = "approval"
+    APPROVED = "approved"
     ISSUED = "issued"
     CANCELLED = "cancelled"
     STATUSES = [
         (DRAFT, "Dự thảo"),
-        (REVIEW, "Chờ trình ký"),
+        (REVIEW, "Đang kiểm soát"),
+        (APPROVAL, "Chờ phê duyệt"),
+        (APPROVED, "Đã phê duyệt"),
         (ISSUED, "Đã ban hành"),
         (CANCELLED, "Đã hủy"),
     ]
-    OPEN = (DRAFT, REVIEW)
+    # Not issued and not cancelled: at most one per document.
+    OPEN = (DRAFT, REVIEW, APPROVAL, APPROVED)
+    # Waiting for a reviewer or the approver; content is locked.
+    IN_FLOW = (REVIEW, APPROVAL)
     document = models.ForeignKey(
         Document, on_delete=models.CASCADE, related_name="editions"
     )
@@ -193,6 +207,8 @@ class Edition(models.Model):
     change_summary = models.TextField("Nội dung sửa đổi chính", blank=True)
     return_note = models.TextField(blank=True)
     cancel_reason = models.TextField(blank=True)
+    # "Lần trình": +1 at each submission; decisions of earlier rounds are reset.
+    round = models.PositiveSmallIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
@@ -213,6 +229,14 @@ class Edition(models.Model):
         related_name="+",
     )
     submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
     issued_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
@@ -233,7 +257,7 @@ class Edition(models.Model):
             ),
             models.UniqueConstraint(
                 fields=["document"],
-                condition=Q(status__in=["draft", "review"]),
+                condition=Q(status__in=["draft", "review", "approval", "approved"]),
                 name="workflows_edition_one_open",
             ),
         ]
@@ -246,6 +270,10 @@ class Edition(models.Model):
     @property
     def is_open(self):
         return self.status in self.OPEN
+
+    @property
+    def in_flow(self):
+        return self.status in self.IN_FLOW
 
     @property
     def label(self):
@@ -293,3 +321,107 @@ class Attachment(models.Model):
 
     def __str__(self):
         return self.filename
+
+
+class Signer(models.Model):
+    """A person on the edition's signature table (Soạn thảo / Kiểm soát /
+    Phê duyệt), chosen from the software's accounts.
+
+    name and title are a copy taken from the account (title: the job title set
+    by Admin) so a printed or issued edition keeps what was approved. user is
+    empty only for names typed before v135-thu2 (kept for history).
+    """
+
+    AUTHOR = "author"
+    REVIEWER = "reviewer"
+    APPROVER = "approver"
+    ROLES = [
+        (AUTHOR, "Soạn thảo"),
+        (REVIEWER, "Kiểm soát"),
+        (APPROVER, "Phê duyệt"),
+    ]
+    RANK = {AUTHOR: 1, REVIEWER: 2, APPROVER: 3}
+    MAX = {AUTHOR: 2, REVIEWER: 8, APPROVER: 1}  # rows of biểu mẫu BM01
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    RETURNED = "returned"
+    DECISIONS = [
+        (PENDING, "Chờ ý kiến"),
+        (ACCEPTED, "Đồng ý"),
+        (RETURNED, "Yêu cầu sửa"),
+    ]
+    edition = models.ForeignKey(
+        Edition, on_delete=models.CASCADE, related_name="signers"
+    )
+    role = models.CharField(max_length=10, choices=ROLES)
+    rank = models.PositiveSmallIntegerField(default=0)
+    position = models.PositiveSmallIntegerField(default=0)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="+",
+    )
+    name = models.CharField("Họ tên", max_length=120)
+    title = models.CharField("Chức vụ", max_length=120, blank=True)
+    decision = models.CharField(max_length=10, choices=DECISIONS, default=PENDING)
+    decided_at = models.DateTimeField(null=True, blank=True)
+    comment = models.TextField(blank=True)
+
+    class Meta:
+        default_permissions = ()
+        ordering = ["edition", "rank", "position", "pk"]
+        indexes = [models.Index(fields=["user", "role", "decision"])]
+        verbose_name = "Người ký"
+        verbose_name_plural = "Người ký"
+
+    def __str__(self):
+        return f"{self.get_role_display()}: {self.name}"
+
+    def save(self, *args, **kwargs):
+        self.rank = self.RANK.get(self.role, 9)
+        super().save(*args, **kwargs)
+
+
+class EditionEvent(models.Model):
+    """What happened to an edition on its way to issue (shown as a timeline)."""
+
+    SUBMITTED = "submitted"
+    ACCEPTED = "accepted"
+    RETURNED = "returned"
+    WITHDRAWN = "withdrawn"
+    APPROVED = "approved"
+    REOPENED = "reopened"
+    ISSUED = "issued"
+    CANCELLED = "cancelled"
+    ACTIONS = [
+        (SUBMITTED, "Gửi trình duyệt"),
+        (ACCEPTED, "Đồng ý"),
+        (RETURNED, "Yêu cầu sửa"),
+        (WITHDRAWN, "Rút về để sửa"),
+        (APPROVED, "Phê duyệt"),
+        (REOPENED, "Trả về dự thảo"),
+        (ISSUED, "Ban hành"),
+        (CANCELLED, "Hủy"),
+    ]
+    edition = models.ForeignKey(
+        Edition, on_delete=models.CASCADE, related_name="events"
+    )
+    action = models.CharField(max_length=12, choices=ACTIONS)
+    role = models.CharField(max_length=10, blank=True)
+    round = models.PositiveSmallIntegerField(default=0)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        default_permissions = ()
+        ordering = ["created_at", "pk"]
+        verbose_name = "Lịch sử trình duyệt"
+        verbose_name_plural = "Lịch sử trình duyệt"
+
+    def __str__(self):
+        return f"{self.get_action_display()} · {self.created_at:%d/%m/%Y %H:%M}"

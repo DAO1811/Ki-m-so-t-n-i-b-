@@ -1,4 +1,5 @@
-"""Codes (QĐ-RISKC-001), editions and content rules (HD-RISKC-001)."""
+"""Codes (QĐ-RISKC-001), the Kiểm soát -> Phê duyệt flow and content rules
+(HD-RISKC-001)."""
 
 from datetime import date, timedelta
 
@@ -8,9 +9,9 @@ from django.test import TestCase
 from django.utils import timezone
 
 from workflows import access, services
-from workflows.content import checks, number_forms, parse
+from workflows.content import blocking, checks, number_forms, parse
 from workflows.markup import render
-from workflows.models import Document, Edition, Member
+from workflows.models import Document, Edition, EditionEvent, Member, Signer
 
 from .support import (
     EFFECTIVE,
@@ -18,61 +19,80 @@ from .support import (
     admin,
     complete,
     department,
+    director,
     issued,
     member,
+    pass_review,
+    reviewer,
+    sign,
     user,
 )
 
 
+def open_edition(document):
+    return document.editions.get(status__in=Edition.OPEN)
+
+
 class CodeTests(TestCase):
+    """The code is given when the approver approves, never before."""
+
     @classmethod
     def setUpTestData(cls):
         cls.admin = admin()
         cls.riskc = department()
         cls.kho = department("KHO", "Kho vận")
 
-    def draft(self, doc_type="SOP", dept=None, title="Tài liệu"):
-        return services.create_document(
+    def approved(self, doc_type="SOP", dept=None, title="Tài liệu"):
+        document = services.create_document(
             self.admin, doc_type=doc_type, department_id=(dept or self.riskc).pk, title=title
         )
+        complete(document)
+        return pass_review(document, self.admin)
 
     def test_codes_follow_type_department_and_continuous_number(self):
-        first = services.assign_code(self.draft().pk, self.admin)
-        second = services.assign_code(self.draft().pk, self.admin)
-        rule = services.assign_code(self.draft("QD").pk, self.admin)
-        guide = services.assign_code(self.draft("HD").pk, self.admin)
-        other = services.assign_code(self.draft(dept=self.kho).pk, self.admin)
+        codes = [
+            self.approved().code,
+            self.approved().code,
+            self.approved("QD").code,
+            self.approved("HD").code,
+            self.approved(dept=self.kho).code,
+        ]
         self.assertEqual(
-            [first.code, second.code, rule.code, guide.code, other.code],
+            codes,
             ["SOP-RISKC-001", "SOP-RISKC-002", "QĐ-RISKC-001", "HD-RISKC-001", "SOP-KHO-001"],
         )
 
     def test_numbers_used_on_paper_are_skipped(self):
         self.riskc.reserved_sop = 5
         self.riskc.save()
-        self.assertEqual(services.assign_code(self.draft().pk, self.admin).code, "SOP-RISKC-006")
+        services.register_existing(
+            self.admin, doc_type="SOP", department_id=self.riskc.pk, number=7,
+            title="Quy trình cũ", edition_number=2, issue_date=ISSUE, effective_date=EFFECTIVE,
+        )
+        self.assertEqual(self.approved().code, "SOP-RISKC-008")
+
+    def test_no_code_while_drafting_or_under_review(self):
+        document = services.create_document(
+            self.admin, doc_type="SOP", department_id=self.riskc.pk, title="Quy trình A"
+        )
+        complete(document)
+        services.submit(document.pk, self.admin)
+        document.refresh_from_db()
+        self.assertIsNone(document.code)
+        services.review(document.pk, reviewer(), accept=True)
+        document.refresh_from_db()
+        self.assertIsNone(document.code)
+        self.assertEqual(open_edition(document).status, Edition.APPROVAL)
+        services.approve(document.pk, director(), accept=True)
+        document.refresh_from_db()
+        self.assertEqual(document.code, "SOP-RISKC-001")
 
     def test_cancelled_document_keeps_its_code_and_number_is_never_reused(self):
-        document = self.draft()
-        services.assign_code(document.pk, self.admin)
+        document = self.approved()
         services.cancel(document.pk, self.admin, "Không dùng nữa")
         document.refresh_from_db()
         self.assertEqual((document.state, document.code), ("cancelled", "SOP-RISKC-001"))
-        self.assertEqual(services.assign_code(self.draft().pk, self.admin).code, "SOP-RISKC-002")
-        with self.assertRaises(ValidationError):
-            services.assign_code(document.pk, self.admin)
-
-    def test_manual_number_only_for_unused_numbers_without_gaps(self):
-        services.register_existing(
-            self.admin, doc_type="SOP", department_id=self.riskc.pk, number=3,
-            title="Quy trình cũ", edition_number=2, issue_date=ISSUE, effective_date=EFFECTIVE,
-        )
-        self.assertEqual(services.assign_code(self.draft().pk, self.admin, 1).code, "SOP-RISKC-001")
-        with self.assertRaisesMessage(ValidationError, "đã được dùng"):
-            services.assign_code(self.draft().pk, self.admin, 3)
-        with self.assertRaisesMessage(ValidationError, "liên tục"):
-            services.assign_code(self.draft().pk, self.admin, 9)
-        self.assertEqual(services.assign_code(self.draft().pk, self.admin).code, "SOP-RISKC-004")
+        self.assertEqual(self.approved().code, "SOP-RISKC-002")
 
     def test_registering_a_paper_document_twice_is_refused(self):
         values = dict(
@@ -84,9 +104,10 @@ class CodeTests(TestCase):
         self.assertFalse(document.current_edition.composed)
         with self.assertRaises(ValidationError):
             services.register_existing(self.admin, **values)
+        self.assertEqual(self.approved("QD").code, "QĐ-RISKC-002")
 
     def test_department_code_is_frozen_once_documents_have_codes(self):
-        services.assign_code(self.draft().pk, self.admin)
+        self.approved()
         with self.assertRaisesMessage(ValidationError, "không đổi mã phòng ban"):
             services.save_department(
                 self.admin, self.riskc, code="KSNB", name="KSNB", is_active=True, reserved={}
@@ -101,14 +122,29 @@ class CodeTests(TestCase):
             )
 
 
-class EditionFlowTests(TestCase):
+class ReviewFlowTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.admin = admin()
         cls.riskc = department()
         cls.kho = department("KHO", "Kho vận")
-        cls.author = user("qt-author")
+        cls.author = user("qt-author", first_name="Người Soạn")
         member(cls.author, Member.AUTHOR, cls.riskc)
+        cls.first = reviewer("qt-soat-1")
+        cls.second = reviewer("qt-soat-2")
+        cls.boss = director()
+
+    def draft(self, doc_type="SOP", reviewers=None):
+        document = services.create_document(
+            self.author, doc_type=doc_type, department_id=self.riskc.pk, title="Quy trình A"
+        )
+        complete(document, signers=False)
+        sign(
+            document,
+            reviewers=[self.first, self.second] if reviewers is None else reviewers,
+            approver=self.boss,
+        )
+        return document
 
     def test_submit_needs_required_sections_then_locks_content(self):
         document = services.create_document(
@@ -119,28 +155,209 @@ class EditionFlowTests(TestCase):
         complete(document)
         services.submit(document.pk, self.author)
         document.refresh_from_db()
-        self.assertEqual(document.state, "review")
+        edition = open_edition(document)
+        self.assertEqual((document.state, edition.status, edition.round), ("review", "review", 1))
         with self.assertRaisesMessage(ValidationError, "khóa nội dung"):
             services.save_draft(
                 document.pk, self.author, title="B", content={}, change_pages="", change_summary=""
             )
-        services.reopen(document.pk, self.author, "Sửa bước 2")
-        edition = document.editions.get()
-        self.assertEqual((edition.status, edition.return_note), ("draft", "Sửa bước 2"))
 
-    def test_only_managers_give_codes_and_issue(self):
+    def test_every_reviewer_must_accept_before_the_approver_decides(self):
+        document = self.draft()
+        services.submit(document.pk, self.author)
+        with self.assertRaisesMessage(ValidationError, "chưa qua bước Kiểm soát"):
+            services.approve(document.pk, self.boss, accept=True)
+        services.review(document.pk, self.first, accept=True)
+        self.assertEqual(open_edition(document).status, Edition.REVIEW)
+        with self.assertRaisesMessage(ValidationError, "đã cho ý kiến"):
+            services.review(document.pk, self.first, accept=True)
+        with self.assertRaises(PermissionDenied):  # not chosen as reviewer
+            services.review(document.pk, self.boss, accept=True)
+        services.review(document.pk, self.second, accept=True)
+        self.assertEqual(open_edition(document).status, Edition.APPROVAL)
+        with self.assertRaises(PermissionDenied):  # only the chosen approver
+            services.approve(document.pk, self.admin, accept=True)
+        edition = services.approve(document.pk, self.boss, accept=True, comment="Đồng ý ban hành")
+        self.assertEqual((edition.status, edition.approved_by), (Edition.APPROVED, self.boss))
+        self.assertEqual(
+            list(edition.events.values_list("action", flat=True)),
+            ["submitted", "accepted", "accepted", "approved"],
+        )
+
+    def test_a_reviewer_sends_it_back_then_the_author_edits_and_resubmits(self):
+        document = self.draft()
+        services.submit(document.pk, self.author)
+        services.review(document.pk, self.first, accept=True)
+        with self.assertRaisesMessage(ValidationError, "Ghi rõ nội dung cần sửa"):
+            services.review(document.pk, self.second, accept=False, comment=" ")
+        services.review(document.pk, self.second, accept=False, comment="Sửa bước 1")
+        document.refresh_from_db()
+        edition = open_edition(document)
+        self.assertEqual((document.state, edition.status), ("draft", "draft"))
+        self.assertIn("Sửa bước 1", edition.return_note)
+        self.assertIsNone(document.code)
+        with self.assertRaisesMessage(ValidationError, "không còn ở bước Kiểm soát"):
+            services.review(document.pk, self.first, accept=True)
+        services.save_draft(
+            document.pk, self.author, title="Quy trình A (sửa)", content=edition.content,
+            change_pages="", change_summary=edition.change_summary,
+        )
+        services.submit(document.pk, self.author)
+        edition = open_edition(document)
+        self.assertEqual(edition.round, 2)
+        self.assertEqual(
+            set(edition.signers.filter(role=Signer.REVIEWER).values_list("decision", flat=True)),
+            {Signer.PENDING},  # everyone decides again on the new round
+        )
+
+    def test_the_approver_can_send_it_back_and_no_code_is_given(self):
+        document = self.draft()
+        services.submit(document.pk, self.author)
+        services.review(document.pk, self.first, accept=True)
+        services.review(document.pk, self.second, accept=True)
+        services.approve(document.pk, self.boss, accept=False, comment="Bổ sung mục 6")
+        document.refresh_from_db()
+        self.assertIsNone(document.code)
+        self.assertEqual(open_edition(document).status, Edition.DRAFT)
+        self.assertIn("Bổ sung mục 6", open_edition(document).return_note)
+
+    def test_the_author_can_withdraw_until_approval(self):
+        document = self.draft()
+        services.submit(document.pk, self.author)
+        services.review(document.pk, self.first, accept=True)
+        services.withdraw(document.pk, self.author, "Sửa lỗi chính tả")
+        self.assertEqual(open_edition(document).status, Edition.DRAFT)
+        with self.assertRaisesMessage(ValidationError, "Chỉ rút về"):
+            services.withdraw(document.pk, self.author)
+        pass_review(document, self.author)
+        with self.assertRaisesMessage(ValidationError, "Chỉ rút về"):
+            services.withdraw(document.pk, self.author)
+        with self.assertRaises(PermissionDenied):
+            services.withdraw(document.pk, self.first)
+
+    def test_document_control_reopens_an_approved_edition_and_the_code_stays(self):
+        document = pass_review(self.draft(), self.author)
+        with self.assertRaises(PermissionDenied):
+            services.reopen(document.pk, self.author, "Sai")
+        with self.assertRaisesMessage(ValidationError, "lý do"):
+            services.reopen(document.pk, self.admin, " ")
+        services.reopen(document.pk, self.admin, "Sai ngày ở mục 7")
+        document.refresh_from_db()
+        edition = open_edition(document)
+        self.assertEqual((edition.status, document.code), ("draft", "SOP-RISKC-001"))
+        self.assertIsNone(edition.approved_by)
+        pass_review(document, self.author)
+        document.refresh_from_db()
+        self.assertEqual(document.code, "SOP-RISKC-001")  # not a second code
+
+    def test_a_text_document_without_reviewers_goes_straight_to_approval(self):
+        document = self.draft("QD", reviewers=[])
+        edition = services.submit(document.pk, self.author)
+        self.assertEqual(edition.status, Edition.APPROVAL)
+        services.approve(document.pk, self.boss, accept=True)
+        document.refresh_from_db()
+        self.assertEqual(document.code, "QĐ-RISKC-001")
+
+    def test_an_sop_needs_a_reviewer_and_roles_are_separate(self):
+        document = self.draft(reviewers=[])
+        with self.assertRaisesMessage(ValidationError, "ít nhất một người Kiểm soát"):
+            services.submit(document.pk, self.author)
+        sign(document, reviewers=[self.boss], approver=self.boss)
+        with self.assertRaisesMessage(ValidationError, "Người Phê duyệt không được đồng thời Kiểm soát"):
+            services.submit(document.pk, self.author)
+        sign(document, reviewers=[self.author], approver=self.boss)
+        with self.assertRaisesMessage(ValidationError, "Người Soạn thảo không được"):
+            services.submit(document.pk, self.author)
+
+    def test_only_approvers_can_be_chosen_to_approve(self):
+        document = self.draft()
+        with self.assertRaises(ValidationError):
+            services.signer_rows(document, [(Signer.APPROVER, self.first, "")])
+        with self.assertRaises(ValidationError):  # not a member of the module
+            services.signer_rows(document, [(Signer.REVIEWER, user("qt-out"), "")])
+        rows = services.signer_rows(
+            document,
+            [(Signer.APPROVER, self.boss, ""), (Signer.REVIEWER, self.first, "Trưởng kho")],
+        )
+        self.assertEqual([r.role for r in rows], [Signer.APPROVER, Signer.REVIEWER])
+        self.assertEqual(rows[1].title, "Trưởng kho")  # typed: the account has no job title
+        with self.assertRaisesMessage(ValidationError, "tối đa 1"):
+            services.signer_rows(
+                document, [(Signer.APPROVER, self.boss, ""), (Signer.APPROVER, self.admin, "")]
+            )
+
+    def test_an_approver_who_lost_the_right_cannot_approve(self):
+        document = self.draft()
+        services.submit(document.pk, self.author)
+        services.review(document.pk, self.first, accept=True)
+        services.review(document.pk, self.second, accept=True)
+        with self.assertRaisesMessage(ValidationError, "đang có tài liệu chờ phê duyệt"):
+            services.save_member(
+                self.admin, self.boss, role=Member.VIEWER, department_ids=[],
+                existing=self.boss.process_member, can_approve=False,
+            )
+        Member.objects.filter(user=self.boss).update(can_approve=False)
+        access.forget(self.boss)
+        with self.assertRaisesMessage(PermissionDenied, "không còn quyền phê duyệt"):
+            services.approve(document.pk, self.boss, accept=True)
+        with self.assertRaisesMessage(ValidationError, "Kiểm soát / Phê duyệt 1 tài liệu"):
+            services.remove_member(self.admin, Member.objects.get(user=self.boss))
+
+    def test_signers_see_the_edition_given_to_them_even_from_another_department(self):
+        document = self.draft()
+        outsider = user("qt-kho")
+        member(outsider, Member.VIEWER, self.kho)
+        self.assertFalse(access.can_see(outsider, document))
+        self.assertTrue(access.can_see(self.first, document))  # chosen reviewer
+        self.assertEqual(
+            list(services.pending_decisions(self.first)), []
+        )  # nothing to decide before it is sent
+        services.submit(document.pk, self.author)
+        self.assertEqual(services.pending_decisions(self.first).count(), 1)
+
+    def test_legacy_names_are_kept_but_must_be_replaced_before_sending(self):
+        document = self.draft()
+        rows = services.signer_rows(
+            document,
+            [
+                (Signer.AUTHOR, self.author, ""),
+                (Signer.REVIEWER, None, "Pháp chế", "Nguyễn Văn Cũ"),
+                (Signer.APPROVER, self.boss, ""),
+            ],
+        )
+        self.assertEqual((rows[1].user, rows[1].name, rows[1].title), (None, "Nguyễn Văn Cũ", "Pháp chế"))
+        services.save_draft(
+            document.pk, self.author, title="Quy trình A", content=open_edition(document).content,
+            change_pages="", change_summary="", signers=[
+                (Signer.AUTHOR, self.author, ""),
+                (Signer.REVIEWER, None, "Pháp chế", "Nguyễn Văn Cũ"),
+                (Signer.APPROVER, self.boss, ""),
+            ],
+        )
+        with self.assertRaisesMessage(ValidationError, "Nguyễn Văn Cũ"):
+            services.submit(document.pk, self.author)
+
+
+class EditionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = admin()
+        cls.riskc = department()
+        cls.kho = department("KHO", "Kho vận")
+        cls.author = user("qt-author")
+        member(cls.author, Member.AUTHOR, cls.riskc)
+
+    def test_only_managers_issue_and_only_approved_editions(self):
         document = services.create_document(
             self.author, doc_type="QD", department_id=self.riskc.pk, title="Quy định A"
         )
         complete(document)
         services.submit(document.pk, self.author)
         with self.assertRaises(PermissionDenied):
-            services.assign_code(document.pk, self.author)
-        with self.assertRaises(PermissionDenied):
             services.issue(document.pk, self.author, issue_date=ISSUE, effective_date=EFFECTIVE)
-        with self.assertRaisesMessage(ValidationError, "Cấp mã"):
+        with self.assertRaisesMessage(ValidationError, "đã được Phê duyệt"):
             services.issue(document.pk, self.admin, issue_date=ISSUE, effective_date=EFFECTIVE)
-        services.assign_code(document.pk, self.admin)
+        services.approve(document.pk, director(), accept=True)
         with self.assertRaisesMessage(ValidationError, "không được trước"):
             services.issue(document.pk, self.admin, issue_date=EFFECTIVE, effective_date=ISSUE)
         edition = services.issue(document.pk, self.admin, issue_date=ISSUE, effective_date=EFFECTIVE)
@@ -162,7 +379,7 @@ class EditionFlowTests(TestCase):
             services.submit(other.pk, self.author)
         self.assertFalse(access.can_see(self.author, other))
 
-    def test_revision_keeps_code_copies_content_and_supersedes_on_issue(self):
+    def test_revision_keeps_code_copies_content_and_signers_and_supersedes_on_issue(self):
         document = issued(self.admin, self.riskc)
         first = document.current_edition
         with self.assertRaisesMessage(ValidationError, "Chỉ sửa đổi"):
@@ -171,6 +388,10 @@ class EditionFlowTests(TestCase):
             ).pk, self.admin)
         second = services.revise(document.pk, self.author)
         self.assertEqual((second.number, second.status), (2, "draft"))
+        self.assertEqual(
+            sorted(second.signers.values_list("role", flat=True)),
+            sorted(first.signers.values_list("role", flat=True)),
+        )
         with self.assertRaisesMessage(ValidationError, "đã có bản sửa đổi"):
             services.revise(document.pk, self.author)
         second.content["purpose"] = "Mục đích mới"
@@ -181,7 +402,7 @@ class EditionFlowTests(TestCase):
             services.submit(document.pk, self.author)
         second.change_summary = "Sửa mục đích"
         second.save()
-        services.submit(document.pk, self.author)
+        pass_review(document, self.author)
         services.issue(document.pk, self.admin, issue_date=ISSUE, effective_date=EFFECTIVE)
         document.refresh_from_db()
         self.assertEqual((document.code, document.current_edition_id), ("SOP-RISKC-001", second.pk))
@@ -207,29 +428,33 @@ class EditionFlowTests(TestCase):
         with self.assertRaises(ValidationError):
             services.revise(document.pk, self.admin)
 
-    def test_author_cannot_cancel_a_document_that_already_has_a_code(self):
+    def test_only_document_control_cancels_an_approved_document(self):
         document = services.create_document(
             self.author, doc_type="SOP", department_id=self.riskc.pk, title="Quy trình B"
         )
-        services.assign_code(document.pk, self.admin)
+        complete(document)
+        pass_review(document, self.author)
         with self.assertRaises(PermissionDenied):
             services.cancel(document.pk, self.author, "Hủy")
         with self.assertRaisesMessage(ValidationError, "lý do"):
             services.cancel(document.pk, self.admin, " ")
+        services.cancel(document.pk, self.admin, "Không dùng")
+        self.assertEqual(
+            list(EditionEvent.objects.values_list("action", flat=True))[-1], "cancelled"
+        )
 
     def test_issue_dates_must_be_sensible(self):
         document = services.create_document(
             self.admin, doc_type="HD", department_id=self.riskc.pk, title="Hướng dẫn"
         )
         complete(document)
-        services.submit(document.pk, self.admin)
-        services.assign_code(document.pk, self.admin)
+        pass_review(document, self.admin)
         far = timezone.localdate() + timedelta(days=3 * 366)
         with self.assertRaises(ValidationError):
             services.issue(document.pk, self.admin, issue_date=far, effective_date=far)
         with self.assertRaises(ValidationError):
             services.issue(document.pk, self.admin, issue_date=None, effective_date=far)
-        self.assertEqual(Edition.objects.get(document=document).status, "review")
+        self.assertEqual(Edition.objects.get(document=document).status, "approved")
 
 
 class MemberTests(TestCase):
@@ -241,7 +466,7 @@ class MemberTests(TestCase):
         member(cls.manager, Member.MANAGER)
         cls.staff = user("qt-staff")
 
-    def test_only_admin_appoints_managers(self):
+    def test_only_admin_appoints_managers_and_approvers(self):
         with self.assertRaises(PermissionDenied):
             services.save_member(self.manager, self.staff, role=Member.MANAGER, department_ids=[])
         row = services.save_member(
@@ -249,11 +474,19 @@ class MemberTests(TestCase):
         )
         self.assertTrue(access.can_author(self.staff))
         with self.assertRaises(PermissionDenied):
+            services.save_member(
+                self.manager, self.staff, role=Member.AUTHOR, department_ids=[self.riskc.pk],
+                existing=row, can_approve=True,
+            )
+        with self.assertRaises(PermissionDenied):
             services.remove_member(self.manager, Member.objects.get(user=self.manager))
         services.save_member(
-            self.admin, self.staff, role=Member.MANAGER, department_ids=[], existing=row
+            self.admin, self.staff, role=Member.MANAGER, department_ids=[], existing=row,
+            can_approve=True,
         )
         self.assertTrue(access.is_manager(self.staff))
+        self.assertTrue(access.can_approve(self.staff))
+        self.assertFalse(access.can_approve(self.manager))
 
     def test_author_needs_a_department_and_admin_needs_no_row(self):
         with self.assertRaisesMessage(ValidationError, "ít nhất một phòng ban"):
@@ -262,6 +495,7 @@ class MemberTests(TestCase):
             services.save_member(self.admin, admin("qt-admin-2"), role=Member.VIEWER, department_ids=[])
         self.assertFalse(access.can_use(self.staff))
         self.assertTrue(access.can_use(self.admin))
+        self.assertTrue(access.can_approve(self.admin))
 
 
 class ContentTests(TestCase):
@@ -278,20 +512,67 @@ class ContentTests(TestCase):
         self.assertEqual(html.count("<strong>"), html.count("</strong>"))
         self.assertEqual(html.count("<em>"), html.count("</em>"))
 
-    def test_parse_reads_rows_in_order_and_drops_blank_ones(self):
+    def test_parse_reads_rows_in_order_and_chosen_lists(self):
         post = QueryDict(mutable=True)
         post.setlist("steps__name", ["B1", "", "B3"])
-        post.setlist("steps__owner", ["A", "", "C"])
+        post.setlist("steps__owner", ["Kho vận\nTrưởng kho", "", "N/A\nKế toán"])
         post.setlist("steps__description", ["x", "", "z"])
-        post.setlist("reviewers__name", [f"R{i}" for i in range(10)])
-        post.setlist("reviewers__title", ["" for _ in range(10)])
+        post.setlist("steps__forms", ["BM05", "", "N/A"])
         post.setlist("forms__no", ["", "4", "4"])
         post.setlist("forms__name", ["Mới", "Cũ", "Trùng"])
-        content, errors = parse(post, "SOP", issued_max=2)
+        post.setlist("audience__names", ["Kho vận", "Phòng lạ"])
+        post["distribution__online__all"] = "1"
+        post.setlist("distribution__online__names", ["Kho vận"])
+        post.setlist("distribution__master__names", ["Kho vận", "Kế toán"])
+        post.setlist("related_docs", ["QĐ-RISKC-001\nHD-LA-001"])
+        content, errors = parse(
+            post, "SOP", issued_max=2, departments=["Kho vận", "Kế toán"],
+            documents=["QĐ-RISKC-001"],
+        )
         self.assertEqual([s["name"] for s in content["steps"]], ["B1", "B3"])
-        self.assertEqual(len(content["reviewers"]), 8)
-        self.assertTrue(any("tối đa 8" in e for e in errors))
+        self.assertEqual(content["steps"][0]["owner"], ["Kho vận", "Trưởng kho"])
+        self.assertEqual(content["steps"][1]["owner"], ["Kế toán"])  # N/A is alone or nothing
         self.assertEqual([f["no"] for f in content["forms"]], [5, 4, 6])
+        self.assertEqual(content["steps"][0]["forms"], ["BM05"])
+        self.assertEqual(content["audience"]["names"], ["Kho vận"])
+        self.assertEqual(content["distribution"]["online"], {"names": [], "all": True, "note": ""})
+        self.assertEqual(content["distribution"]["master"]["names"], ["Kho vận"])  # one keeper
+        self.assertEqual(content["related_docs"], ["QĐ-RISKC-001"])
+        self.assertTrue(any("Phòng lạ" in e for e in errors))
+        self.assertTrue(any("Tài liệu áp dụng cùng" in e for e in errors))
+
+    def test_parse_refuses_forms_not_in_section_7_and_unknown_storage(self):
+        post = QueryDict(mutable=True)
+        post.setlist("steps__name", ["B1"])
+        post.setlist("steps__forms", ["BM09"])
+        post.setlist("forms__no", ["1"])
+        post.setlist("forms__name", ["Phiếu"])
+        post.setlist("forms__storage", ["Giấy dán tường"])
+        post.setlist("forms__unit", ["Kho vận"])
+        content, errors = parse(post, "SOP", departments=["Kho vận"])
+        self.assertEqual(content["steps"][0]["forms"], [])
+        self.assertEqual(content["forms"][0]["storage"], "")
+        self.assertTrue(any("mục 7" in e for e in errors))
+        self.assertTrue(any("Hình thức lưu trữ" in e for e in errors))
+        kept, errors = parse(post, "SOP", departments=["Kho vận"], keep={
+            "steps": [{"forms": ["BM09"]}],
+            "forms": [{"no": 1, "storage": "Giấy dán tường", "unit": "Kho vận"}],
+        })
+        self.assertEqual((kept["steps"][0]["forms"], errors), (["BM09"], []))
+
+    def test_parse_keeps_renamed_departments_already_saved(self):
+        post = QueryDict(mutable=True)
+        post.setlist("applies_to__names", ["Phòng cũ"])
+        post["master_unit"] = "Phòng cũ"
+        content, errors = parse(
+            post, "QD", departments=["Kho vận"],
+            keep={"applies_to": {"names": ["Phòng cũ"]}, "master_unit": "Phòng cũ"},
+        )
+        self.assertEqual((content["applies_to"]["names"], content["master_unit"]), (["Phòng cũ"], "Phòng cũ"))
+        self.assertEqual(errors, [])
+        content, errors = parse(post, "QD", departments=["Kho vận"])
+        self.assertEqual(content["master_unit"], "")
+        self.assertEqual(len(errors), 2)
 
     def test_form_numbers_issued_before_are_not_reused(self):
         rows = number_forms([{"no": ""}, {"no": "1"}], issued_max=3)
@@ -308,19 +589,22 @@ class ContentTests(TestCase):
             document,
             forms=[
                 {"no": 1, "name": "Phiếu đề nghị", "storage": "", "unit": ""},
-                {"no": 2, "name": "Biên bản", "storage": "Giấy", "unit": "Kho"},
+                {"no": 2, "name": "Biên bản", "storage": "File cứng", "unit": "Kho"},
             ],
             steps=[
-                {"name": "Lập", "owner": "NV", "description": "x", "forms": "BM01, BM07"}
+                {"name": "Lập", "owner": ["NV"], "description": "x", "forms": ["BM01", "BM07"]}
             ],
         )
         found = checks(edition)
         texts = " | ".join(text for _, text in found)
-        self.assertIn("BM02 ở mục 7 chưa được nêu", texts)
-        self.assertIn("nêu BM07 nhưng mục 7 chưa có", texts)
-        self.assertIn("BM01: ghi Hình thức lưu trữ", texts)
-        self.assertIn("Chưa cấp mã", texts)
-        self.assertFalse([t for level, t in found if level == "error"])
+        self.assertIn("BM02 ở mục 7 chưa được chọn", texts)
+        self.assertIn("BM01: chọn Hình thức lưu trữ", texts)
+        self.assertIn("Mã tài liệu được cấp tự động khi người Phê duyệt duyệt", texts)
+        self.assertEqual(
+            blocking(found),
+            ["Mục 5.2 chọn BM07 nhưng mục 7 không có biểu mẫu này (đã xóa hoặc đổi). "
+             "Chọn lại biểu mẫu ở bước đó."],
+        )
         edition.content["steps"] = []
         self.assertIn("Mục 5.2 chưa có bước", " ".join(t for _, t in checks(edition)))
 
