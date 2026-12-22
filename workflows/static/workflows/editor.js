@@ -1,5 +1,7 @@
 // Quy trình editor: table rows, pickers (chosen, not typed), signer titles,
-// department checkboxes, form codes, and a warning about unsaved work.
+// department checkboxes, form codes, a warning about unsaved work, and a copy
+// of the unsaved page kept in this tab (sessionStorage) so that a save that did
+// not go through (network, session lock) can be restored.
 (function () {
   "use strict";
   var form = document.getElementById("pt-editor");
@@ -17,6 +19,7 @@
   var OTHER = "__other__";
 
   function markDirty() {
+    keepCopy();
     if (dirty) return;
     dirty = true;
     if (flag) flag.hidden = false;
@@ -368,7 +371,10 @@
     }
   });
   form.addEventListener("submit", function () {
+    // Sending once per click is handled by actions.js for every page of the
+    // module; here: no "unsaved" warning, and the copy holds what is sent.
     dirty = false;
+    writeCopy();
   });
   window.addEventListener("beforeunload", function (event) {
     if (!dirty) return;
@@ -383,6 +389,130 @@
     }
   });
 
+  // ------------------------------------ copy of unsaved work in this tab
+  var KEY = form.getAttribute("data-draft-key") || "";
+  var revisionInput = form.querySelector('input[name="revision"]');
+  var copyTimer = null;
+  // The token from the cookie first: signing in again (also in another tab)
+  // renews it, and the copy written into this page is then refused (v132).
+  function csrfToken() {
+    var cookie = document.cookie.split(";").map(function (c) {
+      return c.trim();
+    }).filter(function (c) {
+      return c.indexOf("csrftoken=") === 0;
+    })[0];
+    var value = "";
+    try {
+      value = cookie ? decodeURIComponent(cookie.slice(10)) : "";
+    } catch (err) {
+      value = "";
+    }
+    var input = form.querySelector('input[name="csrfmiddlewaretoken"]');
+    return value || (input ? input.value : "");
+  }
+
+  var tab = {
+    get: function () {
+      try {
+        return JSON.parse(window.sessionStorage.getItem(KEY) || "null");
+      } catch (err) {
+        return null;
+      }
+    },
+    set: function (value) {
+      try {
+        window.sessionStorage.setItem(KEY, JSON.stringify(value));
+      } catch (err) {
+        /* storage full or blocked: the page still works */
+      }
+    },
+    drop: function () {
+      try {
+        window.sessionStorage.removeItem(KEY);
+      } catch (err) {
+        /* blocked */
+      }
+    }
+  };
+
+  function snapshot() {
+    var out = [];
+    new FormData(form).forEach(function (value, name) {
+      if (typeof value !== "string") return;
+      if (name === "csrfmiddlewaretoken" || name === "revision" || name === "after") return;
+      out.push([name, value]);
+    });
+    return out;
+  }
+
+  function writeCopy() {
+    if (!KEY || !revisionInput) return;
+    window.clearTimeout(copyTimer);
+    tab.set({ rev: revisionInput.value, at: Date.now(), data: snapshot() });
+  }
+
+  function keepCopy() {
+    if (!KEY || !revisionInput) return;
+    window.clearTimeout(copyTimer);
+    copyTimer = window.setTimeout(writeCopy, 700);
+  }
+
+  function restore(saved) {
+    var post = document.createElement("form");
+    post.method = "post";
+    post.action = window.location.pathname;
+    function add(name, value) {
+      var input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      post.appendChild(input);
+    }
+    add("csrfmiddlewaretoken", csrfToken());
+    add("revision", saved.rev);
+    add("after", "restore");
+    saved.data.forEach(function (pair) {
+      add(pair[0], pair[1]);
+    });
+    document.body.appendChild(post);
+    dirty = false;
+    post.submit();
+  }
+
+  function offerCopy() {
+    if (!KEY || !revisionInput) return;
+    if (form.hasAttribute("data-posted")) {
+      // This page shows what was just sent (not saved yet): keep it at hand.
+      writeCopy();
+      if (form.hasAttribute("data-restored")) markDirty();
+      return;
+    }
+    var saved = tab.get();
+    var usable =
+      saved &&
+      saved.rev === revisionInput.value &&
+      Object.prototype.toString.call(saved.data) === "[object Array]";
+    // Another version was saved since (by this page or someone else), or the
+    // copy holds what the page already shows: nothing to restore.
+    if (!usable || JSON.stringify(saved.data) === JSON.stringify(snapshot())) {
+      tab.drop();
+      return;
+    }
+    var box = document.getElementById("pt-restore");
+    if (!box) return;
+    var when = new Date(saved.at || Date.now());
+    var time = box.querySelector("[data-restore-time]");
+    if (time) time.textContent = pad(when.getHours()) + ":" + pad(when.getMinutes()) + " " + pad(when.getDate()) + "/" + pad(when.getMonth() + 1);
+    box.hidden = false;
+    box.querySelector("[data-restore]").addEventListener("click", function () {
+      restore(saved);
+    });
+    box.querySelector("[data-restore-drop]").addEventListener("click", function () {
+      tab.drop();
+      box.hidden = true;
+    });
+  }
+
   // ---------------------------------------------------------------- start
   each(form, "[data-rows]", renumber);
   if (formsBody) refreshForms();
@@ -391,4 +521,5 @@
     syncSigner(select, false);
   });
   each(form, "[data-all]", syncAll);
+  offerCopy();
 })();

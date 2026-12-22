@@ -7,8 +7,9 @@ test names.
 First start: loads departments, members and sample documents taken through
 the real flow (Soạn thảo -> Kiểm soát -> Phê duyệt -> ban hành).
 Every start: adds what later versions need when it is missing (the test
-director account "thu_giamdoc" allowed to approve, and one procedure waiting
-for "Kiểm soát"), so the owner can try each step; nothing else is changed.
+director account "thu_giamdoc" allowed to approve, one procedure waiting for
+"Kiểm soát", and one sent back once and sent again, which shows "Thay đổi"),
+so the owner can try each step; nothing else is changed.
 """
 
 import os
@@ -194,6 +195,85 @@ def issue_content(departments):
                 {"no": 1, "name": "Phiếu đề nghị xuất kho", "storage": "File cứng và Online", "unit": kho},
             ],
             "remarks": "",
+            "flowchart_note": "",
+        }
+    )
+    return content
+
+
+def stocktake_content(departments, *, corrected=False):
+    """SOP "Quy trình kiểm kê kho định kỳ": as first sent, then corrected
+    after "Yêu cầu sửa" (the test copy shows what changed)."""
+    content = default_content("SOP", departments["KHO"], departments["RISKC"].name)
+    kho, kt, riskc = departments["KHO"].name, departments["KT"].name, departments["RISKC"].name
+    steps = [
+        {
+            "name": "Lập kế hoạch kiểm kê",
+            "owner": [kho],
+            "time": "Trước ngày kiểm kê 3 ngày",
+            "description": "- Lập danh sách kho, khu vực và người tham gia kiểm kê.",
+            "forms": ["N/A"],
+            "tools": "Phần mềm DHD KSNB",
+            "receiver": [kt, riskc],
+        },
+        {
+            "name": "Đếm hàng thực tế",
+            "owner": [kho, kt],
+            "time": "Cuối mỗi tháng",
+            "description": "- Đếm theo từng vị trí, ghi số lượng vào biên bản kiểm kê.",
+            "forms": ["BM01"],
+            "tools": "Máy quét QR",
+            "receiver": [kt],
+        },
+        {
+            "name": "Đối chiếu và chốt số liệu",
+            "owner": [kt],
+            "time": "Trong 2 ngày làm việc",
+            "description": "- So số đếm với tồn kho trên phần mềm, ký xác nhận biên bản.",
+            "forms": ["BM01"],
+            "tools": "Phần mềm DHD KSNB",
+            "receiver": [riskc],
+        },
+    ]
+    purpose = "Kiểm tra định kỳ để tồn kho trên phần mềm khớp với thực tế."
+    if corrected:
+        purpose = "Kiểm tra định kỳ để tồn kho trên phần mềm khớp với thực tế, phát hiện sớm hao hụt."
+        steps[1] = {
+            **steps[1],
+            "time": "Ngày làm việc cuối cùng của tháng",
+            "description": "- Đếm theo từng vị trí, ghi số lượng vào biên bản kiểm kê.\n"
+            "- Có người của Kiểm soát nội bộ chứng kiến.",
+        }
+        steps.append(
+            {
+                "name": "Xử lý chênh lệch",
+                "owner": [kho],
+                "time": "Trong 3 ngày làm việc",
+                "description": "- Tìm nguyên nhân chênh lệch, đề xuất xử lý theo phân quyền.",
+                "forms": ["BM01"],
+                "tools": "Phần mềm DHD KSNB",
+                "receiver": [riskc],
+            }
+        )
+    content.update(
+        {
+            "distribution": {
+                "master": _depts(riskc),
+                "online": _depts(everyone=True),
+                "photo": _depts(kho),
+                "training": _depts(kho, kt),
+            },
+            "purpose": purpose,
+            "scope": "Áp dụng cho mọi kho hàng của công ty.",
+            "audience": _depts(kho, kt),
+            "general_rules": "- Trong thời gian kiểm kê không nhập, xuất hàng ở khu vực đang đếm.",
+            "process_name": "Quy trình kiểm kê kho định kỳ",
+            "steps": steps,
+            "notes": "N/A",
+            "forms": [
+                {"no": 1, "name": "Biên bản kiểm kê kho", "storage": "File cứng và Online", "unit": kho},
+            ],
+            "remarks": "- Dữ liệu mẫu của bản thử.",
             "flowchart_note": "",
         }
     )
@@ -393,4 +473,36 @@ class Command(BaseCommand):
             _signers(edition, author, [reviewer], director)
             services.submit(document.pk, author)
             added.append(f"“{title}” chờ Kiểm soát")
+
+        # Sent back once by "Kiểm soát", corrected and sent again: the
+        # reviewer sees what changed ("Thay đổi").
+        title = "Quy trình kiểm kê kho định kỳ"
+        if (
+            "KHO" in departments
+            and "KT" in departments
+            and author is not None
+            and reviewer is not None
+            and Member.objects.filter(user=reviewer).exists()
+            and Member.objects.filter(user=author, departments=departments["KHO"]).exists()
+            and not Document.objects.filter(title=title).exists()
+        ):
+            document = services.create_document(
+                author, doc_type="SOP", department_id=departments["KHO"].pk, title=title
+            )
+            edition = document.editions.get()
+            Edition.objects.filter(pk=edition.pk).update(content=stocktake_content(departments))
+            _signers(edition, author, [reviewer], director)
+            services.submit(document.pk, author)
+            services.review(
+                document.pk,
+                reviewer,
+                accept=False,
+                comment="Bước 2: ghi rõ ngày kiểm kê và người chứng kiến. "
+                "Bổ sung bước xử lý chênh lệch.",
+            )
+            Edition.objects.filter(pk=edition.pk).update(
+                content=stocktake_content(departments, corrected=True)
+            )
+            services.submit(document.pk, author)
+            added.append(f"“{title}” đã sửa theo ý kiến Kiểm soát, gửi lại")
         return added

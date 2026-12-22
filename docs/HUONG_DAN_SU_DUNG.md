@@ -116,13 +116,15 @@ Chọn kho đang làm việc ở ô **"Toàn bộ kho được cấp quyền"** 
 **Mỗi tài liệu:**
 1. Người soạn: **Soạn tài liệu mới** → loại (Quy trình/Quy định/Hướng dẫn), phòng ban, tên → điền theo mẫu → **Lưu nháp**. Người ký (Soạn thảo, Kiểm soát, Phê duyệt), phòng ban, người thực hiện, biểu mẫu… **chọn trong danh sách**; mục không áp dụng chọn hoặc ghi N/A. Chưa có mã cho tới khi Phê duyệt.
 2. Trang tài liệu liệt kê mục còn thiếu theo HD-RISKC-001; sửa hết lỗi đỏ rồi **Gửi trình duyệt**.
-3. Người **Kiểm soát** (thấy ở mục "Việc chờ bạn"): mở bản in → **Đồng ý** hoặc **Yêu cầu sửa** (ghi ý kiến). Yêu cầu sửa trả bản về người soạn; sửa xong gửi lại, mọi người Kiểm soát cho ý kiến lại.
+3. Người **Kiểm soát** (thấy ở mục "Việc chờ bạn"): mở bản in → **Đồng ý** hoặc **Yêu cầu sửa** (ghi ý kiến). Yêu cầu sửa trả bản về người soạn; sửa xong gửi lại, mọi người Kiểm soát cho ý kiến lại. Bản gửi lại có mục **Thay đổi** chỉ rõ chỗ đã sửa so với lần gửi trước (chữ bỏ gạch ngang, chữ thêm nền xanh).
 4. Khi mọi người Kiểm soát đồng ý, **Giám đốc** bấm **Phê duyệt và cấp mã** (hoặc **Trả về để sửa**). Trước lúc này người soạn có thể **Rút về để sửa** bất cứ lúc nào.
 5. Người quản lý tài liệu: **In bản đã duyệt để ký** → In / Lưu PDF → lấy chữ ký. Phát hiện sai khi in: **Trả về dự thảo** (giữ mã, duyệt lại).
-6. **Ban hành**: nhập ngày ban hành, ngày hiệu lực ghi trên bản ký, tải bản scan PDF. Hạn soát xét tự tính 2 năm.
-7. Sửa nội dung: **Soạn lần ban hành mới** (giữ mã, tăng lần ban hành, duyệt lại). Không dùng nữa: **Thu hồi**.
+6. **Ban hành**: nhập ngày ban hành (không sau hôm nay), ngày hiệu lực ghi trên bản ký (có thể là ngày sau), tải bản scan PDF. Hạn soát xét tự tính 2 năm.
+7. Sửa nội dung: **Soạn lần ban hành mới** (giữ mã, tăng lần ban hành, duyệt lại); lần cũ vẫn hiệu lực đến ngày hiệu lực của lần mới. Không dùng nữa: **Thu hồi** (có hiệu lực ngay).
 
-Xem tài liệu đã có: danh sách **Tài liệu theo phòng ban** → nút **Xem** (mở bản in hoặc bản đã ký) hoặc **Chi tiết** (thông tin, lịch sử trình duyệt, tệp).
+Các thao tác không hoàn tác được đều hỏi lại trước khi làm. Trang soạn tự giữ nội dung chưa lưu trong tab: lỡ lưu không được (mất mạng, hết phiên), mở lại trang bấm **Khôi phục nội dung** rồi **Lưu nháp**.
+
+Xem tài liệu đã có: danh sách **Tài liệu theo phòng ban** (tìm theo mã hoặc tên, có dấu hay không dấu đều được) → nút **Xem** (mở bản đang áp dụng: bản in hoặc bản đã ký) hoặc **Chi tiết** (thông tin, các lần ban hành, thay đổi, lịch sử trình duyệt, tệp).
 
 Khi in: chọn khổ A4 (quy trình in ngang, quy định/hướng dẫn in dọc) và bỏ chọn "Đầu trang và chân trang" của trình duyệt. Tài liệu giấy đã ban hành trước đây: **Đăng ký tài liệu đã có**. Chi tiết: [PROCESS_DOCUMENTS.md](PROCESS_DOCUMENTS.md).
 

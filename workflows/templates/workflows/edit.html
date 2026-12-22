@@ -8,8 +8,10 @@
   <p>{{ document.department }} · {% if is_sop %}Theo biểu mẫu HD-RISKC-001-BM01. Mục nào không áp dụng chọn hoặc ghi N/A, không bỏ mục.{% else %}Trang thông tin kiểm soát, khung ký và các mục nội dung đánh số tự động (như QĐ-RISKC-001).{% endif %}</p></div>
 </div>
 {% if edition.return_note %}<div class="notice warning">{% icon 'alert' %}<div><strong>Cần sửa:</strong> {{ edition.return_note }}</div></div>{% endif %}
-{% if errors %}<div class="message error" role="alert"><div><strong>Chưa lưu được:</strong><ul class="pt-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
-<form method="post" id="pt-editor" class="pt-editor" novalidate>{% csrf_token %}
+{% if restored %}<div class="notice warning" role="status">{% icon 'alert' %}<div><strong>Đã khôi phục nội dung chưa lưu.</strong> Nội dung dưới đây <strong>chưa được lưu</strong> vào phần mềm: kiểm tra lại rồi bấm “Lưu nháp”.</div></div>{% endif %}
+{% if errors %}<div class="message error" role="alert"><div><strong>{% if restored %}Cần sửa trước khi lưu:{% else %}Chưa lưu được:{% endif %}</strong><ul class="pt-errors">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div></div>{% endif %}
+<div class="notice warning pt-restore" id="pt-restore" role="status" hidden>{% icon 'alert' %}<div><strong>Có nội dung chưa lưu</strong> trên trang này (soạn lúc <span data-restore-time></span>), có thể do lần lưu trước không thành công. <span class="pt-restore-actions"><button type="button" class="button small" data-restore>Khôi phục nội dung</button> <button type="button" class="button secondary small" data-restore-drop>Bỏ</button></span></div></div>
+<form method="post" id="pt-editor" class="pt-editor" novalidate data-draft-key="{{ draft_key }}"{% if posted %} data-posted{% endif %}{% if restored %} data-restored{% endif %}>{% csrf_token %}
 <input type="hidden" name="revision" value="{{ revision }}">
 
 <section class="panel">
@@ -140,10 +142,10 @@
 
 <p class="pt-format">Định dạng chữ: mỗi dòng là một đoạn · “- ” đầu dòng để gạch đầu dòng · **chữ đậm** · *chữ nghiêng* · bảng: | Cột 1 | Cột 2 | (thêm dòng |---|---| để in đậm dòng tiêu đề).</p>
 <div class="pt-sticky">
-  <button class="button" name="after" value="stay">{% icon 'check' %}Lưu nháp</button>
-  <button class="button secondary" name="after" value="print">{% icon 'file' %}Lưu và xem bản in</button>
-  <button class="button secondary" name="after" value="submit">{% icon 'arrow' %}Lưu và gửi trình duyệt</button>
-  <button class="button secondary" name="after" value="close">Lưu và đóng</button>
+  <button type="submit" class="button" name="after" value="stay">{% icon 'check' %}Lưu nháp</button>
+  <button type="submit" class="button secondary" name="after" value="print">{% icon 'file' %}Lưu và xem bản in</button>
+  <button type="submit" class="button secondary" name="after" value="submit">{% icon 'arrow' %}Lưu và gửi trình duyệt</button>
+  <button type="submit" class="button secondary" name="after" value="close">Lưu và đóng</button>
   <span class="grow"></span><span class="pt-dirty" id="pt-dirty" hidden>Có thay đổi chưa lưu</span>
 </div>
 </form>

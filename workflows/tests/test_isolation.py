@@ -91,7 +91,13 @@ class IsolationTests(TestCase):
         self.assertIsNone(waiting.code)
         self.assertEqual(waiting.editions.get().status, Edition.REVIEW)
         checker = get_user_model().objects.get(username="thu_nguoiduyet")
-        self.assertEqual(services.pending_decisions(checker).count(), 1)
+        self.assertEqual(services.pending_decisions(checker).count(), 2)
+        again = Document.objects.get(title="Quy trình kiểm kê kho định kỳ")
+        edition = again.editions.get()
+        self.assertEqual((edition.status, edition.round, again.code), (Edition.REVIEW, 2, None))
+        sent = edition.events.filter(action="submitted").order_by("pk")
+        self.assertEqual([len(e.snapshot["content"]["steps"]) for e in sent], [3, 4])
+        self.assertTrue(edition.events.filter(action="returned").exists())
 
     @override_settings(APP_ENVIRONMENT="staging")
     def test_demo_data_is_topped_up_on_a_test_copy_seeded_before(self):
@@ -104,6 +110,10 @@ class IsolationTests(TestCase):
         self.assertIn("thành viên Phê duyệt", output.getvalue())
         self.assertIn("chờ Kiểm soát", output.getvalue())
         self.assertEqual(Document.objects.filter(title="Quy trình xuất kho hàng hóa").count(), 1)
+        Document.objects.filter(title="Quy trình kiểm kê kho định kỳ").delete()
+        output = StringIO()
+        call_command("seed_process_demo", "--auto", stdout=output)
+        self.assertIn("đã sửa theo ý kiến Kiểm soát", output.getvalue())
 
     @override_settings(APP_ENVIRONMENT="staging")
     def test_demo_data_without_the_test_accounts_does_not_fail(self):

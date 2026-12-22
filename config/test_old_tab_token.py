@@ -235,6 +235,7 @@ class ScriptsReadTheCookieFirstTests(SimpleTestCase):
         "passkeys.js",
         "stocktake.js",
         "scan.js",
+        "editor.js",  # Quy trình: restoring unsaved work posts the form again
     }
 
     def test_scripts_read_the_cookie_before_the_copy_in_the_page(self):

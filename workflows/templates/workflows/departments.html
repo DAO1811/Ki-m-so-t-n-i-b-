@@ -18,6 +18,6 @@
     {% if form.non_field_errors %}<div class="message error">{{ form.non_field_errors }}</div>{% endif %}
     <div class="form-grid">{% for field in form %}<div class="field">{% if field.field.widget.input_type == 'checkbox' %}<label class="check">{{ field }} {{ field.label }}</label>{% else %}{{ field.label_tag }}{{ field }}{% endif %}{% if field.help_text %}<small class="pt-muted">{{ field.help_text }}</small>{% endif %}{{ field.errors }}</div>{% endfor %}</div>
   </section>
-  <div class="form-actions"><button class="button">Thêm phòng ban</button></div>
+  <div class="form-actions"><button type="submit" class="button">Thêm phòng ban</button></div>
 </form>
 {% endblock %}

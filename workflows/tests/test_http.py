@@ -1,11 +1,14 @@
 """Pages, permissions through the software's middleware, the Kiểm soát ->
 Phê duyệt screens, printing and files."""
 
+import re
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.contrib.messages import get_messages
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from activity_log.models import Activity
 from inventory.models import StoredFile
@@ -627,7 +630,7 @@ class ManagerFlowTests(ProcessHttpTestCase):
         response = self.client.get(reverse("processes") + "?tab=drafts")
         self.assertContains(response, "Quy trình nháp")
         response = self.client.get(reverse("processes") + f"?tab=all&department={self.kho.pk}")
-        self.assertNotContains(response, self.active.code)
+        self.assertNotIn(self.active.pk, [r["doc"].pk for r in response.context["rows"]])
         response = self.client.get(reverse("processes") + "?tab=all&q=đang dùng")
         self.assertContains(response, self.active.code)
         response = self.client.get(reverse("processes") + "?tab=bogus&type=XX&department=abc")
@@ -676,3 +679,268 @@ class DriveFolderTests(ProcessHttpTestCase):
                 ("thu-muc-2", "SOP-RISKC-001 · Thử", "process-7"),
             ],
         )
+
+
+class ClarityAndSafetyTests(ProcessHttpTestCase):
+    """v135-thu3: the edition in force, refusals explained on the page, no
+    double sending, confirmations, the editor's unsaved copy, search."""
+
+    def issue_for_later(self, days=10):
+        services.revise(self.active.pk, self.admin)
+        Edition.objects.filter(document=self.active, number=2).update(change_summary="Sửa")
+        pass_review(self.active, self.admin)
+        today = timezone.localdate()
+        services.issue(
+            self.active.pk, self.admin, issue_date=today, effective_date=today + timedelta(days=days)
+        )
+        return today + timedelta(days=days)
+
+    def untyped_buttons(self, url):
+        """Buttons of the module's page without type= (the software's
+        double-sending guard only acts on type="submit")."""
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200, url)
+        html = response.content.decode()
+        content = html.split('<div class="content">', 1)[-1].split("<footer>", 1)[0]
+        return [
+            tag
+            for tag in re.findall(r"<button(?![^>]*\btype=)[^>]*>", content)
+            if "message-dismiss" not in tag  # the software's own message box
+        ]
+
+    def row(self, response, document):
+        return next(r for r in response.context["rows"] if r["doc"].pk == document.pk)
+
+    def test_the_edition_in_force_stays_until_the_new_one_applies(self):
+        later = self.issue_for_later()
+        self.client.force_login(self.viewer)
+        response = self.client.get(reverse("processes"))
+        row = self.row(response, self.active)
+        self.assertEqual((row["state"], row["edition"].number, row["later"].number), ("active", 1, 2))
+        self.assertEqual(row["view"], reverse("process_print", args=[self.active.pk, 1]))
+        self.assertContains(response, f"Lần 02 từ {later:%d/%m/%Y}")
+        detail = self.client.get(reverse("process_detail", args=[self.active.pk]))
+        self.assertContains(detail, f"Hiệu lực từ {later:%d/%m/%Y}")
+        self.assertContains(detail, "Lần ban hành mới")
+        self.assertContains(detail, "(2 năm kể từ ngày hiệu lực của lần 02)")
+        self.assertNotContains(detail, "Đã thay thế")
+        self.assertEqual(
+            [e.badge[0] for e in detail.context["editions"]], ["upcoming", "active"]
+        )
+        first = self.client.get(reverse("process_print", args=[self.active.pk, 1]))
+        self.assertNotContains(first, "pt-watermark")
+        self.assertContains(first, "Lần 01: Đang hiệu lực")
+        second = self.client.get(reverse("process_print", args=[self.active.pk, 2]))
+        self.assertContains(second, f"Lần 02: Hiệu lực từ {later:%d/%m/%Y}")
+        # From that day lần 02 applies and lần 01 is marked as replaced.
+        with patch("django.utils.timezone.localdate", return_value=later):
+            response = self.client.get(reverse("processes"))
+            row = self.row(response, self.active)
+            self.assertEqual((row["edition"].number, row["later"]), (2, None))
+            first = self.client.get(reverse("process_print", args=[self.active.pk, 1]))
+            self.assertContains(first, "HẾT HIỆU LỰC")
+            self.assertContains(first, "Lần 01: Đã thay thế")
+
+    def test_issue_and_retire_dates_are_checked_on_the_pages(self):
+        complete(self.draft)
+        pass_review(self.draft, self.author)
+        self.client.force_login(self.manager)
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        page = self.client.get(reverse("process_detail", args=[self.draft.pk]))
+        self.assertContains(page, f'name="issue_date" value="{timezone.localdate():%Y-%m-%d}"')
+        self.assertContains(page, f'max="{timezone.localdate():%Y-%m-%d}"')
+        response = self.client.post(
+            reverse("process_issue", args=[self.draft.pk]),
+            {"issue_date": tomorrow.isoformat(), "effective_date": tomorrow.isoformat()},
+        )
+        self.assertIn("Ngày ban hành không được sau hôm nay", said(response))
+        self.assertEqual(self.draft.editions.get().status, Edition.APPROVED)
+        page = self.client.get(reverse("process_detail", args=[self.active.pk]))
+        self.assertContains(page, 'name="retired_on"')
+        self.assertContains(page, 'min="2026-11-04"')  # lần 01 took effect on 04/11/2026
+        response = self.client.post(
+            reverse("process_retire", args=[self.active.pk]),
+            {"retired_on": tomorrow.isoformat(), "reason": "Không dùng"},
+        )
+        self.assertIn("không được sau hôm nay", said(response))
+        self.active.refresh_from_db()
+        self.assertEqual(self.active.state, "active")
+
+    def test_a_refused_action_is_explained_on_the_document_page(self):
+        complete(self.draft)
+        services.submit(self.draft.pk, self.author)
+        services.review(self.draft.pk, self.checker, accept=True)
+        Member.objects.filter(user=self.boss).update(can_approve=False)
+        self.client.force_login(self.boss)
+        response = self.client.post(
+            reverse("process_approve", args=[self.draft.pk]), {"decision": "accept"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, reverse("process_detail", args=[self.draft.pk]))
+        self.assertIn("không còn quyền phê duyệt", said(response))
+        self.assertEqual(self.draft.editions.get().status, Edition.APPROVAL)
+        self.client.force_login(self.outsider)  # not in the module: still refused
+        response = self.client.post(
+            reverse("process_approve", args=[self.draft.pk]), {"decision": "accept"}
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_cancel_is_offered_only_to_those_allowed(self):
+        complete(self.draft)
+        pass_review(self.draft, self.author)
+        services.reopen(self.draft.pk, self.admin, "Sai tên biểu mẫu")
+        detail = reverse("process_detail", args=[self.draft.pk])
+        self.client.force_login(self.author)
+        page = self.client.get(detail)
+        self.assertFalse(page.context["can_cancel"])
+        self.assertNotContains(page, "Hủy bản này")
+        self.client.force_login(self.manager)
+        self.assertContains(self.client.get(detail), "Hủy bản này")
+
+    def test_waiting_work_includes_drafts_and_issues_without_a_signed_copy(self):
+        self.client.force_login(self.author)
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, "Bản dự thảo bạn đang soạn (chưa gửi)")
+        self.assertContains(page, reverse("process_edit", args=[self.draft.pk]))
+        self.assertNotContains(page, "chưa tải bản đã ký")
+        # A draft you started whose signers were typed by hand (v135-thu) is
+        # still yours to finish; another member's draft is not listed.
+        started = services.create_document(
+            self.author, doc_type="SOP", department_id=self.riskc.pk, title="Bản ghi tay cũ"
+        )
+        started.editions.get().signers.all().delete()
+        theirs = services.create_document(
+            self.admin, doc_type="SOP", department_id=self.riskc.pk, title="Bản của người khác"
+        )
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, reverse("process_edit", args=[started.pk]))
+        self.assertNotContains(page, reverse("process_edit", args=[theirs.pk]))
+        self.client.force_login(self.manager)
+        page = self.client.get(reverse("processes"))
+        self.assertContains(page, "Đã ban hành – chưa tải bản đã ký")
+        self.assertContains(page, reverse("process_detail", args=[self.active.pk]) + "#files")
+        edition = self.active.current_edition
+        self.client.post(
+            reverse("process_file_add", args=[self.active.pk]),
+            {"edition": edition.pk, "kind": "signed", "file": pdf_upload()},
+        )
+        page = self.client.get(reverse("processes"))
+        self.assertNotContains(page, "chưa tải bản đã ký")
+
+    def test_search_ignores_accents_and_capitals(self):
+        self.client.force_login(self.manager)
+        for q in ("dang dung", "ĐANG DÙNG", "  quy   trinh   dang ", "sop-riskc-001"):
+            response = self.client.get(reverse("processes"), {"tab": "all", "q": q})
+            self.assertIn(
+                self.active.pk, [r["doc"].pk for r in response.context["rows"]], q
+            )
+        response = self.client.get(reverse("processes"), {"tab": "all", "q": "dang dung kho"})
+        self.assertEqual(response.context["rows"], [])
+
+    def test_buttons_send_once_and_irreversible_actions_ask_first(self):
+        complete(self.draft)
+        self.client.force_login(self.admin)
+        pages = [reverse("process_edit", args=[self.draft.pk])]
+        for url in pages:  # the editor while drafting
+            self.assertEqual(self.untyped_buttons(url), [], url)
+        pass_review(self.draft, self.author)
+        pages = [
+            reverse("process_detail", args=[self.draft.pk]),
+            reverse("process_detail", args=[self.active.pk]),
+            reverse("processes"),
+            reverse("process_members"),
+            reverse("process_departments"),
+            reverse("process_new"),
+            reverse("process_register"),
+        ]
+        for url in pages:
+            self.assertEqual(self.untyped_buttons(url), [], url)
+        detail = self.client.get(reverse("process_detail", args=[self.draft.pk]))
+        self.assertContains(detail, "workflows/actions.js")
+        self.assertContains(detail, 'data-confirm="Ban hành SOP-RISKC-002 lần 01?')
+        self.assertContains(detail, 'data-confirm="Trả bản đã phê duyệt về dự thảo?')
+        active = self.client.get(reverse("process_detail", args=[self.active.pk]))
+        self.assertContains(active, "data-confirm=\"Thu hồi SOP-RISKC-001?")
+        self.assertContains(active, "data-confirm=\"Mở lần ban hành mới cho SOP-RISKC-001?")
+
+    def test_approve_asks_first_and_comments_are_required_to_send_back(self):
+        complete(self.draft)
+        services.submit(self.draft.pk, self.author)
+        self.client.force_login(self.checker)
+        page = self.client.get(reverse("process_detail", args=[self.draft.pk]))
+        self.assertContains(page, 'rows="3" maxlength="2000" required')
+        self.assertContains(page, 'value="accept" formnovalidate')
+        services.review(self.draft.pk, self.checker, accept=True)
+        self.client.force_login(self.boss)
+        page = self.client.get(reverse("process_detail", args=[self.draft.pk]))
+        self.assertContains(page, "Phần mềm cấp mã tài liệu ngay.")
+
+    def test_the_editor_refuses_a_stale_page_and_restores_without_saving(self):
+        editor = EditorTests.form_data
+        edition = self.draft.editions.get()
+        url = reverse("process_edit", args=[self.draft.pk])
+        self.client.force_login(self.author)
+        page = self.client.get(url)
+        self.assertContains(page, f'data-draft-key="pt-draft-{edition.pk}"')
+        self.assertContains(page, 'id="pt-restore"')
+        stale = editor(self, edition, revision="2020-01-01T00:00:00+00:00", title="Bản cũ")
+        response = self.client.post(url, stale)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "vừa được người khác lưu")
+        self.assertContains(response, 'value="2020-01-01T00:00:00+00:00"')  # stays refused
+        self.assertEqual(self.draft.editions.get().title, "Quy trình nháp")
+        restored = editor(self, edition, after="restore", title="Khôi phục")
+        response = self.client.post(url, restored)
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Đã khôi phục nội dung chưa lưu")
+        self.assertContains(response, 'value="Khôi phục"')
+        self.assertContains(response, "data-restored")
+        self.assertEqual(self.draft.editions.get().title, "Quy trình nháp")  # not saved
+        response = self.client.post(url, editor(self, edition, title="Đã lưu"))
+        self.assertRedirects(response, url)
+        self.assertEqual(self.draft.editions.get().title, "Đã lưu")
+
+    def test_reviewers_see_what_changed_since_they_last_saw_it(self):
+        complete(self.draft)
+        services.submit(self.draft.pk, self.author)
+        event = self.draft.editions.get().events.get(action="submitted")
+        self.assertEqual(event.snapshot["title"], "Quy trình nháp")
+        self.assertEqual(event.snapshot["content"]["purpose"], "Mục đích thử")
+        detail = reverse("process_detail", args=[self.draft.pk])
+        self.client.force_login(self.checker)
+        self.assertNotContains(self.client.get(detail), 'id="changes"')  # first time sent
+        services.review(self.draft.pk, self.checker, accept=False, comment="Ghi rõ mục đích")
+        edition = self.draft.editions.get()
+        edition.content["purpose"] = "Mục đích thử cho kho"
+        edition.save()
+        self.client.force_login(self.author)
+        page = self.client.get(detail)  # the author checks the changes before sending
+        self.assertContains(page, "So với lần gửi trước")
+        self.assertContains(page, "Mục đích thử<ins> cho kho</ins>")
+        services.submit(self.draft.pk, self.author)
+        self.client.force_login(self.checker)
+        page = self.client.get(detail)
+        self.assertContains(page, 'id="changes"')
+        self.assertContains(page, '<a href="#changes">Thay đổi</a>')
+        self.assertContains(page, "1 chỗ thay đổi")
+        self.assertContains(page, "Mục đích thử<ins> cho kho</ins>")
+        sets = page.context["change_sets"]
+        self.assertEqual([s["key"] for s in sets], ["sent"])
+        self.client.force_login(self.viewer)  # other department: no draft, no changes
+        self.assertEqual(self.client.get(detail).status_code, 403)
+
+    def test_a_revision_shows_what_changed_since_the_edition_issued(self):
+        services.revise(self.active.pk, self.admin)
+        edition = Edition.objects.get(document=self.active, number=2)
+        edition.content["scope"] = "Phạm vi mới"
+        edition.change_summary = "Sửa phạm vi"
+        edition.save()
+        self.client.force_login(self.manager)
+        page = self.client.get(reverse("process_detail", args=[self.active.pk]))
+        sets = page.context["change_sets"]
+        self.assertEqual([s["key"] for s in sets], ["issued"])
+        self.assertEqual(sets[0]["title"], "So với lần ban hành 01")
+        labels = [section["label"] for section in sets[0]["sections"]]
+        # The change summary belongs to each edition: not shown as a change.
+        self.assertEqual(labels, ["2. Phạm vi áp dụng"])
+        self.assertContains(page, "Phạm vi <del>thử</del><ins>mới</ins>")

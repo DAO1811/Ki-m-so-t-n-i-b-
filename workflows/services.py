@@ -14,7 +14,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from . import access
+from . import access, changes
 from .content import FIRST_EDITION_NOTE, blocking, checks, default_content
 from .models import (
     CODE_PREFIX,
@@ -54,6 +54,29 @@ def review_due(edition):
         return day.replace(year=day.year + REVIEW_YEARS, day=28)
 
 
+def editions_today(document, today=None):
+    """(in force, upcoming): the issued editions people follow today.
+
+    The newest issued edition becomes the document's current edition at once,
+    but an edition issued with a later "Ngày hiệu lực" only applies from that
+    day: until then the edition before it stays in force (HD-RISKC-001).
+    Documents not in force (drafts, retired, cancelled) give (None, None).
+    """
+    current = document.current_edition
+    if document.state != Document.ACTIVE or current is None:
+        return None, None
+    today = today or timezone.localdate()
+    if not current.effective_date or current.effective_date <= today:
+        return current, None
+    previous = (
+        document.editions.filter(status=Edition.ISSUED, effective_date__lte=today)
+        .exclude(pk=current.pk)
+        .order_by("-effective_date", "-number", "-pk")
+        .first()
+    )
+    return previous, current
+
+
 def display_state(document, today=None, open_status=None):
     """(key, label) shown to people; issue dates decide "sắp hiệu lực".
 
@@ -65,8 +88,8 @@ def display_state(document, today=None, open_status=None):
         return open_status, OPEN_LABELS[open_status]
     if document.state != Document.ACTIVE:
         return document.state, document.get_state_display()
-    current = document.current_edition
-    if current and current.effective_date and current.effective_date > today:
+    in_force, _upcoming = editions_today(document, today)
+    if in_force is None:
         return "upcoming", "Sắp hiệu lực"
     return "active", "Đang hiệu lực"
 
@@ -110,7 +133,7 @@ def _note(value, limit=2000):
     return str(value or "").replace("\r\n", "\n").strip()[:limit]
 
 
-def _event(edition, action, user, *, role="", comment=""):
+def _event(edition, action, user, *, role="", comment="", snapshot=None):
     EditionEvent.objects.create(
         edition=edition,
         action=action,
@@ -118,6 +141,7 @@ def _event(edition, action, user, *, role="", comment=""):
         round=edition.round,
         actor=user,
         comment=_note(comment),
+        snapshot=snapshot,
     )
 
 
@@ -217,10 +241,27 @@ def signer_rows(document, chosen):
     return rows
 
 
+STALE_PAGE = (
+    "Bản dự thảo vừa được người khác lưu. Nội dung bạn nhập vẫn còn dưới đây; "
+    "hãy sao chép phần cần giữ, rồi mở lại trang để xem bản mới nhất."
+)
+
+
 @transaction.atomic
 def save_draft(
-    document_pk, user, *, title, content, change_pages, change_summary, signers=None
+    document_pk,
+    user,
+    *,
+    title,
+    content,
+    change_pages,
+    change_summary,
+    signers=None,
+    revision=None,
 ):
+    """Store the draft. revision: the edition's updated_at when the editor
+    was opened; a save from an older page is refused (checked under the row
+    lock, so two people saving at the same moment cannot both pass)."""
     document = _locked(document_pk)
     access.require_edit(user, document)
     edition = _open_edition(document)
@@ -228,6 +269,8 @@ def save_draft(
         raise ValidationError(
             "Bản này đang trình duyệt nên đã khóa nội dung. Rút về để sửa trước."
         )
+    if revision is not None and revision != edition.updated_at.isoformat():
+        raise ValidationError(STALE_PAGE)
     rows = signer_rows(document, signers) if signers is not None else None
     edition.title = _clean_title(title)
     edition.content = content
@@ -284,7 +327,7 @@ def submit(document_pk, user):
     if document.state == Document.DRAFT:
         document.state = Document.REVIEW
         document.save(update_fields=["state", "updated_at"])
-    _event(edition, EditionEvent.SUBMITTED, user)
+    _event(edition, EditionEvent.SUBMITTED, user, snapshot=changes.snapshot(edition, signers))
     return edition
 
 
@@ -478,6 +521,11 @@ def _dates(issue_date, effective_date):
     if effective_date < issue_date:
         raise ValidationError("Ngày hiệu lực không được trước Ngày ban hành.")
     today = timezone.localdate()
+    if issue_date > today:
+        raise ValidationError(
+            "Ngày ban hành không được sau hôm nay: chỉ ban hành khi bản đã ký xong. "
+            "Ngày bắt đầu áp dụng ghi ở Ngày hiệu lực."
+        )
     if issue_date.year < 2000 or effective_date > today.replace(
         year=today.year + 2, day=min(today.day, 28)
     ):
@@ -497,6 +545,11 @@ def issue(document_pk, user, *, issue_date, effective_date):
         raise ValidationError("Tài liệu chưa có mã. Mã được cấp khi phê duyệt.")
     _dates(issue_date, effective_date)
     current = document.current_edition
+    if current and current.issue_date and issue_date < current.issue_date:
+        raise ValidationError(
+            "Ngày ban hành của lần ban hành mới không được trước ngày ban hành "
+            f"của lần {current.label} ({current.issue_date:%d/%m/%Y})."
+        )
     if current and current.effective_date and effective_date < current.effective_date:
         raise ValidationError(
             "Ngày hiệu lực của lần ban hành mới không được trước ngày hiệu lực "
@@ -571,11 +624,22 @@ def retire(document_pk, user, *, retired_on, reason):
     reason = str(reason or "").strip()
     if not reason or not retired_on:
         raise ValidationError("Nhập ngày hết hiệu lực và lý do thu hồi.")
-    current = document.current_edition
-    if current and current.effective_date and retired_on < current.effective_date:
+    if retired_on > timezone.localdate():
+        raise ValidationError(
+            "Thu hồi có hiệu lực ngay khi bấm: Ngày hết hiệu lực không được sau hôm nay. "
+            "Nếu tài liệu hết hiệu lực vào một ngày sau, hãy thu hồi vào đúng ngày đó."
+        )
+    # Compared with the edition people follow today: an edition issued with a
+    # later "Ngày hiệu lực" never takes effect once the document is retired.
+    in_force, upcoming = editions_today(document)
+    if in_force and in_force.effective_date and retired_on < in_force.effective_date:
         raise ValidationError(
             "Ngày hết hiệu lực không được trước ngày hiệu lực "
-            f"({current.effective_date:%d/%m/%Y})."
+            f"({in_force.effective_date:%d/%m/%Y})."
+        )
+    if in_force is None and upcoming and upcoming.issue_date and retired_on < upcoming.issue_date:
+        raise ValidationError(
+            f"Ngày hết hiệu lực không được trước ngày ban hành ({upcoming.issue_date:%d/%m/%Y})."
         )
     document.state = Document.RETIRED
     document.retired_on, document.retire_reason = retired_on, reason[:1000]

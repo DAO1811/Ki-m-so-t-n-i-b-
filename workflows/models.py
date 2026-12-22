@@ -415,6 +415,9 @@ class EditionEvent(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
     )
     comment = models.TextField(blank=True)
+    # "Gửi trình duyệt": what was sent (title, signers, content), so the people
+    # who check it see what changed since the previous time (changes.py).
+    snapshot = models.JSONField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

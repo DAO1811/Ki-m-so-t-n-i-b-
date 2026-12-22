@@ -11,8 +11,8 @@
     <div class="field full-width">{{ form.departments.label_tag }}<div class="pt-multi">{{ form.departments }}</div>{{ form.departments.errors }}</div>
     {% if form.can_approve %}<div class="field full-width"><label class="check">{{ form.can_approve }} {{ form.can_approve.label }}</label><small class="pt-muted">{{ form.can_approve.help_text }}</small>{{ form.can_approve.errors }}</div>{% elif row.can_approve %}<div class="field full-width"><span class="pt-badge st-approved">Được phê duyệt tài liệu</span> <small class="pt-muted">Chỉ Admin thay đổi quyền này.</small></div>{% endif %}
   </div></section>
-  <div class="form-actions"><button class="button">Lưu</button></div>
+  <div class="form-actions"><button type="submit" class="button">Lưu</button></div>
 </form>
 {% if waiting %}<p class="pt-hint" style="margin-top:12px">Người này đang có {{ waiting }} tài liệu chờ ý kiến (Kiểm soát / Phê duyệt). Muốn gỡ khỏi phân hệ, người soạn thảo rút các tài liệu đó về và chọn người khác trước.</p>{% endif %}
-<form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="remove" value="1"><button class="button danger"{% if waiting %} disabled{% endif %}>{% icon 'trash' %}Gỡ khỏi phân hệ Quy trình</button></form>
+<form method="post" style="margin-top:12px">{% csrf_token %}<input type="hidden" name="remove" value="1"><button type="submit" class="button danger"{% if waiting %} disabled{% endif %} data-confirm="Gỡ {{ row.user.get_full_name|default:row.user.get_username }} khỏi phân hệ Quy trình? Người này không còn xem hay soạn tài liệu trong phân hệ.">{% icon 'trash' %}Gỡ khỏi phân hệ Quy trình</button></form>
 {% endblock %}

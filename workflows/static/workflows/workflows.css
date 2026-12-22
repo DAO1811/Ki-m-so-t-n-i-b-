@@ -114,6 +114,10 @@
 /* "Xem" (with an icon) and "Chi tiết" (text only) side by side in a cell. */
 td.pt-nowrap > .button { vertical-align: middle; }
 .pt-list td { vertical-align: middle; }
+/* Codes stay on one line under their type; on wide screens titles keep a
+   readable width (narrower screens keep the table without side scrolling). */
+.pt-list .pt-code { white-space: nowrap; }
+@media (min-width: 1360px) { .pt-list td:nth-child(2) { min-width: 12rem; } }
 
 /* Decisions, signers, timeline (detail page) */
 .pt-decide { margin-bottom: 16px; border: 2px solid var(--accent-line, #d8c290); background: var(--accent-soft, #fbf4e4); }
@@ -166,3 +170,24 @@ td.pt-nowrap > .button { vertical-align: middle; }
   .pt-rows td { padding: 0; }
   .pt-sticky .grow { display: none; }
 }
+/* v135-thu3: superseded editions read as past, not "in force". */
+.pt-badge.st-superseded { background: #eef0f4; color: #4b5565; }
+/* Restore banner of the editor (unsaved copy kept in this tab). */
+.pt-restore-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 4px; vertical-align: middle; }
+.pt-task-group.tk-unsigned h3 { color: #9a5b00; }
+/* v135-thu3: "Thay đổi" – what changed since the previous time it was sent,
+   or since the edition issued before. */
+.pt-changes .pt-change-set { border: 1px solid var(--line, #e3e7ee); border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
+.pt-changes .pt-change-set > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pt-changes .pt-change-set > summary .pt-count { margin-left: auto; }
+.pt-change-list { margin: 8px 0 0; }
+.pt-change-list dt { font-weight: 600; margin-top: 12px; }
+.pt-change-list dd { margin: 6px 0 0; padding: 7px 10px; border-left: 3px solid #c9d2e3; background: rgba(120, 140, 170, 0.07); border-radius: 0 8px 8px 0; line-height: 1.6; }
+.pt-change-what { font-weight: 600; color: #4b5565; }
+.pt-diff { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-changes del { background: #fde8ea; color: #9b1c2c; text-decoration: line-through; border-radius: 3px; padding: 0 1px; }
+.pt-changes ins { background: #ddf3e4; color: #14532d; text-decoration: none; border-radius: 3px; padding: 0 1px; }
+.pt-changes .pt-gap { color: #8a93a3; padding: 0 4px; }
+.dark .pt-change-what { color: #b9c2d3; }
+.dark .pt-changes del { background: #3a1a20; color: #ffb3bd; }
+.dark .pt-changes ins { background: #12291f; color: #9be3b4; }

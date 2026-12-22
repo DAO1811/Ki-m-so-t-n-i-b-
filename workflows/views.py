@@ -1,6 +1,7 @@
 """Quy trình: SOP / QĐ / HD theo phòng ban: soạn theo mẫu, trình Kiểm soát
 và Phê duyệt, in bản đã duyệt để ký, ban hành."""
 
+import unicodedata
 from datetime import timedelta
 from io import BytesIO
 
@@ -19,7 +20,7 @@ from django.views.decorators.http import require_POST, require_safe
 
 from core.permissions import is_admin
 
-from . import access, files, services
+from . import access, changes, files, services
 from .content import (
     ALL_DEPARTMENTS,
     COMPANY,
@@ -83,7 +84,14 @@ TOOL_HINTS = ["Phần mềm DHD KSNB", "Email", "Điện thoại", "Bản giấy
 
 
 def _error_text(exc):
-    return " ".join(getattr(exc, "messages", None) or [str(exc)])
+    text = " ".join(getattr(exc, "messages", None) or [str(exc)]).strip()
+    return text or "Bạn không có quyền thực hiện thao tác này."
+
+
+def _fold(text):
+    """Lower case without Vietnamese marks: "quy trinh" finds "Quy trình"."""
+    text = unicodedata.normalize("NFD", str(text or "").replace("đ", "d").replace("Đ", "D"))
+    return "".join(c for c in text if not unicodedata.combining(c)).lower()
 
 
 def _assigned(user):
@@ -152,6 +160,16 @@ def _tasks(user):
                 pk__in=mine.filter(role=Signer.AUTHOR).values("edition_id"),
             ),
         ),
+        (
+            "draft",
+            "Bản dự thảo bạn đang soạn (chưa gửi)",
+            # Drafts you write, and drafts you started (including those from
+            # v135-thu whose signers were typed by hand, not yet chosen).
+            Edition.objects.filter(status=Edition.DRAFT, round=0).filter(
+                Q(created_by=user)
+                | Q(pk__in=mine.filter(role=Signer.AUTHOR).values("edition_id"))
+            ),
+        ),
     ]
     if access.is_manager(user):
         groups.append(
@@ -161,17 +179,57 @@ def _tasks(user):
                 Edition.objects.filter(status=Edition.APPROVED),
             )
         )
+        groups.append(
+            (
+                "unsigned",
+                "Đã ban hành – chưa tải bản đã ký",
+                Edition.objects.filter(
+                    status=Edition.ISSUED,
+                    pk__in=Document.objects.filter(state=Document.ACTIVE).values(
+                        "current_edition_id"
+                    ),
+                ).exclude(
+                    Exists(
+                        Attachment.objects.filter(
+                            edition_id=OuterRef("pk"),
+                            kind=Attachment.SIGNED,
+                            removed_at__isnull=True,
+                        )
+                    )
+                ),
+            )
+        )
     out = []
     for key, label, qs in groups:
         rows = list(
             qs.select_related("document", "document__department").order_by("-updated_at")[:30]
         )
+        if key in ("returned", "draft"):  # these open the editor: still allowed?
+            rows = [e for e in rows if access.can_edit(user, e.document)]
         if rows:
             out.append({"key": key, "label": label, "rows": rows})
     return out
 
 
-def _view_targets(documents, user):
+def _shown_editions(documents, today):
+    """{document pk: (edition shown, edition issued for a later date)}.
+
+    The edition shown is the one people follow today; one issued with a later
+    "Ngày hiệu lực" is reported next to it until that day."""
+    out = {}
+    for document in documents:
+        current = document.current_edition
+        if current is None:
+            continue
+        if document.state == Document.ACTIVE:
+            in_force, upcoming = services.editions_today(document, today)
+            out[document.pk] = (in_force or upcoming, upcoming if in_force else None)
+        else:
+            out[document.pk] = (current, None)
+    return out
+
+
+def _view_targets(documents, user, shown):
     """Where the "Xem" button of each listed document leads."""
     ids = [d.pk for d in documents]
     open_rows = {
@@ -180,22 +238,23 @@ def _view_targets(documents, user):
             document_id__in=ids, status__in=Edition.OPEN
         ).values_list("document_id", "status", "number")
     }
+    editions = [edition for edition, _later in shown.values() if edition]
     signed = {}
     for attachment in Attachment.objects.filter(
-        edition_id__in=[d.current_edition_id for d in documents if d.current_edition_id],
+        edition_id__in=[e.pk for e in editions],
         kind=Attachment.SIGNED,
         removed_at__isnull=True,
     ).order_by("-pk"):
         signed.setdefault(attachment.edition_id, attachment.pk)
     targets = {}
     for document in documents:
-        current = document.current_edition
+        edition = shown.get(document.pk, (None, None))[0]
         url = None
-        if current and document.state in (Document.ACTIVE, Document.RETIRED):
-            if current.composed:
-                url = reverse("process_print", args=[document.pk, current.number])
-            elif current.pk in signed:
-                url = reverse("process_file", args=[signed[current.pk]])
+        if edition and document.state in (Document.ACTIVE, Document.RETIRED):
+            if edition.composed:
+                url = reverse("process_print", args=[document.pk, edition.number])
+            elif edition.pk in signed:
+                url = reverse("process_file", args=[signed[edition.pk]])
         elif document.pk in open_rows and access.can_see_unissued(user, document):
             url = reverse("process_print", args=[document.pk, open_rows[document.pk][1]])
         targets[document.pk] = url
@@ -220,17 +279,26 @@ def overview(request):
     department = request.GET.get("department", "")
     if department.isdigit():
         qs = qs.filter(department_id=department)
-    query = request.GET.get("q", "").strip()[:100]
+    query = " ".join(request.GET.get("q", "").split())[:100]
     if query:
-        qs = qs.filter(Q(code__icontains=query) | Q(title__icontains=query))
+        # Code or title, with or without Vietnamese marks ("quy trinh nhap kho").
+        words = _fold(query).split()
+        ids = [
+            pk
+            for pk, code, title in qs.values_list("pk", "code", "title")
+            if all(word in _fold(f"{code or ''} {title}") for word in words)
+        ]
+        qs = qs.filter(pk__in=ids)
     page = Paginator(qs, 50).get_page(request.GET.get("page"))
     today = timezone.localdate()
     documents = list(page)
-    open_rows, targets = _view_targets(documents, user)
+    shown = _shown_editions(documents, today)
+    open_rows, targets = _view_targets(documents, user, shown)
     rows = []
     for document in documents:
         open_status = open_rows.get(document.pk, (None, None))[0]
         state, label = services.display_state(document, today, open_status)
+        edition, later = shown.get(document.pk, (None, None))
         due = services.review_due(document.current_edition)
         revising = (
             services.OPEN_LABELS.get(open_status)
@@ -249,6 +317,8 @@ def overview(request):
                 "due_soon": bool(due and today <= due <= today + timedelta(days=60)),
                 "revising": revising,
                 "view": targets.get(document.pk),
+                "edition": edition,
+                "later": later,
             }
         )
     counts = {
@@ -440,6 +510,19 @@ def _flow(edition, has_reviewers):
     return steps
 
 
+def _edition_badge(document, edition, in_force, upcoming):
+    """(css key, label) of an edition in the "Các lần ban hành" table."""
+    if edition.status != Edition.ISSUED:
+        return edition.status, edition.get_status_display()
+    if in_force is not None and edition.pk == in_force.pk:
+        return "active", "Đang hiệu lực"
+    if upcoming is not None and edition.pk == upcoming.pk:
+        return "upcoming", f"Hiệu lực từ {edition.effective_date:%d/%m/%Y}"
+    if document.state == Document.RETIRED and edition.pk == document.current_edition_id:
+        return "retired", "Hết hiệu lực"
+    return "superseded", "Đã thay thế"
+
+
 def _view_url(document, edition):
     if edition is None:
         return None
@@ -456,9 +539,18 @@ def detail(request, pk):
     document = _document(request, pk)
     editions = _edition_rows(document, user)
     open_edition = next((e for e in editions if e.is_open), None)
-    current = document.current_edition
-    if current is not None:  # the listed row carries its files
-        current = next((e for e in editions if e.pk == current.pk), current)
+    by_pk = {e.pk: e for e in editions}  # the listed rows carry their files
+    newest = document.current_edition
+    if newest is not None:
+        newest = by_pk.get(newest.pk, newest)
+    in_force, upcoming = services.editions_today(document)
+    in_force = by_pk.get(in_force.pk, in_force) if in_force else None
+    upcoming = by_pk.get(upcoming.pk, upcoming) if upcoming else None
+    # The edition people follow today; the newest one when it is not in force
+    # yet (first edition) or when the document is no longer in force.
+    current = in_force or upcoming or newest
+    for edition in editions:
+        edition.badge = _edition_badge(document, edition, in_force, upcoming)
     state, state_label = services.display_state(
         document, open_status=open_edition.status if open_edition else None
     )
@@ -479,15 +571,21 @@ def detail(request, pk):
             for k, label in Attachment.KINDS
             if files.can_attach(user, open_edition, k)
         ]
-    signed_target = current if is_manager and current and not open_edition else None
+    signed_target = newest if is_manager and newest and not open_edition else None
     see_unissued = access.can_see_unissued(user, document)
     events = (
         list(
             EditionEvent.objects.filter(edition__document=document)
             .select_related("actor", "edition")
+            .defer("snapshot")
             .order_by("-created_at", "-pk")[:60]
         )
         if see_unissued
+        else []
+    )
+    change_sets = (
+        _change_sets(document, open_edition, newest, signers)
+        if open_edition and see_unissued
         else []
     )
     today = timezone.localdate()
@@ -501,6 +599,8 @@ def detail(request, pk):
             "editions": editions,
             "open_edition": open_edition,
             "current": current,
+            "upcoming": upcoming if in_force else None,
+            "upcoming_url": _view_url(document, upcoming) if in_force and upcoming else None,
             "current_url": _view_url(document, current)
             if document.state in (Document.ACTIVE, Document.RETIRED)
             else None,
@@ -509,7 +609,7 @@ def detail(request, pk):
             else None,
             "open_label": services.OPEN_LABELS.get(status, ""),
             "see_unissued": see_unissued,
-            "review_due": services.review_due(current),
+            "review_due": services.review_due(newest),
             "checks": found,
             "has_errors": any(level == "error" for level, _ in found),
             "signers": signers,
@@ -523,21 +623,29 @@ def detail(request, pk):
             and my_approval is not None
             and my_approval.decision == Signer.PENDING,
             "can_withdraw": can_edit and status in Edition.IN_FLOW,
+            # The same rule as services.cancel: an approved edition, or the
+            # first edition of a document that already has its code, only by
+            # document control.
             "can_cancel": can_edit
             and open_edition is not None
-            and (status != Edition.APPROVED or is_manager),
+            and (
+                is_manager
+                or (
+                    status != Edition.APPROVED
+                    and not (document.code and document.current_edition_id is None)
+                )
+            ),
             "upload_kinds": upload_kinds,
             "signed_target": signed_target,
             "forms_of_open": [
                 (row["no"], form_code(document, row["no"]), row.get("name", ""))
                 for row in ((open_edition.content or {}).get("forms", []) if open_edition else [])
             ],
-            "issue_form": IssueForm(
-                initial={"issue_date": today, "effective_date": today}
-            ),
-            "retire_form": RetireForm(initial={"retired_on": today}),
+            "issue_form": _issue_form(newest, today),
+            "retire_form": _retire_form(in_force, upcoming, today),
             "flow": _flow(open_edition, any(s.role == Signer.REVIEWER for s in signers)),
             "events": events,
+            "change_sets": change_sets,
             "can_revise": can_edit
             and document.state == Document.ACTIVE
             and open_edition is None,
@@ -545,6 +653,75 @@ def detail(request, pk):
             "file_count": sum(len(e.files) for e in editions),
         },
     )
+
+
+def _change_sets(document, edition, issued, signers):
+    """What changed in the open edition: since the previous time it was
+    sent (what the reviewers saw), and since the edition issued before."""
+    if not edition.composed:
+        return []
+    now = changes.snapshot(edition, signers)
+    sent = list(
+        edition.events.filter(action=EditionEvent.SUBMITTED, snapshot__isnull=False)
+        .order_by("created_at", "pk")
+        .values_list("snapshot", "created_at")
+    )
+    # A draft is compared with the last version sent (the one that was sent
+    # back); once sent again, with the version sent the time before.
+    if edition.status == Edition.DRAFT:
+        base = sent[-1] if sent else None
+    else:
+        base = sent[-2] if len(sent) >= 2 else None
+    out = []
+    if base is not None:
+        found = changes.compare(base[0], now, document.doc_type)
+        out.append(
+            {
+                "key": "sent",
+                "title": "So với lần gửi trước",
+                "note": f"gửi lúc {timezone.localtime(base[1]):%H:%M %d/%m/%Y}",
+                "sections": found,
+                "count": changes.count(found),
+            }
+        )
+    if issued is not None and issued.composed and issued.pk != edition.pk:
+        found = changes.compare(
+            changes.snapshot(issued), now, document.doc_type, change_control=False
+        )
+        out.append(
+            {
+                "key": "issued",
+                "title": f"So với lần ban hành {issued.label}",
+                "note": f"ban hành {issued.issue_date:%d/%m/%Y}" if issued.issue_date else "",
+                "sections": found,
+                "count": changes.count(found),
+            }
+        )
+    return out
+
+
+def _issue_form(current, today):
+    """The issue form, with the browser limits of services.issue: no issue
+    date after today, nor before the dates of the edition issued before."""
+    form = IssueForm(initial={"issue_date": today, "effective_date": today})
+    form.fields["issue_date"].widget.attrs["max"] = today.isoformat()
+    if current is not None and current.issue_date:
+        form.fields["issue_date"].widget.attrs["min"] = current.issue_date.isoformat()
+    if current is not None and current.effective_date:
+        form.fields["effective_date"].widget.attrs["min"] = current.effective_date.isoformat()
+    return form
+
+
+def _retire_form(in_force, upcoming, today):
+    """The retire form, with the browser limits of services.retire."""
+    form = RetireForm(initial={"retired_on": today})
+    attrs = form.fields["retired_on"].widget.attrs
+    attrs["max"] = today.isoformat()
+    if in_force is not None and in_force.effective_date:
+        attrs["min"] = in_force.effective_date.isoformat()
+    elif in_force is None and upcoming is not None and upcoming.issue_date:
+        attrs["min"] = upcoming.issue_date.isoformat()
+    return form
 
 
 def _form_rows(content, key, minimum):
@@ -692,6 +869,8 @@ def edit(request, pk):
     stored = edition.content or {}
     content = stored
     errors = []
+    restored = False
+    revision = edition.updated_at.isoformat()
     title = edition.title
     change_pages, change_summary = edition.change_pages, edition.change_summary
     people = _people()
@@ -722,12 +901,16 @@ def edit(request, pk):
         except ValidationError as exc:
             errors.extend(exc.messages)
         after = request.POST.get("after")
-        if request.POST.get("revision") != edition.updated_at.isoformat():
-            errors.append(
-                "Bản dự thảo vừa được người khác lưu. Nội dung bạn nhập vẫn còn dưới đây; "
-                "hãy sao chép phần cần giữ, rồi mở lại trang để xem bản mới nhất."
-            )
-        if not errors:
+        # The page keeps the version it was opened on: after a refused save
+        # (someone saved meanwhile) saving again stays refused until the page
+        # is opened again, so nobody overwrites a newer draft by retrying.
+        revision = request.POST.get("revision", "")
+        # "restore": the copy kept in this tab after a save that did not go
+        # through is shown again, not saved, so the person checks it first.
+        restored = after == "restore"
+        if revision != edition.updated_at.isoformat():
+            errors.append(services.STALE_PAGE)
+        if not errors and not restored:
             try:
                 services.save_draft(
                     document.pk,
@@ -737,6 +920,7 @@ def edit(request, pk):
                     change_pages=change_pages,
                     change_summary=change_summary,
                     signers=chosen,
+                    revision=revision,
                 )
             except ValidationError as exc:
                 errors.extend(getattr(exc, "messages", None) or [str(exc)])
@@ -785,6 +969,8 @@ def edit(request, pk):
             "change_summary": change_summary,
             "content": content,
             "errors": errors,
+            "restored": restored,
+            "posted": request.method == "POST",
             "people": options,
             "authors": _signer_rows(signers, Signer.AUTHOR, 1, options[Signer.AUTHOR]),
             "reviewers": _signer_rows(signers, Signer.REVIEWER, 1, options[Signer.REVIEWER]),
@@ -817,7 +1003,8 @@ def edit(request, pk):
             "step_labels": STEP_LABELS,
             "previous": previous,
             "is_sop": is_sop,
-            "revision": edition.updated_at.isoformat(),
+            "revision": revision,
+            "draft_key": f"pt-draft-{edition.pk}",
             "sources": _editor_sources(document, departments, extra),
             "issued_max": document.forms_issued_max,
             "time_hints": TIME_HINTS,
@@ -831,7 +1018,9 @@ def _action(request, pk, run, success):
     document = _document(request, pk)
     try:
         result = run(document)
-    except ValidationError as exc:
+    except (ValidationError, PermissionDenied) as exc:
+        # e.g. the approver's right was removed while the page was open: say
+        # so on the document page rather than on a bare "403" page.
         messages.error(request, _error_text(exc))
     else:
         messages.success(request, success(result) if callable(success) else success)
@@ -943,7 +1132,7 @@ def revise(request, pk):
     document = _document(request, pk)
     try:
         services.revise(document.pk, request.user)
-    except ValidationError as exc:
+    except (ValidationError, PermissionDenied) as exc:
         messages.error(request, _error_text(exc))
         return _back(document)
     messages.success(
@@ -1114,18 +1303,25 @@ def _dash_lines(text):
     return [line if line.startswith("-") else f"- {line}" for line in lines]
 
 
-def _watermark(document, edition):
+def _watermark(document, edition, today=None):
     if edition.status == Edition.DRAFT:
         return "BẢN DỰ THẢO"
     if edition.status in Edition.IN_FLOW:
         return "BẢN TRÌNH DUYỆT"
     if edition.status == Edition.CANCELLED:
         return "ĐÃ HỦY"
-    if edition.status == Edition.ISSUED and (
-        document.state == Document.RETIRED or document.current_edition_id != edition.pk
-    ):
+    if edition.status != Edition.ISSUED:
+        return ""
+    if document.state == Document.RETIRED:
         return "HẾT HIỆU LỰC"
-    return ""
+    # Replaced only from the day a later edition takes effect: until then
+    # this edition is still the one in force.
+    superseded = document.editions.filter(
+        status=Edition.ISSUED,
+        number__gt=edition.number,
+        effective_date__lte=today or timezone.localdate(),
+    ).exists()
+    return "HẾT HIỆU LỰC" if superseded else ""
 
 
 @login_required
@@ -1170,6 +1366,17 @@ def print_view(request, pk, number):
     else:
         applies = "Áp dụng cho " + ", ".join(applies_parts) + f" tại {COMPANY}"
     watermark = _watermark(document, edition)
+    status_note = {
+        Edition.DRAFT: "Bản dự thảo – chưa dùng để ký",
+        Edition.REVIEW: "Đang kiểm soát – chưa dùng để ký",
+        Edition.APPROVAL: "Chờ phê duyệt – chưa dùng để ký",
+        Edition.APPROVED: "Đã phê duyệt – bản in để ký",
+    }.get(edition.status, "")
+    if edition.status == Edition.ISSUED:
+        in_force, upcoming = services.editions_today(document)
+        status_note = f"Lần {edition.label}: " + _edition_badge(
+            document, edition, in_force, upcoming
+        )[1]
     context = {
         "document": document,
         "edition": edition,
@@ -1180,12 +1387,7 @@ def print_view(request, pk, number):
         "approvers": _pad(by_role[Signer.APPROVER], 1),
         "forms": [{**row, "code": form_code(document, row["no"])} for row in forms],
         "watermark": watermark,
-        "status_note": {
-            Edition.DRAFT: "Bản dự thảo – chưa dùng để ký",
-            Edition.REVIEW: "Đang kiểm soát – chưa dùng để ký",
-            Edition.APPROVAL: "Chờ phê duyệt – chưa dùng để ký",
-            Edition.APPROVED: "Đã phê duyệt – bản in để ký",
-        }.get(edition.status, ""),
+        "status_note": status_note,
         "flowcharts": flowcharts,
         "text": {
             key: markup(content.get(key, ""))

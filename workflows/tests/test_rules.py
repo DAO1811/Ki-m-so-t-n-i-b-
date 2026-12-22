@@ -8,7 +8,7 @@ from django.http import QueryDict
 from django.test import TestCase
 from django.utils import timezone
 
-from workflows import access, services
+from workflows import access, changes, services
 from workflows.content import blocking, checks, number_forms, parse
 from workflows.markup import render
 from workflows.models import Document, Edition, EditionEvent, Member, Signer
@@ -457,6 +457,117 @@ class EditionTests(TestCase):
         self.assertEqual(Edition.objects.get(document=document).status, "approved")
 
 
+    # -- v135-thu3: dates and the edition in force -------------------------
+
+    def revise_and_approve(self, document):
+        services.revise(document.pk, self.admin)
+        Edition.objects.filter(document=document, number=2).update(change_summary="Sửa")
+        pass_review(document, self.admin)
+
+    def test_an_edition_issued_for_a_later_date_applies_only_from_that_date(self):
+        document = issued(self.admin, self.riskc)
+        first = document.current_edition
+        self.revise_and_approve(document)
+        today = timezone.localdate()
+        later = today + timedelta(days=10)
+        second = services.issue(document.pk, self.admin, issue_date=today, effective_date=later)
+        document.refresh_from_db()
+        self.assertEqual(document.current_edition_id, second.pk)
+        # Until "Ngày hiệu lực" of lần 02, lần 01 is the one people follow.
+        self.assertEqual(services.editions_today(document), (first, second))
+        self.assertEqual(services.display_state(document), ("active", "Đang hiệu lực"))
+        self.assertEqual(services.editions_today(document, later), (second, None))
+        # Thu hồi applies at once: no later date, nor a date before lần 01 applied.
+        with self.assertRaisesMessage(ValidationError, "không được sau hôm nay"):
+            services.retire(
+                document.pk, self.admin, retired_on=today + timedelta(days=1), reason="x"
+            )
+        with self.assertRaisesMessage(ValidationError, "không được trước ngày hiệu lực (04/11/2026)"):
+            services.retire(
+                document.pk, self.admin, retired_on=EFFECTIVE - timedelta(days=1), reason="x"
+            )
+        services.retire(document.pk, self.admin, retired_on=today, reason="Thay bằng quy trình khác")
+        document.refresh_from_db()
+        self.assertEqual(services.editions_today(document), (None, None))
+        self.assertEqual(services.display_state(document)[0], "retired")
+
+    def test_a_first_edition_issued_for_a_later_date_is_upcoming(self):
+        document = services.create_document(
+            self.admin, doc_type="QD", department_id=self.riskc.pk, title="Quy định mới"
+        )
+        complete(document)
+        pass_review(document, self.admin)
+        today = timezone.localdate()
+        edition = services.issue(
+            document.pk, self.admin, issue_date=today, effective_date=today + timedelta(days=5)
+        )
+        document.refresh_from_db()
+        self.assertEqual(services.editions_today(document), (None, edition))
+        self.assertEqual(services.display_state(document), ("upcoming", "Sắp hiệu lực"))
+        with self.assertRaisesMessage(ValidationError, "không được trước ngày ban hành"):
+            services.retire(
+                document.pk, self.admin, retired_on=today - timedelta(days=1), reason="x"
+            )
+
+    def test_issue_dates_follow_the_signed_paper_and_earlier_editions(self):
+        document = issued(self.admin, self.riskc)  # lần 01: ban hành 02/11/2026
+        self.revise_and_approve(document)
+        today = timezone.localdate()
+        with self.assertRaisesMessage(ValidationError, "Ngày ban hành không được sau hôm nay"):
+            services.issue(
+                document.pk, self.admin,
+                issue_date=today + timedelta(days=1), effective_date=today + timedelta(days=2),
+            )
+        with self.assertRaisesMessage(
+            ValidationError, "không được trước ngày ban hành của lần 01 (02/11/2026)"
+        ):
+            services.issue(
+                document.pk, self.admin,
+                issue_date=ISSUE - timedelta(days=1), effective_date=EFFECTIVE,
+            )
+        self.assertEqual(open_edition(document).status, "approved")
+        services.issue(document.pk, self.admin, issue_date=ISSUE, effective_date=EFFECTIVE)
+        document.refresh_from_db()
+        self.assertEqual(document.current_edition.number, 2)
+
+    def test_a_save_from_a_page_opened_before_the_last_save_is_refused(self):
+        document = services.create_document(
+            self.author, doc_type="SOP", department_id=self.riskc.pk, title="Quy trình C"
+        )
+        edition = open_edition(document)
+        opened = edition.updated_at.isoformat()
+        fields = {
+            "title": "Quy trình C",
+            "content": edition.content,
+            "change_pages": "",
+            "change_summary": "",
+        }
+        services.save_draft(document.pk, self.author, revision=opened, **fields)
+        with self.assertRaisesMessage(ValidationError, "vừa được người khác lưu"):
+            services.save_draft(
+                document.pk, self.author, revision=opened, **{**fields, "title": "Cũ"}
+            )
+        self.assertEqual(open_edition(document).title, "Quy trình C")
+        fresh = open_edition(document).updated_at.isoformat()
+        services.save_draft(document.pk, self.author, revision=fresh, **{**fields, "title": "Mới"})
+        self.assertEqual(open_edition(document).title, "Mới")
+
+    def test_cancel_rights_match_what_the_detail_page_offers(self):
+        document = services.create_document(
+            self.author, doc_type="SOP", department_id=self.riskc.pk, title="Quy trình D"
+        )
+        complete(document)
+        pass_review(document, self.author)
+        services.reopen(document.pk, self.admin, "Sai tên biểu mẫu")
+        document.refresh_from_db()
+        self.assertTrue(document.code)  # the code stays after "Trả về dự thảo"
+        with self.assertRaisesMessage(PermissionDenied, "đã được cấp mã"):
+            services.cancel(document.pk, self.author, "Không dùng")
+        services.cancel(document.pk, self.admin, "Không dùng")
+        document.refresh_from_db()
+        self.assertEqual(document.state, "cancelled")
+
+
 class MemberTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -616,3 +727,132 @@ class ContentTests(TestCase):
         )
         self.assertEqual(checks(document.current_edition), [])
         self.assertEqual(Document.objects.get().state, "active")
+
+
+class ChangeTests(TestCase):
+    """"Thay đổi": what the people who check a document see as changed."""
+
+    def version(self, **content):
+        base = {
+            "title": "Quy trình nhập kho",
+            "change_pages": "",
+            "change_summary": "",
+            "signers": [["author", "An", "Chuyên viên"], ["reviewer", "Bình", "Trưởng kho"],
+                        ["approver", "Giám Đốc", ""]],
+            "content": {"purpose": "Kiểm tra hàng khi nhập kho", "steps": [], "forms": []},
+        }
+        base["content"] = {**base["content"], **content}
+        return base
+
+    def step(self, name, **extra):
+        return {"name": name, "owner": ["Kho vận"], "time": "", "description": "",
+                "forms": [], "tools": "", "receiver": [], **extra}
+
+    def test_nothing_changed_gives_nothing(self):
+        same = self.version(purpose="Kiểm tra   hàng khi\nnhập kho")  # spaces only
+        self.assertEqual(changes.compare(self.version(), same, "SOP"), [])
+
+    def test_words_rows_and_signers_are_reported(self):
+        old = self.version(steps=[self.step("Lập phiếu", time="1 ngày"), self.step("Duyệt")])
+        new = self.version(
+            purpose="Kiểm tra số lượng hàng khi nhập kho",
+            steps=[self.step("Lập phiếu", time="2 ngày"), self.step("Kiểm tra"), self.step("Duyệt")],
+        )
+        new["signers"][1] = ["reviewer", "Cường", "Trưởng kho"]
+        found = changes.compare(old, new, "SOP")
+        self.assertEqual(
+            [s["label"] for s in found], ["Người ký", "1. Mục đích", "5.2. Các bước thực hiện"]
+        )
+        signers, purpose, steps = (s["items"] for s in found)
+        self.assertEqual(signers[0]["what"], "Kiểm soát")
+        self.assertIn("<del>Bình – Trưởng kho</del>", signers[0]["html"])
+        self.assertIn("<ins>Cường – Trưởng kho</ins>", signers[0]["html"])
+        self.assertEqual(str(purpose[0]["html"]), "Kiểm tra<ins> số lượng</ins> hàng khi nhập kho")
+        self.assertEqual(
+            [i["what"] for i in steps],
+            ["Bước 1 “Lập phiếu” – Thời gian", "Thêm bước 2 “Kiểm tra”"],
+        )
+        self.assertEqual(changes.count(found), 4)
+        removed = changes.compare(new, old, "SOP")[-1]["items"]
+        self.assertIn("Bỏ bước 2 “Kiểm tra”", [i["what"] for i in removed])
+
+    def test_typed_text_is_escaped(self):
+        found = changes.compare(
+            self.version(purpose="<b>cũ</b>"), self.version(purpose="<script>x</script>"), "SOP"
+        )
+        html = str(found[0]["items"][0]["html"])
+        self.assertNotIn("<script>", html)
+        self.assertNotIn("<b>", html)
+        self.assertEqual(html, "&lt;<del>b&gt;cũ&lt;/b</del><ins>script&gt;x&lt;/script</ins>&gt;")
+
+    def test_long_unchanged_text_is_shortened(self):
+        text = " ".join(f"từ{i}" for i in range(300))
+        html = str(changes.words(text, text.replace("từ150", "TỪ150")))
+        self.assertIn('<span class="pt-gap">…</span>', html)
+        self.assertNotIn("từ10 ", html)
+        self.assertIn("<del>từ150</del><ins>TỪ150</ins>", html)
+
+    def test_a_rewritten_phrase_reads_as_one_change(self):
+        # Spaces in common are no match: not "Ban Bổ hành sung và nguyên…".
+        self.assertEqual(
+            str(changes.words("Ban hành và áp dụng lần đầu.", "Bổ sung nguyên tắc 4 về biểu mẫu.")),
+            "<del>Ban hành và áp dụng lần đầu</del><ins>Bổ sung nguyên tắc 4 về biểu mẫu</ins>.",
+        )
+        self.assertEqual(
+            str(changes.words("Cuối mỗi tháng", "Ngày làm việc cuối cùng của tháng")),
+            "<del>Cuối mỗi</del><ins>Ngày làm việc cuối cùng của</ins> tháng",
+        )
+        # A word in common still separates two changes.
+        self.assertEqual(str(changes.words("A B C", "X B Y")), "<del>A</del><ins>X</ins> B <del>C</del><ins>Y</ins>")
+
+    def test_what_reads_the_same_on_paper_is_no_change(self):
+        # "Tài liệu áp dụng cùng": typed "N/A" (v135-thu) and nothing chosen
+        # both print "N/A".
+        old = self.version(related_docs="N/A", sections=[], applies_to="")
+        new = self.version(related_docs=[], sections=[], applies_to="")
+        self.assertEqual(changes.compare(old, new, "QD"), [])
+        # A text field: "N/A" typed or left empty (printed "N/A").
+        self.assertEqual(
+            changes.compare(self.version(notes="n/a "), self.version(notes=""), "SOP"), []
+        )
+        new = self.version(related_docs=["SOP-KHO-001"], sections=[], applies_to="")
+        found = changes.compare(old, new, "QD")
+        self.assertEqual([s["label"] for s in found], ["Tài liệu áp dụng cùng"])
+        self.assertEqual(str(found[0]["items"][0]["html"]), "<ins>SOP-KHO-001</ins>")
+
+    def test_change_control_can_be_left_out(self):
+        old = self.version()
+        new = {**self.version(), "change_pages": "2", "change_summary": "Sửa mục 2"}
+        self.assertEqual(
+            [s["label"] for s in changes.compare(old, new, "SOP")], ["Kiểm soát sửa đổi"]
+        )
+        self.assertEqual(changes.compare(old, new, "SOP", change_control=False), [])
+
+    def test_punctuation_is_compared_apart_from_words(self):
+        self.assertEqual(
+            str(changes.words("Khớp với thực tế.", "Khớp với thực tế, phát hiện sớm.")),
+            "Khớp với thực tế<ins>, phát hiện sớm</ins>.",
+        )
+        # Text typed with separate accent marks stays whole words.
+        import unicodedata
+
+        old = unicodedata.normalize("NFD", "Kiểm kê cuối tháng")
+        new = unicodedata.normalize("NFD", "Kiểm kê ngày cuối tháng")
+        self.assertEqual(
+            str(changes.words(old, new)),
+            unicodedata.normalize("NFD", "Kiểm kê <ins>ngày </ins>cuối tháng"),
+        )
+
+    def test_text_documents_compare_sections(self):
+        old = {"title": "Quy định", "signers": [], "content": {
+            "sections": [{"heading": "Mục đích", "body": "Thống nhất cách đặt mã"}],
+            "applies_to": {"names": [], "all": True, "note": ""}, "master_unit": "Kiểm soát nội bộ",
+        }}
+        new = {"title": "Quy định", "signers": [], "content": {
+            "sections": [{"heading": "Mục đích", "body": "Thống nhất cách đặt mã tài liệu"}],
+            "applies_to": {"names": ["Kho vận"], "all": False, "note": ""},
+            "master_unit": "Kiểm soát nội bộ",
+        }}
+        found = changes.compare(old, new, "QD")
+        self.assertEqual([s["label"] for s in found], ["Áp dụng cho", "Nội dung"])
+        self.assertEqual(found[1]["items"][0]["what"], "Mục 1 “Mục đích” – Nội dung")
