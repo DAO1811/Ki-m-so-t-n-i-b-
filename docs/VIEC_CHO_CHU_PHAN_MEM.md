@@ -6,10 +6,10 @@ Lưu ngày 23/11/2026 theo yêu cầu của chủ phần mềm: tạm dừng, ch
 
 | Nơi | Phiên bản | Nội dung |
 |---|---|---|
-| Bản chính https://kiemsoatnoibolemon.onrender.com | `v131` (17/12/2026) | Sửa lỗi đăng nhập bằng khuôn mặt bị kẹt "Bạn đã đăng nhập." (mở trang đăng nhập khi phiên còn thì vào thẳng; tab cũ, phiên đã hết, trang quá cũ tự xử lý); v130: Cho thuê đồ: mẫu đồ có ảnh (lưu vào Google Drive đã kết nối, thư mục "Cho thuê đồ") và size S đến XXXL; v129: kho đồ (sẵn sàng/đang thuê/chờ giặt/hỏng), làm theo 5 bước, tự tính tiền; v128: nhật ký hoạt động, phân hệ Cho thuê đồ (cọc online VietQR, thế chân, sổ quỹ, báo cáo); v127: trang Dung lượng có thanh pin và tổng Neon mọi dự án; đăng nhập bằng khuôn mặt chỉ một lần nhìn thẳng (v126, rời 5 giây phải quét lại), giao diện mới; cùng các phần của v124 (đăng nhập kiểu ACB), v123 (Trợ lý AI v2, thiết bị đang đăng nhập…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
-| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v135-thu3` (gồm v132, v133 và v134, chưa phát hành) | v134: phân hệ Quy trình & tài liệu theo phòng ban, đã sửa theo góp ý ngày 19/12/2026 (Kiểm soát → Phê duyệt rồi mới cấp mã, sửa được trước khi Giám đốc duyệt, chọn trong danh sách, bản in đúng BM01, nút Xem) và rà soát lại ngày 22/12/2026 (mục Thay đổi cho người duyệt, hiệu lực theo ngày, kiểm tra ngày, không mất nội dung đang soạn, xác nhận thao tác); v132–v133: tab cũ, báo đúng lý do, sắp xếp bên trong. Chờ chủ phần mềm thử theo [nghiem-thu/v135-thu3.md](nghiem-thu/v135-thu3.md) rồi báo "Đạt v135-thu3". Bản thử không nối Drive nên không lưu được tệp tải lên (ảnh mẫu đồ, tệp nhắn tin, bản ký PDF) |
+| Bản chính https://kiemsoatnoibolemon.onrender.com | `v135` (24/12/2026, commit `239b955`) | v134: phân hệ **Quy trình & tài liệu theo phòng ban** (soạn SOP/QĐ/HD theo biểu mẫu, Kiểm soát → Phê duyệt rồi mới cấp mã, in trình ký, ban hành, mục Thay đổi cho người duyệt); v133: kiểm thử mọi trang theo quyền, sắp xếp bên trong; v132: tab cũ không còn báo lỗi, báo đúng lý do khi thiếu quyền, máy người dùng tự tải giao diện mới sau mỗi lần phát hành; v131: sửa đăng nhập bằng khuôn mặt bị kẹt; v130: Cho thuê đồ có ảnh mẫu đồ và size S–XXXL; v129, v128: kho đồ cho thuê, nhật ký hoạt động; cùng các phần trước đó (đăng nhập kiểu ACB, Trợ lý AI v2…). Hướng dẫn: [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md) |
+| Bản thử https://kiemsoatnoibo-thu.onrender.com | `v135-thu3` (cùng mã với bản chính `v135`) | Bản chủ phần mềm đã thử và cho phát hành ngày 24/12/2026 ("Phát hành đi"). Lần thay đổi sau dùng nhãn `v136-thu`. Bản thử không nối Drive nên không lưu được tệp tải lên (ảnh mẫu đồ, tệp nhắn tin, bản ký PDF) |
 
-Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201`, `khoi-phuc-truoc-v128-20261202` (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **7/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
+Nhánh khôi phục database đã tạo trên Neon: `khoi-phuc-truoc-v121-20261115`, `khoi-phuc-truoc-v122-20261115`, `khoi-phuc-truoc-v123-20261123`, `khoi-phuc-truoc-v124-20261124`, `khoi-phuc-truoc-v125-20261201`, `khoi-phuc-truoc-v128-20261202`, `khoi-phuc-truoc-v135-20261224` (tạo lúc 22:31 24/12/2026, ngay trước khi phát hành v135) (xóa khi bản chính chạy ổn lâu dài). Dự án đang có **7/10 nhánh**; đủ 10 thì Neon không cho tạo nhánh khôi phục mới, nên trước đợt nâng cấp có thay đổi database tiếp theo nên xóa bớt `v121`, `v122` (đang ngủ). v126, v127 không đổi database nên không tạo nhánh.
 
 **Dung lượng Neon ngày 01/12/2026 (gói Free: 1 GB mỗi dự án, 20 GB tổng mọi dự án):** Phần mềm KSNB 42,8 MB (4,2 %); ksnb-thu (bản thử) 35,7 MB; catte-royal-online 31,2 MB; hai dự án trống chưa dùng `hidden-sunset-55164938`, `lively-frog-05444091` (tạo 16/10/2026, máy chủ Mỹ, đang ngủ) mỗi dự án 30,2 MB; tổng 170,2 MB (0,8 % của 20 GB). Hai dự án trống có thể xóa trên Neon Console nếu không cần (chủ phần mềm quyết định).
 
@@ -60,9 +60,15 @@ https://github.com/DAO1811/Ki-m-so-t-n-i-b-/releases → Draft a new release →
 | `v128` | `0f106c4` | bỏ chọn "Set as the latest release" |
 | `v129` | `44382f2` | bỏ chọn "Set as the latest release" |
 | `v130` | `b23db97` | bỏ chọn "Set as the latest release" |
-| `v131` | `2dbd0f3` | để chọn "Set as the latest release" |
+| `v131` | `2dbd0f3` | bỏ chọn "Set as the latest release" |
+| `v135` | `239b955` | để chọn "Set as the latest release" (gồm v132, v133, v134) |
+
+### 11. Bắt đầu dùng Quy trình & tài liệu (bản chính `v135`)
+Phân hệ trên bản chính đang trống. Admin làm lần lượt: **Quy trình → Phòng ban** (thêm mã và tên từng phòng ban; danh sách phòng ban chủ phần mềm định gửi chưa nhận được) → **Quy trình → Thành viên** (thêm người soạn thảo theo phòng ban, người xem/Kiểm soát; tích **"Được phê duyệt tài liệu"** cho tài khoản Giám đốc) → đăng ký các tài liệu giấy đã ban hành (**Đăng ký tài liệu đã có**, tải bản ký PDF) hoặc soạn mới. Hướng dẫn: mục 6c của [HUONG_DAN_SU_DUNG.md](HUONG_DAN_SU_DUNG.md).
 
 ### 6. Mô tả nghiệp vụ Nhân sự (4.1) và Quy trình (4.2)
+**Quy trình đã làm xong ở v134/v135** (theo biểu mẫu HD-RISKC-001-BM01, QĐ-RISKC-001); phần dưới chỉ còn cần cho Nhân sự.
+
 **Nhân sự:** thông tin cần lưu; có danh sách phòng ban/chức vụ không; nghỉ phép; chấm công; ai được xem/sửa; thông tin nào chỉ Admin xem (lương, CCCD…).
 
 **Quy trình** (mỗi quy trình): tên; ai lập; các bước duyệt theo thứ tự; các ô thông tin và tệp đính kèm; duyệt xong thì lưu hay báo cho ai. Có mẫu giấy Word/Excel thì chụp gửi.

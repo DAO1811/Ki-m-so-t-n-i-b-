@@ -2,6 +2,10 @@
 
 Mỗi lần phát hành ghi: phiên bản, ngày, nội dung thay đổi bằng tiếng Việt dễ hiểu và nhãn bản thử đã được chủ phần mềm duyệt. Quy trình ở [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md).
 
+## v135 – 24/12/2026 (phát hành gộp v132, v133, v134)
+
+Đã phát hành lên bản chính lúc 22:33 ngày 24/12/2026 (giờ Việt Nam), commit `239b955`, đúng bản thử `v135-thu3` chủ phần mềm đã thử. Chủ phần mềm trả lời **"Phát hành đi"** ngày 24/12/2026 cho câu hỏi đồng ý phát hành `v135-thu3`. Nội dung: các mục v134 (phân hệ Quy trình & tài liệu), v133, v132 dưới đây. Database: thêm 8 bảng `workflows_*` (trống, không nạp dữ liệu mẫu trên bản chính) và đổi danh sách nhóm của nhật ký hoạt động (`activity_log.0002`, không đổi dữ liệu); không xóa hay đổi dữ liệu đang dùng. Nhánh khôi phục Neon tạo ngay trước khi phát hành: `khoi-phuc-truoc-v135-20261224`. Kiểm tra sau phát hành: Render chạy đủ migration, không lỗi, trang đăng nhập trả 200; database bản chính có đủ bảng mới, 4 tài khoản giữ nguyên.
+
 ## v134 – 19/12/2026
 
 Theo yêu cầu của chủ phần mềm ngày 18/12/2026: "quản lý và tạo quy trình trên phần mềm này sau đó in ra cho sếp ký", "có phần quản lý tài liệu quy trình, hướng dẫn, quy định theo từng phòng ban", "làm phần này tuyệt đối không ảnh hưởng đến các chức năng khác"; chọn "Xem tất cả phòng ban" và "Soạn trên phần mềm" (cả Quy định, Hướng dẫn). Phân hệ mới có bảng dữ liệu và vai trò riêng; không đổi dữ liệu, quyền hay luồng nghiệp vụ của phân hệ khác. Xây trên v132, v133 (chưa phát hành). Bản thử mang nhãn `v135-thu`; chủ phần mềm báo chưa đạt ngày 19/12/2026 ("nếu chưa duyệt chưa qua các tài khoản soát xét chấp nhận thì chưa cấp mã và phải cho sửa lại trước khi giám đốc duyệt", "các trường đã có thông tin phải cho chọn không cho nhập", ô biểu mẫu chưa đúng, "các quy trình đã có không thấy chỗ mở xem"); đã sửa ở `v135-thu2`. Ngày 22/12/2026 chủ phần mềm yêu cầu rà soát lại toàn bộ `v135-thu` ("còn lỗi hay logic chưa đúng hoặc cần thiết kế lại", "chức năng phần mềm hoạt động tuyệt đối không được sai"); các điểm sửa ở `v135-thu3` (mục dưới).
